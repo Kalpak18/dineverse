@@ -24,7 +24,7 @@ exports.getCafeBySlug = asyncHandler(async (req, res) => {
   const result = await db.query(
     `SELECT c.id, c.name, c.slug, c.description, c.address, c.phone, c.logo_url, c.cover_image_url,
             c.name_style, c.latitude, c.longitude, c.city, c.is_open,
-            c.gst_rate, c.gst_number, c.fssai_number, c.upi_id,
+            c.gst_rate, c.gst_number, c.fssai_number, c.upi_id, c.google_review_url,
             COALESCE(c.tax_inclusive, false)          AS tax_inclusive,
             COALESCE(c.business_type, 'restaurant')   AS business_type,
             COALESCE(c.country, 'India')              AS country,
@@ -338,4 +338,21 @@ exports.updateSchedule = asyncHandler(async (req, res) => {
   await Promise.all([cache.del(`cafe:${result.rows[0].slug}`), cache.del(`cafev3:${result.rows[0].slug}`)]);
   const { slug, ...cafe } = result.rows[0];
   ok(res, { cafe }, 'Schedule saved');
+});
+
+// PATCH /cafes/review-link { google_review_url } — printed as a QR on paid receipts.
+// Only Google links (g.page / maps / search.google / google.com) — a receipt QR
+// pointing anywhere else could be abused.
+const REVIEW_RE = /^https:\/\/(g\.page|maps\.app\.goo\.gl|goo\.gl\/maps|search\.google\.com|(www\.)?google\.[a-z.]{2,6}\/maps|maps\.google\.[a-z.]{2,6}|(www\.)?google\.[a-z.]{2,6}\/search)(\/|\?|$)/i;
+exports.updateReviewLink = asyncHandler(async (req, res) => {
+  const raw = String(req.body?.google_review_url ?? '').trim();
+  if (raw && (raw.length > 300 || !REVIEW_RE.test(raw))) {
+    return fail(res, 'Paste your Google review link (it starts with https://g.page/ or https://search.google.com/local/writereview…)', 400);
+  }
+  const { rows: [c] } = await db.query(
+    'UPDATE cafes SET google_review_url = $2 WHERE id = $1 RETURNING slug, google_review_url',
+    [req.cafeId, raw || null]);
+  if (!c) return fail(res, 'Café not found', 404);
+  await Promise.all([cache.del(`cafe:${c.slug}`), cache.del(`cafev3:${c.slug}`)]).catch(() => {});
+  ok(res, { google_review_url: c.google_review_url });
 });

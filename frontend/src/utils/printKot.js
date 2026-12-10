@@ -1,3 +1,4 @@
+import { dietaryFlags } from './kitchenFlags';
 import { tableName } from './tableName';
 import { printDocument } from './printWindow';
 
@@ -130,7 +131,11 @@ export function printKot({ cafe, item, orderToken, tableNumber, orderType }) {
  * @param {object} kot      — { slip_number, table_number, customer_name, items: [{item_name, quantity}] }
  * @param {string} cafeName — café display name
  */
-export function printFullKot(kot, cafeName) {
+export function printFullKot(kot, cafeName, order = null) {
+  // RUSH / allergy / Jain flags and the order note, so the cook can't miss them
+  const flags = order ? dietaryFlags(order).map((f) => f.label) : [];
+  if (order?.rush_at) flags.unshift('RUSH');
+  const note = order?.notes || '';
   const items = Array.isArray(kot.items) ? kot.items : [];
   const isTakeaway = !kot.table_number;
   const now = new Date();
@@ -162,6 +167,8 @@ export function printFullKot(kot, cafeName) {
     .qty { width:28px; font-size:18px; font-weight:900; vertical-align:middle; padding:2px 4px 2px 0; }
     .name { font-size:14px; font-weight:bold; vertical-align:middle; padding:2px 0; }
     .mods { font-size:10px; font-weight:bold; color:#333; line-height:1.35; margin-top:1px; }
+    .flags { background:#000; color:#fff; text-align:center; font-size:13px; font-weight:900; letter-spacing:1px; padding:3px 2px; margin:3px 0; }
+    .note { font-size:12px; font-weight:900; border:2px solid #000; padding:3px 5px; margin-top:4px; white-space:pre-wrap; word-break:break-word; }
     @media print { @page { size:80mm auto; margin:0; } body { padding:3mm 3mm 10mm; } }
   </style>
 </head>
@@ -172,9 +179,11 @@ export function printFullKot(kot, cafeName) {
   <div class="order-id">${isTakeaway ? 'TAKEAWAY' : escHtml(tableName(kot.table_number).toUpperCase())}</div>
   ${kot.customer_name ? `<div class="order-type">${escHtml(kot.customer_name)}</div>` : ''}
   <div class="info-row"><span>${dateStr}</span><span>${timeStr}</span></div>
+  ${flags.length ? `<div class="flags">⚠ ${escHtml(flags.join(' · '))}</div>` : ''}
   <hr class="sep"/>
   <table><tbody>${itemRows}</tbody></table>
   <hr class="sep"/>
+  ${note ? `<div class="note">NOTE: ${escHtml(note)}</div>` : ''}
 </body>
 </html>`;
 
@@ -184,8 +193,11 @@ export function printFullKot(kot, cafeName) {
     { text: isTakeaway ? 'TAKEAWAY' : tableName(kot.table_number).toUpperCase(), align: 'center', bold: true, big: true },
     kot.customer_name && { text: kot.customer_name, align: 'center' },
     { left: dateStr, right: timeStr },
+    flags.length > 0 && { text: `!! ${flags.join(' / ')} !!`, align: 'center', bold: true },
     { rule: '-' },
     ...items.map((i) => ({ qty: i.quantity, name: i.item_name, note: itemDetails(i), bold: true })),
+    note && { rule: '-' },
+    note && { text: `NOTE: ${note}`, bold: true },
   ].filter(Boolean);
   printDocument(html, { title: 'KOT', receipt });
 }

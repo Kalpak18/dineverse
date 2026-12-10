@@ -8,10 +8,14 @@
 //   { rule: '-' }                                         divider
 //   { feed: n }                                           blank lines
 //   { qr: 'text', size: 1-16 }                            QR code (native GS ( k, model 2), centred
+//   { drawer: true }                                      open the cash drawer on the printer's RJ11 port
 // Printer code pages have no ₹ (or Devanagari), so text is reduced to ASCII.
 
 const ESC = 0x1b;
 const GS = 0x1d;
+
+// ESC p 0 25 250 — pulse drawer pin 2 (50 ms on, 500 ms off)
+export const DRAWER_KICK = [ESC, 0x70, 0x00, 0x19, 0xfa];
 
 export const charsPerLine = (width) => (Number(width) === 58 ? 32 : 48);
 
@@ -57,6 +61,7 @@ export function encodeReceipt(lines, { width = 80, cut = true } = {}) {
   for (const ln of lines) {
     if (!ln) continue;
     if (ln.feed) { push(ESC, 0x64, Math.min(ln.feed, 10)); continue; }
+    if (ln.drawer) { push(...DRAWER_KICK); continue; }
     if (ln.qr) {
       align('center'); bold(false); size(false);
       const data = [...toAscii(ln.qr)].map((ch) => ch.charCodeAt(0));

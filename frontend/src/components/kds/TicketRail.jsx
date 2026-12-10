@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { KitchenBadges, KitchenNote } from './KitchenFlags';
+import { rushFirst } from '../../utils/kitchenFlags';
 import { fmtToken } from '../../utils/formatters';
 import { TableStatusBadge } from '../TableConfirm';
 import { tableName } from '../../utils/tableName';
@@ -77,7 +79,7 @@ function Ticket({ order, lane, now, station, compact, selected, dimmed, getNext,
   return (
     <article
       className={`w-full ${compact ? 'md:w-[230px]' : 'md:w-[290px]'} md:flex-shrink-0 rounded-2xl bg-gray-900 border overflow-hidden flex flex-col transition-opacity ${
-        selected ? 'border-white ring-2 ring-white/70' : 'border-gray-800'
+        selected ? 'border-white ring-2 ring-white/70' : order.rush_at ? 'border-red-500 ring-2 ring-red-500' : 'border-gray-800'
       } ${dimmed ? 'opacity-35' : ''}`}
     >
       {/* Header = bump target */}
@@ -105,6 +107,7 @@ function Ticket({ order, lane, now, station, compact, selected, dimmed, getNext,
           )}
         </div>
         <div className="mt-1 empty:hidden"><TableStatusBadge order={order} dark /></div>
+        <div className="mt-1 empty:hidden"><KitchenBadges order={order} compact={compact} /></div>
         {hint && <div className="mt-1 text-[11px] font-bold uppercase tracking-wider opacity-80">{hint} →</div>}
         {station && lane === 'ready' && <div className="mt-1 text-[11px] font-bold uppercase tracking-wider opacity-80">Done here ✓</div>}
       </button>
@@ -146,11 +149,7 @@ function Ticket({ order, lane, now, station, compact, selected, dimmed, getNext,
       </ul>
 
       {/* Notes are never truncated */}
-      {order.notes && (
-        <div className={`m-2 mt-auto ${compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm'} rounded-xl bg-yellow-300 text-gray-950 font-bold whitespace-pre-wrap break-words`}>
-          📝 {order.notes}
-        </div>
-      )}
+      <KitchenNote order={order} className={`m-2 mt-auto ${compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm'} rounded-xl`} />
     </article>
   );
 }
@@ -191,7 +190,7 @@ export default function TicketRail({
     ...lane,
     orders: orders
       .filter((o) => laneOf(o, station) === lane.key)
-      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
+      .sort(rushFirst),
   })), [orders, station]);
 
   // All-day totals: what this screen still has to cook across NEW + COOKING

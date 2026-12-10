@@ -13,6 +13,10 @@ import { getApiError } from '../../utils/apiError';
 import TicketRail, { itemOnStation } from '../../components/kds/TicketRail';
 import toast from 'react-hot-toast';
 import { tableName } from '../../utils/tableName';
+import { announceNewOrder } from '../../utils/voiceAlerts';
+import { SoldOutButton } from '../../components/FloorTools';
+import { rushFirst } from '../../utils/kitchenFlags';
+import { KitchenBadges, KitchenNote } from '../../components/kds/KitchenFlags';
 
 const KDS_TOAST = { background: '#1f2937', color: '#fff' };
 
@@ -283,8 +287,9 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
             })}
           </div>
 
+          <div className="mt-1.5 empty:hidden"><KitchenBadges order={order} /></div>
           {order.notes && (
-            <p className="text-xs text-amber-400 mt-1.5 bg-amber-950/30 rounded px-2 py-1">📝 {order.notes}</p>
+            <KitchenNote order={order} className="text-xs mt-1.5 rounded px-2 py-1" />
           )}
 
           {idx < orders.length - 1 && <hr className="border-dashed border-gray-700 mt-2" />}
@@ -386,8 +391,9 @@ function RushCard({ order, now, onAdvance, onItemUpdate }) {
           <p className="text-[9px] text-gray-500 pl-2.5">+{activeItems.length - 6} more items</p>
         )}
       </div>
+      <div className="mb-1 empty:hidden"><KitchenBadges order={order} compact /></div>
       {order.notes && (
-        <p className="text-[9px] text-amber-400 mb-1 truncate">📝 {order.notes}</p>
+        <KitchenNote order={order} className="text-[10px] mb-1 rounded px-1" />
       )}
       {nextStatus && (
         <button
@@ -700,8 +706,9 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
         </button>
       )}
 
+      <div className="mb-1.5 empty:hidden"><KitchenBadges order={order} compact /></div>
       {order.notes && (
-        <p className="text-[10px] text-amber-400 mb-1.5 bg-amber-950/30 rounded px-1.5 py-0.5">📝 {order.notes}</p>
+        <KitchenNote order={order} className="text-[10px] mb-1.5 rounded px-1.5 py-0.5" />
       )}
 
       {nextStatus && (
@@ -952,6 +959,7 @@ export default function KitchenPage() {
         });
         playNotificationSound(); // shared player: honours mute, one sound per order
         toast('New order!', { icon: '🔔', style: { background: '#1f2937', color: '#fff' } });
+        announceNewOrder(order);
       }
       setLastSync(Date.now());
     },
@@ -961,7 +969,7 @@ export default function KitchenPage() {
     },
     undefined,
     // Orders placed during a Wi-Fi blip never arrive as events — refetch
-    { onReconnect: () => fetchOrders() }
+    { onReconnect: () => fetchOrders(), events: { orders_refresh: () => fetchOrders() } }
   );
 
   // ── Staying live ──────────────────────────────────────────────
@@ -1323,7 +1331,7 @@ export default function KitchenPage() {
       if (pinnedIds && pinnedIds.has(o.id)) return true; // pinned — stay visible
       return o.status === statusFilter;
     })
-    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    .sort(rushFirst);
 
   const filteredOrders = baseOrders.filter(orderMatchesVeg);
 
@@ -1541,6 +1549,8 @@ export default function KitchenPage() {
               </button>
             ))}
           </div>
+
+          <SoldOutButton dark />
 
           {/* Station screen picker — only once the café has assigned stations to categories */}
           {stations.length > 0 && (

@@ -14,6 +14,7 @@ import { io } from 'socket.io-client';
 import SOCKET_URL from '../../utils/socketUrl';
 import { ownerSocketAuth } from '../../utils/socketAuth';
 import { fmtCurrency } from '../../utils/formatters';
+import { printTableCards } from '../../utils/printTableCards';
 
 
 // The QR carries the table's secret token (t=). Orders placed through it are
@@ -259,7 +260,18 @@ export default function TablesPage() {
 
       {/* ── Bulk QR download ── */}
       {(areas.flatMap((a) => a.tables || []).length + unassigned.length) > 0 && (
-        <div className="flex justify-end">
+        <div className="flex justify-end flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => printTableCards({
+              cafe,
+              tables: [...areas.flatMap((a) => a.tables || []), ...unassigned],
+              urlFor: (t) => tableQrUrl(cafe?.slug, t),
+            })}
+            className="flex items-center gap-2 min-h-[44px] text-sm font-medium text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-4 py-2 rounded-xl transition-colors"
+          >
+            🖨️ Print table cards (PDF)
+          </button>
           <button
             onClick={handleDownloadAllQRs}
             disabled={downloadingZip}

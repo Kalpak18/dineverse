@@ -10,6 +10,7 @@ import { getApiError } from '../../utils/apiError';
 import ImageUpload from '../../components/ImageUpload';
 import MapPicker from '../../components/MapPicker';
 import toast from 'react-hot-toast';
+import { updateReviewLink } from '../../services/api';
 
 const toSlug = (str) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
 
@@ -715,6 +716,8 @@ export default function ProfilePage() {
           <button type="button" disabled={saving} onClick={() => saveTab()} className="btn-primary w-full">
             {saving ? 'Saving…' : 'Save Tax & Billing'}
           </button>
+
+          <ReviewLinkField cafe={cafe} updateCafe={updateCafe} />
         </div>
       )}
 
@@ -1255,5 +1258,38 @@ function DangerZone({ cafe }) {
         </div>
       )}
     </>
+  );
+}
+
+// Google review link → a "Rate us on Google" QR on every paid receipt
+function ReviewLinkField({ cafe, updateCafe }) {
+  const [url, setUrl] = useState(cafe?.google_review_url || '');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setUrl(cafe?.google_review_url || ''); }, [cafe?.google_review_url]);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { data } = await updateReviewLink(url.trim());
+      updateCafe({ google_review_url: data.google_review_url });
+      toast.success(data.google_review_url ? 'Review QR will print on paid receipts' : 'Review QR removed');
+    } catch (err) {
+      toast.error(getApiError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="border-t border-gray-100 pt-4 space-y-2">
+      <label className="label" htmlFor="google-review-url">Google review link</label>
+      <input id="google-review-url" className="input" type="url" inputMode="url" value={url}
+        onChange={(e) => setUrl(e.target.value)} placeholder="https://g.page/r/…/review" maxLength={300} />
+      <p className="text-xs text-gray-400">
+        Google Business Profile → "Ask for reviews" → copy the link. Paid receipts get a "Rate us on Google" QR.
+      </p>
+      <button type="button" disabled={saving || url.trim() === (cafe?.google_review_url || '')} onClick={save}
+        className="btn-secondary w-full min-h-[44px]">
+        {saving ? 'Saving…' : 'Save review link'}
+      </button>
+    </div>
   );
 }

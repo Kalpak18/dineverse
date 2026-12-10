@@ -1,6 +1,8 @@
 import { tableName } from './tableName';
 import { printDocument } from './printWindow';
 import { canUpiPay, billUpiLink, qrSvg } from './upiPay';
+import { recordReceiptPrint } from '../services/api';
+import { drawerKickEnabled } from './printers';
 
 /**
  * printBill — an 80 mm (also fine on 58 mm) restaurant bill / tax invoice,
@@ -20,6 +22,7 @@ import { canUpiPay, billUpiLink, qrSvg } from './upiPay';
  * @param {number|null} params.cashReceived
  * @param {string}      params.paymentMode  — 'cash' | 'upi' | 'card' | 'online' | 'pending' | 'split'
  * @param {boolean}     params.isPaid       — true → PAID, false → bill to pay (with UPI QR)
+ * @param {number|null} params.copyNo       — receipt print count; 2+ prints "DUPLICATE COPY"
  */
 const CURRENCY_SYMBOLS = {
   INR: '₹', USD: '$', EUR: '€', GBP: '£', AUD: 'A$',
@@ -27,7 +30,26 @@ const CURRENCY_SYMBOLS = {
 };
 const MODE_LABEL = { cash: 'Cash', upi: 'UPI', card: 'Card', online: 'Online', pending: 'Pending', split: 'Split' };
 
-export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash', isPaid = false, splits = null }) {
+/**
+ * Paid receipts go through here: the server counts the print first, so a
+ * reprint says DUPLICATE COPY. Printing never waits more than ~2.5 s on the
+ * network — offline, the receipt prints without the count.
+ */
+export async function printReceiptCounted(args, orderId = args?.bill?.orders?.[0]?.id) {
+  let copyNo = null;
+  if (orderId) {
+    try {
+      const res = await Promise.race([
+        recordReceiptPrint(orderId),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2500)),
+      ]);
+      copyNo = res?.data?.receipt_prints ?? null;
+    } catch { /* print anyway */ }
+  }
+  printBill({ ...args, copyNo });
+}
+
+export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash', isPaid = false, splits = null, copyNo = null }) {
   const sym = escHtml(CURRENCY_SYMBOLS[cafe?.currency] ?? ((cafe?.currency || 'INR') + ' '));
   const prefix    = cafe?.bill_prefix || 'INV';
   // daily_order_number resets each day — preferred for display; fall back to global serial
@@ -80,6 +102,9 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
 
   // UPI QR only on a bill still to be paid, in rupees, to a valid UPI ID
   const upiLink = !isPaid && due > 0 && canUpiPay(cafe, due) ? billUpiLink(cafe, due, invoiceNo) : null;
+  const duplicate = isPaid && Number(copyNo) > 1;
+  // "Rate us on Google" QR on paid receipts (the café's own review link)
+  const reviewUrl = isPaid && /^https:\/\//i.test(cafe?.google_review_url || '') ? cafe.google_review_url : null;
 
   // ── Rows ─────────────────────────────────────────────────────────────────
   const itemRows = (bill.aggregatedItems || []).map((item) => {
@@ -152,6 +177,10 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
   .upi .vpa { font-size: 10.5px; margin-top: 3px; font-weight: 600; word-break: break-all; }
   .upi .hint { font-size: 9.5px; color: #333; margin-top: 2px; }
   .footer { text-align: center; font-size: 10.5px; margin-top: 4px; }
+  .dup { text-align: center; font-size: 12px; font-weight: 900; letter-spacing: 2px; border: 2px dashed #000; padding: 3px 0; margin-bottom: 6px; }
+  .review { text-align: center; margin-top: 6px; }
+  .review svg { display: block; margin: 2px auto 0; width: 26mm; height: 26mm; }
+  .review p { font-size: 10.5px; font-weight: 700; }
   .powered { text-align: center; font-size: 8.5px; color: #666; margin-top: 6px; }
   @media print {
     body { width: 80mm; margin: 0; padding: 2mm 4mm 10mm; }
@@ -160,6 +189,7 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
 </style>
 </head>
 <body>
+  ${duplicate ? `<p class="dup">DUPLICATE COPY · PRINT #${Number(copyNo)}</p>` : ''}
   <div class="brand">
     ${cafe?.logo_url ? `<img class="logo" src="${escHtml(cafe.logo_url)}" alt="" />` : ''}
     <p class="cafe-name">${escHtml(cafe?.name || 'Café')}</p>
@@ -220,12 +250,14 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
   <div class="footer">
     <p>${escHtml(cafe?.bill_footer || 'Thank you for visiting! See you again.')}</p>
   </div>
+  ${reviewUrl ? `<div class="review"><p>Loved it? Rate us on Google ★</p>${qrSvg(reviewUrl, { size: 120, label: 'Google review QR code' })}</div>` : ''}
   <p class="powered">Powered by DineVerse</p>
 </body>
 </html>`;
 
   // Plain-text copy for WhatsApp / share (digital bills are common in India)
   const shareText = [
+    ...(duplicate ? ['_DUPLICATE COPY_'] : []),
     `*${cafe?.name || 'Bill'}*`,
     `${hasGst ? 'Tax Invoice' : 'Bill'} ${invoiceNo} · ${dateStr}, ${timeStr}`,
     `Order #${dailyNum} · ${where}`,
@@ -243,12 +275,14 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
     ...(cafe?.gst_number ? [`GSTIN ${cafe.gst_number.toUpperCase()}`] : []),
     '',
     cafe?.bill_footer || 'Thank you for visiting!',
+    ...(reviewUrl ? ['', `Loved it? Rate us on Google: ${reviewUrl}`] : []),
   ].join('\n').replace(/&#[0-9]+;|&[a-z]+;/g, (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"' }[e] || e));
   const phone = bill.orders?.[0]?.customer_phone || bill.customerPhone || '';
 
   // The same bill as receipt lines, for a thermal printer (ESC/POS)
   const money = (n) => `Rs.${fmt(n)}`;
   const receipt = [
+    duplicate && { text: `** DUPLICATE COPY #${Number(copyNo)} **`, align: 'center', bold: true },
     { text: cafe?.name || 'Bill', align: 'center', bold: true, big: true },
     cafe?.address && { text: cafe.address, align: 'center' },
     cafe?.phone && { text: `Ph: ${cafe.phone}`, align: 'center' },
@@ -292,9 +326,18 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
     ]),
     { rule: '-' },
     { text: cafe?.bill_footer || 'Thank you for visiting! See you again.', align: 'center' },
+    reviewUrl && { text: 'Rate us on Google', align: 'center', bold: true },
+    reviewUrl && { qr: reviewUrl, size: 4 },
+    // Cash taken: pop the cash drawer (first print only, if one is connected)
+    isPaid && !duplicate && (paymentMode === 'cash' || (Array.isArray(splits) && splits.some((sp) => sp.mode === 'cash')))
+      && safeDrawer() && { drawer: true },
   ].filter(Boolean);
 
   printDocument(html, { title: isPaid ? 'Receipt' : 'Bill', share: { text: shareText, phone }, receipt });
+}
+
+function safeDrawer() {
+  try { return drawerKickEnabled(); } catch { return false; }
 }
 
 function num(n) {

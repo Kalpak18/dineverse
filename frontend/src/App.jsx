@@ -62,6 +62,7 @@ const LoyaltyPage         = lazy(() => import('./pages/owner/LoyaltyPage'));
 const ModifiersPage       = lazy(() => import('./pages/owner/ModifiersPage'));
 const WaiterPage          = lazy(() => import('./pages/owner/WaiterPage'));
 const ProfilePage         = lazy(() => import('./pages/owner/ProfilePage'));
+const AccessoriesPage     = lazy(() => import('./pages/owner/AccessoriesPage'));
 
 // Rider PWA
 const RiderLoginPage      = lazy(() => import('./pages/rider/RiderLoginPage'));
@@ -81,6 +82,7 @@ const AdminTicketsPage        = lazy(() => import('./pages/admin/AdminTicketsPag
 const AdminAnalyticsPage      = lazy(() => import('./pages/admin/AdminAnalyticsPage'));
 const AdminSettingsPage       = lazy(() => import('./pages/admin/AdminSettingsPage'));
 const AdminOffersPage         = lazy(() => import('./pages/admin/AdminOffersPage'));
+const AdminAccessoriesPage    = lazy(() => import('./pages/admin/AdminAccessoriesPage'));
 
 // ─── Role config ──────────────────────────────────────────────────────────────
 const STAFF_DEFAULT = {
@@ -249,6 +251,7 @@ export default function App() {
             <Route path="modifiers"   element={<ModifiersPage />} />
             <Route path="waiter"      element={<WaiterPage />} />
             <Route path="profile"     element={<ProfilePage />} />
+            <Route path="accessories" element={<AccessoriesPage />} />
           </Route>
 
           {/* Admin */}
@@ -270,6 +273,7 @@ export default function App() {
             <Route path="tickets"   element={<AdminTicketsPage />} />
             <Route path="analytics" element={<AdminAnalyticsPage />} />
             <Route path="offers"    element={<AdminOffersPage />} />
+            <Route path="accessories" element={<AdminAccessoriesPage />} />
             <Route path="settings"  element={<AdminSettingsPage />} />
           </Route>
 

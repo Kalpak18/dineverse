@@ -265,7 +265,19 @@ exports.createOrder = asyncHandler(async (req, res) => {
 
     if (menuResult.rows.length !== uniqueItemIds.length) {
       await client.query('ROLLBACK');
-      return fail(res, 'One or more items are unavailable or invalid');
+      // Name the sold-out dishes so the customer knows what to remove
+      const found = new Set(menuResult.rows.map((r) => String(r.id)));
+      const missing = uniqueItemIds.filter((mid) => !found.has(String(mid)));
+      let names = [];
+      try {
+        const r = await db.query(
+          'SELECT id, name FROM menu_items WHERE id = ANY($1) AND cafe_id = $2', [missing, cafeId]);
+        names = r.rows.map((x) => x.name);
+      } catch { /* invalid ids — fall through to the generic message */ }
+      return names.length
+        ? (() => { const m = `Sold out: ${names.join(', ')} — please remove ${names.length > 1 ? 'them' : 'it'} from your cart`;
+            return res.status(400).json({ success: false, message: m, error: m, errorCode: 'SOLD_OUT', sold_out_ids: missing }); })()
+        : fail(res, 'One or more items are unavailable or invalid');
     }
 
     const menuMap = {};
@@ -612,7 +624,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
          reservation_id ? parseInt(reservation_id) : null,
          platformFee, commissionRate, customerToken,
          tableId, tableVerified, partyId,
-         staff ? 'confirmed' : 'pending', staff?.addedTo || null, staff ? 'staff' : 'customer']
+         staff ? 'confirmed' : 'pending', staff?.addedTo || null, staff?.demo ? 'demo' : staff ? 'staff' : 'customer']
       );
     } catch (insertErr) {
       await client.query('ROLLBACK');
@@ -966,6 +978,7 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
   }
 }
 exports.applyPayment = applyPayment;
+exports.getOrderWithItems = (...a) => getOrderWithItems(...a);
 
 // ─── Staff: record a cash refund ─────────────────────────────────
 // POST /orders/:id/cash-refund — the customer paid more than the order now
@@ -1040,7 +1053,7 @@ exports.getOrders = asyncHandler(async (req, res) => {
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
-              o.amount_paid, o.paid_at, o.added_to_order_id, o.source
+              o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints
        FROM orders o ${whereClause}
        ORDER BY o.created_at DESC
        LIMIT $${idx} OFFSET $${idx + 1}`,
@@ -1086,7 +1099,7 @@ exports.getKitchenOrders = asyncHandler(async (req, res) => {
             o.total_amount, o.final_amount, o.payment_verified,
             o.notes, o.created_at, o.updated_at,
             o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
-            o.amount_paid, o.paid_at, o.added_to_order_id, o.source
+            o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints
      FROM orders o
      WHERE o.cafe_id = $1 AND o.status = ANY($2)
      ORDER BY o.created_at ASC
@@ -1675,7 +1688,7 @@ async function getOrderWithItems(orderId, cafeId = null) {
               o.driver_name, o.driver_phone, o.delivered_at, o.delivery_failed_reason,
               o.kitchen_mode, o.accepted,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
-              o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.change_amount
+              o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints, o.change_amount
        FROM orders o WHERE o.id = $1${cafeFilter}`,
       params
     ),

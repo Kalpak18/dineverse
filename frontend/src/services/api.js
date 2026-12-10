@@ -467,4 +467,13 @@ export const getLoyaltyTransactions = (phone)    => api.get(`/loyalty/customers/
 // Public
 export const getLoyaltyBalance    = (slug)       => api.get(`/loyalty/cafe/${slug}/balance`);
 
+// ── Floor tools: sold out, RUSH, reprints, demo, day summary, review link ──
+export const setItemAvailability = (id, is_available) => api.patch(`/menu/items/${id}/availability`, { is_available });
+export const setOrderRush = (id, rush) => api.patch(`/orders/${id}/rush`, { rush });
+export const recordReceiptPrint = (id) => api.post(`/orders/${id}/receipt-print`);
+export const demoTick = () => api.post('/orders/demo/tick');
+export const clearDemoOrders = () => api.delete('/orders/demo');
+export const getDaySummary = (date) => api.get('/orders/day-summary', { params: date ? { date } : {} });
+export const updateReviewLink = (google_review_url) => api.patch('/cafes/review-link', { google_review_url });
+
 export default api;

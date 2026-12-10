@@ -33,7 +33,7 @@ export const billUpiLink = (cafe, amount, billNo) => upiLink({
 
 // QR code as an inline SVG string (synchronous, no canvas, no network), so it
 // works inside print documents and the sandboxed preview
-export function qrSvg(text, { size = 168, margin = 2 } = {}) {
+export function qrSvg(text, { size = 168, margin = 2, label = 'UPI payment QR code' } = {}) {
   const qr = QRCode.create(text, { errorCorrectionLevel: 'M' });
   const n = qr.modules.size;
   const dim = n + margin * 2;
@@ -43,5 +43,5 @@ export function qrSvg(text, { size = 168, margin = 2 } = {}) {
       if (qr.modules.get(y, x)) path += `M${x + margin} ${y + margin}h1v1h-1z`;
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${size}" height="${size}" shape-rendering="crispEdges" role="img" aria-label="UPI payment QR code"><rect width="${dim}" height="${dim}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${size}" height="${size}" shape-rendering="crispEdges" role="img" aria-label="${label.replace(/[<>"&]/g, '')}"><rect width="${dim}" height="${dim}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
 }

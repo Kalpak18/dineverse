@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { getApiError } from '../utils/apiError';
 import { tableName } from '../utils/tableName';
 import { fmtCurrency, fmtToken } from '../utils/formatters';
+import { announceRequest } from '../utils/voiceAlerts';
 
 // Live "Call waiter" / "Request bill" requests for floor staff (Waiter and
 // Orders screens), plus "I've paid by UPI" claims for the till to confirm.
@@ -43,6 +44,7 @@ export default function ServiceRequestsPanel({ dark = false }) {
         setRequests((prev) => (prev.some((x) => x.id === r.id) ? prev : [...prev, r]));
         playNotificationSound();
         navigator.vibrate?.([150, 80, 150]);
+        announceRequest(r);
       },
       service_request_changed: (r) => setRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, ...r } : x))),
       service_request_updated: (r) => setRequests((prev) => prev.filter((x) => x.id !== r.id)),

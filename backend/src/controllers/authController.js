@@ -542,7 +542,7 @@ exports.getMe = asyncHandler(async (req, res) => {
               address, address_line2, city, state, pincode,
               phone, logo_url, cover_image_url,
               name_style, latitude, longitude,
-              gst_number, gst_rate, fssai_number, upi_id, bill_prefix, bill_footer,
+              gst_number, gst_rate, fssai_number, upi_id, bill_prefix, bill_footer, google_review_url,
               pan_number, tax_inclusive, gst_verified, business_type, country,
               COALESCE(setup_completed, true) AS setup_completed,
               COALESCE(currency, 'INR') AS currency,

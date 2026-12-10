@@ -185,6 +185,7 @@ exports.updateMenuItem = asyncHandler(async (req, res) => {
   );
   if (result.rows.length === 0) return fail(res, 'Item not found', 404);
   await bustMenuCache(req.cafeId);
+  if (is_available !== undefined) broadcastAvailability(req, result.rows);
   ok(res, { item: result.rows[0] });
 });
 
@@ -225,6 +226,7 @@ exports.updateStock = asyncHandler(async (req, res) => {
   );
   if (result.rows.length === 0) return fail(res, 'Item not found', 404);
   await bustMenuCache(req.cafeId);
+  broadcastAvailability(req, result.rows);
   ok(res, { item: result.rows[0] });
 });
 
@@ -239,6 +241,21 @@ exports.deleteMenuItem = asyncHandler(async (req, res) => {
   ok(res, {}, 'Item deleted');
 });
 
+// Tell open customer menus and the café's other screens that an item is
+// sold out / back — so nobody keeps ordering a dish the kitchen has run out of.
+async function broadcastAvailability(req, items) {
+  if (!req.io || !items?.length) return;
+  try {
+    const payload = { items: items.map((i) => ({ id: i.id, is_available: i.is_available })) };
+    req.io.to(`cafe:${req.cafeId}`).emit('menu_availability', payload);
+    const { rows: [c] } = await db.query('SELECT slug FROM cafes WHERE id = $1', [req.cafeId]);
+    if (c) req.io.to(`menu:${c.slug}`).emit('menu_availability', payload);
+  } catch (err) {
+    logger.warn('menu_availability broadcast failed: %s', err.message);
+  }
+}
+exports.broadcastAvailability = broadcastAvailability;
+
 exports.toggleAvailability = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const result = await db.query(
@@ -249,5 +266,25 @@ exports.toggleAvailability = asyncHandler(async (req, res) => {
   );
   if (result.rows.length === 0) return fail(res, 'Item not found', 404);
   await bustMenuCache(req.cafeId);
+  broadcastAvailability(req, result.rows);
+  ok(res, { item: result.rows[0] });
+});
+
+// PATCH /menu/items/:id/availability { is_available: true|false }
+// "Sold out" from the Orders / Kitchen screen. Sets (never flips) the value, so
+// two staff tapping "Sold out" on different devices both end with sold out.
+exports.setAvailability = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { is_available } = req.body || {};
+  if (typeof is_available !== 'boolean') return fail(res, 'is_available must be true or false', 400);
+  const result = await db.query(
+    `UPDATE menu_items SET is_available = $3
+     WHERE id = $1 AND cafe_id = $2
+     RETURNING id, name, is_available`,
+    [id, req.cafeId, is_available]
+  );
+  if (result.rows.length === 0) return fail(res, 'Item not found', 404);
+  await bustMenuCache(req.cafeId);
+  broadcastAvailability(req, result.rows);
   ok(res, { item: result.rows[0] });
 });

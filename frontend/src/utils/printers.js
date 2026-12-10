@@ -8,6 +8,8 @@
 //   rawbt      the RawBT Android app — any printer it supports, incl. LAN/Wi-Fi
 //   system     the device's normal print screen (always available)
 
+import { DRAWER_KICK } from './escpos';
+
 const KEY = 'dv_printer';
 
 export const PRINTER_METHODS = [
@@ -72,8 +74,11 @@ async function sendBluetooth(bytes, opts) {
 }
 
 // ── Web Serial ────────────────────────────────────────────────────
+let serialPort = null; // chosen with "Find a nearby printer"
+let usbDevice = null;
+
 async function sendSerial(bytes, { choose }) {
-  let [port] = await navigator.serial.getPorts();
+  let port = serialPort || (await navigator.serial.getPorts())[0];
   if (!port) {
     if (!choose) throw new Error('Connect the printer first (Printer → Connect)');
     port = await navigator.serial.requestPort();
@@ -85,7 +90,7 @@ async function sendSerial(bytes, { choose }) {
 
 // ── WebUSB ────────────────────────────────────────────────────────
 async function sendUsb(bytes, { choose }) {
-  let [device] = await navigator.usb.getDevices();
+  let device = usbDevice || (await navigator.usb.getDevices())[0];
   if (!device) {
     if (!choose) throw new Error('Connect the USB printer first (Printer → Connect)');
     device = await navigator.usb.requestDevice({ filters: [] });
@@ -121,4 +126,83 @@ export function forgetPrinterConnection() {
   try { bleDevice?.gatt?.disconnect(); } catch { /* already gone */ }
   bleDevice = null;
   bleChar = null;
+  serialPort = null;
+  usbDevice = null;
+}
+
+// ── Cash drawer (on the printer's RJ11 "DK" port) ─────────────────
+// Turned on per device in Printer setup. Only direct (ESC/POS) printers can
+// pulse the drawer; the print screen can't.
+export function drawerKickEnabled() {
+  const p = getPrinter();
+  return !!p.drawer && p.method !== 'system';
+}
+
+export function openCashDrawer({ choose = false } = {}) {
+  return sendToPrinter(new Uint8Array([0x1b, 0x40, ...DRAWER_KICK]), { choose });
+}
+
+// ── What this browser can reach ──────────────────────────────────
+// Which direct-printing APIs exist here (Safari / iOS have none of them).
+export function printerSupport() {
+  const nav = typeof navigator === 'undefined' ? {} : navigator;
+  return {
+    bluetooth: !!nav.bluetooth,
+    serial: !!nav.serial,
+    usb: !!nav.usb,
+    rawbt: /Android/i.test(nav.userAgent || ''),
+  };
+}
+
+const deviceName = (d, fallback) => {
+  if (!d) return fallback;
+  if (d.name) return d.name;
+  if (d.productName) return d.productName;
+  try {
+    const info = d.getInfo?.();
+    if (info?.usbProductId) return `${fallback} (USB ${info.usbVendorId?.toString(16)}:${info.usbProductId.toString(16)})`;
+  } catch { /* not available */ }
+  return fallback;
+};
+
+// Devices this site was already allowed to use (no dialog). Each list is
+// null when the browser doesn't have that API.
+export async function pairedDevices() {
+  const out = { bluetooth: null, serial: null, usb: null };
+  try {
+    if (navigator.bluetooth) {
+      out.bluetooth = navigator.bluetooth.getDevices
+        ? (await navigator.bluetooth.getDevices().catch(() => [])).map((d) => deviceName(d, 'Bluetooth device'))
+        : [];
+    }
+  } catch { /* blocked */ }
+  try {
+    if (navigator.serial) out.serial = (await navigator.serial.getPorts().catch(() => [])).map((p) => deviceName(p, 'Paired printer port'));
+  } catch { /* blocked */ }
+  try {
+    if (navigator.usb) out.usb = (await navigator.usb.getDevices().catch(() => [])).map((d) => deviceName(d, 'USB device'));
+  } catch { /* blocked */ }
+  return out;
+}
+
+// Opens the browser's "choose a device" dialog for this connection type
+// (must run from a tap), remembers the device and saves it as this device's
+// printer. Returns the device's name.
+export async function findPrinter(method) {
+  forgetPrinterConnection();
+  let name;
+  if (method === 'bluetooth') {
+    bleDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
+    name = deviceName(bleDevice, 'Bluetooth printer');
+  } else if (method === 'serial') {
+    serialPort = await navigator.serial.requestPort();
+    name = deviceName(serialPort, 'Printer');
+  } else if (method === 'usb') {
+    usbDevice = await navigator.usb.requestDevice({ filters: [] });
+    name = deviceName(usbDevice, 'USB printer');
+  } else {
+    throw new Error('Choose Bluetooth, Serial or USB');
+  }
+  savePrinter({ ...getPrinter(), method, deviceName: name });
+  return name;
 }

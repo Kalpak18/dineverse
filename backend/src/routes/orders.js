@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { authenticate } = require('../middleware/auth');
 const checkSubscription = require('../middleware/checkSubscription');
 const requireRole = require('../middleware/requireRole');
+const ops = require('../controllers/opsController');
 const svc = require('../controllers/serviceRequestController');
 const { orderLimiter, publicLimiter } = require('../middleware/rateLimiter');
 const {
@@ -62,6 +63,12 @@ const tillOnly  = [authenticate, checkSubscription, requireRole('manager', 'cash
 router.post('/staff',              ...staffOnly, prepareStaffOrder, validateOrder, createOrder);
 router.post('/:id/add-items',      ...staffOnly, prepareAddItems, validateOrder, createOrder);
 router.post('/:id/payment',        ...tillOnly, recordPayment);
+// Floor tools (see opsController)
+router.get('/day-summary',         authenticate, checkSubscription, requireRole('manager'), ops.getDaySummary);
+router.post('/demo/tick',          authenticate, checkSubscription, requireRole('manager'), ops.prepareDemoOrder, validateOrder, createOrder);
+router.delete('/demo',             authenticate, checkSubscription, requireRole('manager'), ops.clearDemoOrders);
+router.patch('/:id/rush',          ...staffOnly, ops.setRush);
+router.post('/:id/receipt-print',  ...staffOnly, ops.recordReceiptPrint);
 router.post('/:id/cash-refund',    ...tillOnly, recordCashRefund);
 // Call waiter / request bill (staff side). Must stay above '/:id'.
 router.get('/service-requests',              authenticate, checkSubscription, requireRole('manager', 'cashier', 'waiter'), svc.getServiceRequests);

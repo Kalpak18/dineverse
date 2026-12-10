@@ -4,7 +4,7 @@ import SOCKET_URL from '../../utils/socketUrl';
 import { ownerSocketAuth } from '../../utils/socketAuth';
 import { getOrders, updateOrderStatus, setKitchenMode, updateItemStatus, getOwnerMessages, postOwnerMessage, remindBill,
   getRiders, assignRider, updateSelfDeliveryStatus, getDeliveryPlatforms, dispatchToPartner, generateOrderKot,
-  recordPayment, recordCashRefund } from '../../services/api';
+  recordPayment, recordCashRefund, setOrderRush } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useBadges } from '../../context/BadgeContext';
 import { useSocketIO } from '../../hooks/useSocketIO';
@@ -18,10 +18,13 @@ import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import { STATUS_CONFIG, getNextStatus, getActionLabel } from '../../constants/statusConfig';
 import { fmtToken, fmtCurrency, fmtTime, fmtDateTime } from '../../utils/formatters';
-import { printBill } from '../../utils/printBill';
+import { printBill, printReceiptCounted } from '../../utils/printBill';
 import { printKot, printFullKot } from '../../utils/printKot';
 import { TableStatusBadge, TableConfirmButton } from '../../components/TableConfirm';
 import ServiceRequestsPanel from '../../components/ServiceRequestsPanel';
+import FloorTools from '../../components/FloorTools';
+import { KitchenBadges } from '../../components/kds/KitchenFlags';
+import { announceNewOrder } from '../../utils/voiceAlerts';
 import UpiPayQR from '../../components/UpiPayQR';
 import { tableName } from '../../utils/tableName';
 
@@ -144,6 +147,7 @@ export default function OrdersPage() {
       setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev]));
       const token = fmtToken(order.daily_order_number, order.order_type);
       toast.success(`New order ${token} from ${order.customer_name}!`);
+      announceNewOrder(order);
       // Native OS notification when running as Electron desktop app
       window.electronAPI?.notifyNewOrder(
         `New Order — ${token}`,
@@ -152,7 +156,8 @@ export default function OrdersPage() {
     },
     applyOrder,
     null,
-    { onReconnect: loadOrders } // catch up on anything missed while not connected
+    // catch up on anything missed while not connected; demo orders cleared → refetch
+    { onReconnect: loadOrders, events: { orders_refresh: loadOrders } }
   );
   const { showOffline } = useLiveStatus(connected, loadOrders);
 
@@ -467,6 +472,8 @@ export default function OrdersPage() {
           <button onClick={loadOrders} className="btn-secondary text-sm min-h-[44px]">↻ Refresh</button>
         </div>
       </div>
+
+      <FloorTools />
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
@@ -939,6 +946,23 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
     ? '✓ Mark Complete'
     : rawActionLabel;
   const isIndividual = order.kitchen_mode === 'individual';
+  const canRush = ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status);
+  const [rushing, setRushing] = useState(false);
+  const toggleRush = async (e) => {
+    e.stopPropagation();
+    if (rushing) return;
+    const want = !order.rush_at;
+    setRushing(true);
+    try {
+      const { data } = await setOrderRush(order.id, want);
+      onOrderUpdated?.(data.order);
+      if (want) toast.success('Kitchen will see this as RUSH');
+    } catch (err) {
+      toast.error(getApiError(err));
+    } finally {
+      setRushing(false);
+    }
+  };
 
   const handleAdvance = async () => {
     if (!nextStatus || advancing) return;
@@ -954,7 +978,7 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
     setKotPrinting(true);
     try {
       const { data } = await generateOrderKot(order.id);
-      printFullKot(data.kot, cafe?.name);
+      printFullKot(data.kot, cafe?.name, order);
     } catch { toast.error('Could not generate KOT'); }
     finally { setKotPrinting(false); }
   };
@@ -978,6 +1002,14 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
         <div className="flex items-center justify-between mb-2">
           <span className="font-bold text-gray-900 text-sm">{fmtToken(order.daily_order_number, order.order_type)}</span>
           <div className="flex items-center gap-1.5">
+            {canRush && (
+              <button type="button" onClick={toggleRush} disabled={rushing} aria-pressed={!!order.rush_at}
+                aria-label={order.rush_at ? 'Remove rush' : 'Mark rush'}
+                className={`min-h-[36px] px-2.5 -my-1 rounded-lg text-[11px] font-black tracking-wide border ${
+                  order.rush_at ? 'bg-red-600 text-white border-red-600' : 'bg-white text-red-600 border-red-200 hover:bg-red-50'}`}>
+                ⚡ RUSH
+              </button>
+            )}
             {isIndividual && (
               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 uppercase tracking-wide">KOT</span>
             )}
@@ -1003,6 +1035,7 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
         <p className="text-xs text-gray-400 mt-0.5">
           {order.order_type === 'takeaway' ? '🥡 Takeaway' : `🍽️ ${order.table_number}`}{' · '}{fmtTime(order.created_at)}
         </p>
+        <div className="mt-1.5 empty:hidden"><KitchenBadges order={order} compact hideRush={canRush} /></div>
         {refund > 0.004 && (
           <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-red-50 border border-red-200 px-2.5 py-1.5" role="alert">
             <span className="text-xs font-bold text-red-700">↩ Refund {fmtCurrency(refund, cafe?.currency)} to the customer</span>
@@ -1568,8 +1601,9 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
   const isValid     = cash >= grandTotal;
   const isCash      = paymentMode === 'cash';
 
+  // Paid receipts are counted (a reprint says DUPLICATE COPY); draft bills aren't
   const doPrint = (mode, cashVal, isPaid = true) =>
-    printBill({ cafe, bill, cashReceived: cashVal, paymentMode: mode, isPaid, splits: mode === 'split' ? (paidSplits || shares) : null });
+    (isPaid ? printReceiptCounted : printBill)({ cafe, bill, cashReceived: cashVal, paymentMode: mode, isPaid, splits: mode === 'split' ? (paidSplits || shares) : null });
 
   const handleMarkPaid = async () => {
     const cashVal = !splitOn && isCash && cashInput ? parseFloat(cashInput) : null;
@@ -2218,7 +2252,7 @@ function HistoryView({ orders, dateRange, onDateRangeChange }) {
                     🧾 Receipt
                   </button>
                   <button
-                    onClick={() => printBill({
+                    onClick={() => printReceiptCounted({
                       cafe,
                       isPaid: true,
                       paymentMode: order.payment_mode || 'cash',
@@ -2303,7 +2337,7 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
     setKotPrinting(true);
     try {
       const { data } = await generateOrderKot(order.id);
-      printFullKot(data.kot, cafe?.name);
+      printFullKot(data.kot, cafe?.name, order);
     } catch { toast.error('Could not generate KOT'); }
     finally { setKotPrinting(false); }
   };

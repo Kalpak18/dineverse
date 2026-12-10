@@ -5,7 +5,7 @@ const checkSubscription = require('../middleware/checkSubscription');
 const {
   getCategories, validateCategory, createCategory, updateCategory, deleteCategory,
   getMenuItems, validateMenuItem, createMenuItem, updateMenuItem, deleteMenuItem,
-  toggleAvailability, updateStock, getInventory,
+  toggleAvailability, setAvailability, updateStock, getInventory,
 } = require('../controllers/menuController');
 
 // All menu routes require authentication + active subscription
@@ -23,6 +23,8 @@ router.post('/items', requireRole('manager'), validateMenuItem, createMenuItem);
 router.patch('/items/:id', requireRole('manager'), updateMenuItem);
 router.delete('/items/:id', requireRole('manager'), deleteMenuItem);
 router.patch('/items/:id/toggle', requireRole('manager'), toggleAvailability);
+// Sold out / back — kitchen and counter staff can do this mid-service
+router.patch('/items/:id/availability', requireRole('manager', 'cashier', 'kitchen', 'waiter'), setAvailability);
 router.patch('/items/:id/stock',  requireRole('manager'), updateStock);
 router.get('/inventory',          requireRole('manager'), getInventory);
 router.post('/import',            requireRole('manager'), require('../controllers/menuImportController').importMenu);

@@ -39,6 +39,8 @@ export default function CartPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { items, total, itemCount, cafeCurrency, addItem, updateQty, clearCart } = useCart();
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const c = (n) => fmtCurrency(n, cafeCurrency);
   const [sessionTick, setSessionTick] = useState(0); // incremented to re-read localStorage without full reload
   const [loading, setLoading] = useState(false);
@@ -148,6 +150,14 @@ export default function CartPage() {
     const socket = io(SOCKET_URL, { transports: ['polling', 'websocket'], reconnection: true });
     socket.on('connect', () => socket.emit('join_menu', slug));
     socket.on('cafe_status', ({ is_open }) => setCafeOpen(is_open));
+    // A dish in the cart just sold out — say so now, not after "Place order"
+    socket.on('menu_availability', ({ items: changed } = {}) => {
+      const gone = (changed || []).filter((c) => c.is_available === false).map((c) => String(c.id));
+      const names = itemsRef.current
+        .filter((i) => gone.includes(String(i.menu_item_id || i.id)))
+        .map((i) => i.name);
+      if (names.length) toast.error(`Sold out: ${[...new Set(names)].join(', ')} — please remove ${names.length > 1 ? 'them' : 'it'} from your cart`, { duration: 6000 });
+    });
     return () => socket.disconnect();
   }, [slug]);
 

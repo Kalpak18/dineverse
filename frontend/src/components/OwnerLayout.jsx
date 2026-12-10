@@ -37,6 +37,7 @@ const ALL_NAV = [
   { to: '/owner/modifiers',    label: 'Add-ons',      icon: 'modifiers',    group: 'menu', roles: ['owner', 'manager'] },
   { to: '/owner/schedule',     label: 'Schedule',     icon: 'schedule',     group: 'menu', roles: ['owner', 'manager'] },
   { to: '/owner/billing',      label: 'Billing',      icon: 'billing',      group: 'settings', roles: ['owner'] },
+  { to: '/owner/accessories',  label: 'Accessories',  icon: 'qrcode',       group: 'settings', roles: ['owner', 'manager'] },
   { to: '/owner/help',         label: 'Help',         icon: 'help',         group: 'settings', roles: ['owner', 'manager'] },
 ];
 

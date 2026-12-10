@@ -9,6 +9,7 @@ const navItems = [
   { to: '/admin/revenue',    label: 'Commission',  icon: '💰' },
   { to: '/admin/tickets',    label: 'Support',     icon: '🎫' },
   { to: '/admin/analytics',  label: 'Analytics',   icon: '📈' },
+  { to: '/admin/accessories', label: 'Accessories', icon: '🖨️' },
   { to: '/admin/settings',   label: 'Settings',    icon: '⚙️' },
 ];
 

@@ -285,6 +285,7 @@ app.use('/api/aggregator',     require('./routes/aggregator'));
 app.use('/api/modifiers',      require('./routes/modifiers'));
 app.use('/api/shifts',         require('./routes/shifts'));
 app.use('/api/loyalty',        require('./routes/loyalty'));
+app.use('/api/accessories',    require('./routes/accessories'));
 
 // Root + health check — Render/load balancers + uptime monitors hit both
 app.get('/', (_req, res) => res.json({ status: 'ok' }));

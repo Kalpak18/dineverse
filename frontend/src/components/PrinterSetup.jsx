@@ -6,10 +6,15 @@ import { PRINTER_METHODS, getPrinter, savePrinter, sendToPrinter, forgetPrinterC
 
 // This device's receipt printer: how it's connected, paper width, auto-cut —
 // then "Connect & test print". Saved on the device (each counter / kitchen
-// device can use its own printer).
-export default function PrinterSetup({ onClose }) {
+// device can use its own printer). initialMethod preselects a connection
+// (e.g. from the Accessories screen) when this browser supports it.
+export default function PrinterSetup({ onClose, initialMethod }) {
   const { cafe } = useAuth();
-  const [cfg, setCfg] = useState(getPrinter);
+  const [cfg, setCfg] = useState(() => {
+    const saved = getPrinter();
+    const m = PRINTER_METHODS.find((x) => x.id === initialMethod);
+    return m && (!m.supported || m.supported()) ? { ...saved, method: m.id } : saved;
+  });
   const [testing, setTesting] = useState(false);
   const set = (patch) => setCfg((c) => ({ ...c, ...patch }));
 
@@ -79,6 +84,13 @@ export default function PrinterSetup({ onClose }) {
               <label className="flex items-center justify-between min-h-[44px] text-sm">
                 Cut the paper after each print
                 <input type="checkbox" checked={cfg.cut !== false} onChange={(e) => set({ cut: e.target.checked })} />
+              </label>
+              <label className="flex items-center justify-between gap-3 min-h-[44px] text-sm">
+                <span>
+                  Cash drawer connected to printer
+                  <span className="block text-xs text-gray-500">Drawer cable in the printer&apos;s RJ11 (DK) port</span>
+                </span>
+                <input type="checkbox" checked={!!cfg.drawer} onChange={(e) => set({ drawer: e.target.checked })} />
               </label>
               {cfg.method === 'serial' && (
                 <p className="text-xs text-gray-500">Bluetooth classic: first pair the printer in Android Settings → Bluetooth, then choose it after tapping the button below.</p>

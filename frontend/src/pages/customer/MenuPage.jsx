@@ -149,6 +149,17 @@ export default function MenuPage() {
     // join_menu on connect handles both initial connect and reconnects — no need to
     // emit separately before connect fires, which would cause a duplicate join.
     socket.on('connect', () => socket.emit('join_menu', slug));
+    // Kitchen marked a dish sold out (or back) — update the menu live
+    socket.on('menu_availability', ({ items: changed } = {}) => {
+      if (!Array.isArray(changed) || !changed.length) return;
+      const byId = new Map(changed.map((c) => [String(c.id), c.is_available]));
+      const patch = (list) => (list || []).map((it) => (byId.has(String(it.id)) ? { ...it, is_available: byId.get(String(it.id)) } : it));
+      setMenu((prev) => (Array.isArray(prev) ? prev.map((cat) => ({
+        ...cat,
+        items: patch(cat.items),
+        ...(cat.subcategories ? { subcategories: cat.subcategories.map((sub) => ({ ...sub, items: patch(sub.items) })) } : {}),
+      })) : prev));
+    });
     socket.on('cafe_status', ({ is_open }) => {
       setCafeOpen(is_open);
       setCafe((prev) => prev ? { ...prev, is_open } : prev);
