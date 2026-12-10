@@ -888,6 +888,20 @@ exports.recordPayment = asyncHandler(async (req, res) => {
   if (cash != null && !(cash >= 0)) return fail(res, 'cash_received must be a positive amount', 400);
   const billTotal = parseFloat(req.body.bill_total);
 
+  const r = await applyPayment({
+    io: req.io, id, cafeId: req.cafeId, mode: payment_mode, cash, splits,
+    billTotal: Number.isFinite(billTotal) && billTotal > 0 ? billTotal : null,
+    actorType: req.role === 'STAFF' ? 'staff' : 'owner', actorId: req.staffId || req.cafeId,
+  });
+  if (r.error) return fail(res, r.error, r.status);
+  ok(res, { order: r.order });
+});
+
+// Marks an order's balance as paid (one transaction, row-locked so two
+// devices can't both take the same payment), closes it if it was Ready/Served
+// and tells every screen. Shared by Mark Paid and "I've paid by UPI".
+// Returns { order } or { error, status }.
+async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, billTotal = null, actorType, actorId, note = '' }) {
   const client = await db.pool.connect();
   let released = false;
   try {
@@ -895,12 +909,12 @@ exports.recordPayment = asyncHandler(async (req, res) => {
     const { rows: [o] } = await client.query(
       `SELECT status, payment_verified, amount_paid, COALESCE(final_amount, total_amount) AS due_total
          FROM orders WHERE id = $1 AND cafe_id = $2 FOR UPDATE`,
-      [id, req.cafeId]
+      [id, cafeId]
     );
-    if (!o) { await client.query('ROLLBACK'); return fail(res, 'Order not found', 404); }
-    if (o.status === 'cancelled') { await client.query('ROLLBACK'); return fail(res, 'This order was cancelled', 400); }
+    if (!o) { await client.query('ROLLBACK'); return { error: 'Order not found', status: 404 }; }
+    if (o.status === 'cancelled') { await client.query('ROLLBACK'); return { error: 'This order was cancelled', status: 400 }; }
     const balance = parseFloat(o.due_total) - parseFloat(o.amount_paid);
-    if (o.payment_verified || balance <= 0.004) { await client.query('ROLLBACK'); return fail(res, 'This order is already paid', 409); }
+    if (o.payment_verified || balance <= 0.004) { await client.query('ROLLBACK'); return { error: 'This order is already paid', status: 409 }; }
     const closes = ['ready', 'served'].includes(o.status);
 
     await client.query(
@@ -918,7 +932,7 @@ exports.recordPayment = asyncHandler(async (req, res) => {
           status = CASE WHEN status IN ('ready', 'served') THEN 'paid' ELSE status END,
           updated_at = NOW()
         WHERE id = $1`,
-      [id, payment_mode, cash, Number.isFinite(billTotal) && billTotal > 0 ? billTotal : null, splits]
+      [id, mode, cash, billTotal, splits]
     );
     if (closes) {
       await client.query(
@@ -932,25 +946,26 @@ exports.recordPayment = asyncHandler(async (req, res) => {
     db.query(
       `INSERT INTO order_events (order_id, from_status, to_status, actor_type, actor_id, actor_name)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, o.status, closes ? 'paid' : o.status, req.role === 'STAFF' ? 'staff' : 'owner', req.staffId || req.cafeId, `payment:${payment_mode}`]
+      [id, o.status, closes ? 'paid' : o.status, actorType, actorId, `payment:${mode}${note ? ` ${note}` : ''}`.slice(0, 100)]
     ).catch(() => {});
-    if (closes) onOrderClosed(req.cafeId, id);
+    if (closes) onOrderClosed(cafeId, id);
 
-    const fullOrder = await getOrderWithItems(id, req.cafeId);
-    if (req.io) {
-      req.io.to(`cafe:${req.cafeId}`).emit('order_updated', fullOrder);
-      req.io.to(`order:${id}`).emit('order_updated', {
+    const fullOrder = await getOrderWithItems(id, cafeId);
+    if (io) {
+      io.to(`cafe:${cafeId}`).emit('order_updated', fullOrder);
+      io.to(`order:${id}`).emit('order_updated', {
         id, status: fullOrder.status, amount_paid: fullOrder.amount_paid, final_amount: fullOrder.final_amount, updated_at: fullOrder.updated_at,
       });
     }
-    ok(res, { order: fullOrder });
+    return { order: fullOrder };
   } catch (err) {
     if (!released) await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     if (!released) client.release();
   }
-});
+}
+exports.applyPayment = applyPayment;
 
 // ─── Staff: record a cash refund ─────────────────────────────────
 // POST /orders/:id/cash-refund — the customer paid more than the order now

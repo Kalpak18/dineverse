@@ -33,6 +33,7 @@ router.post('/cafe/:slug/orders', orderLimiter, validateOrder, createOrder);
 router.post('/cafe/:slug/delivery-quote', publicLimiter, getDeliveryQuote);
 router.post('/cafe/:slug/move-table', publicLimiter, customerMoveTable);
 router.post('/cafe/:slug/orders/:id/service-request', publicLimiter, svc.createServiceRequest);
+router.post('/cafe/:slug/orders/:id/paid-claim', publicLimiter, svc.createPaidClaim);
 router.get('/cafe/:slug/table-qr/:token', publicLimiter, getTableByToken);
 router.get('/cafe/:slug/orders/:id/status', getOrderStatus);
 router.post('/cafe/:slug/orders/:id/cancel', publicLimiter, customerCancelOrder);
@@ -65,6 +66,7 @@ router.post('/:id/cash-refund',    ...tillOnly, recordCashRefund);
 // Call waiter / request bill (staff side). Must stay above '/:id'.
 router.get('/service-requests',              authenticate, checkSubscription, requireRole('manager', 'cashier', 'waiter'), svc.getServiceRequests);
 router.patch('/service-requests/:rid/ack',   authenticate, checkSubscription, requireRole('manager', 'cashier', 'waiter'), svc.acknowledgeServiceRequest);
+router.post('/service-requests/:rid/confirm-payment', ...tillOnly, svc.confirmPaidClaim);
 router.get('/:id',                           authenticate, checkSubscription, getOrderById);
 router.patch('/:id/status',                  authenticate, checkSubscription, updateOrderStatus);
 router.patch('/:id/kitchen-mode',            authenticate, checkSubscription, setKitchenMode);

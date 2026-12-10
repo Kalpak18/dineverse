@@ -22,6 +22,7 @@ import { printBill } from '../../utils/printBill';
 import { printKot, printFullKot } from '../../utils/printKot';
 import { TableStatusBadge, TableConfirmButton } from '../../components/TableConfirm';
 import ServiceRequestsPanel from '../../components/ServiceRequestsPanel';
+import UpiPayQR from '../../components/UpiPayQR';
 import { tableName } from '../../utils/tableName';
 
 const QUICK_REASONS = [
@@ -1558,6 +1559,10 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
     && Math.abs(sharesTotal - bill.total) < 0.01;
 
   const grandTotal  = bill.total;
+  // What is still owed (payment can be taken in parts) — the UPI QR asks for this
+  const paidSoFar   = (bill.orders || []).reduce((sum, o) => sum + (parseFloat(o.amount_paid) || 0), 0);
+  const amountDue   = Math.max(0, Math.round((grandTotal - Math.min(paidSoFar, grandTotal)) * 100) / 100);
+  const billNote    = `Bill ${cafe?.bill_prefix || 'INV'}-${String(bill.orders?.[0]?.order_number || bill.orderNumber || 0).padStart(4, '0')}`;
   const cash        = parseFloat(cashInput) || 0;
   const change      = cash - grandTotal;
   const isValid     = cash >= grandTotal;
@@ -1859,14 +1864,19 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
 
       </>)}
 
-      {/* UPI hint */}
-      {(paymentMode === 'upi' || (splitOn && shares.some((x) => x.mode === 'upi'))) && cafe?.upi_id && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 text-sm text-center text-blue-700">
-          UPI: <strong>{cafe.upi_id}</strong>
+      {/* UPI: a QR for the exact amount the customer can scan off this screen */}
+      {!splitOn && paymentMode === 'upi' && (
+        <UpiPayQR cafe={cafe} amount={amountDue} note={billNote} />
+      )}
+      {splitOn && shares.some((x) => x.mode === 'upi') && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {shares.map((x, i) => (x.mode === 'upi' && parseFloat(x.amount) > 0 ? (
+            <UpiPayQR key={i} compact cafe={cafe} amount={parseFloat(x.amount)} note={`${billNote} share ${i + 1}`} label={`Share ${i + 1}:`} />
+          ) : null))}
         </div>
       )}
 
-      <div className="flex flex-col gap-2 pt-1">
+      <div className="sticky bottom-0 -mx-5 -mb-5 px-5 pb-5 pt-3 bg-white border-t border-gray-100 flex flex-col gap-2">
         {bill.canCollect === false && (
           <p className="text-xs text-center text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
             Payment can be taken once the order is Ready or Served — you can print a draft bill now.

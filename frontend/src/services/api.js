@@ -232,6 +232,9 @@ export const getDeliveryQuote = (slug, data) => api.post(`/orders/cafe/${slug}/d
 export const requestService     = (slug, id, type) => api.post(`/orders/cafe/${slug}/orders/${id}/service-request`, { type }, orderAuth(slug, id));
 export const getServiceRequests = () => api.get('/orders/service-requests');
 export const ackServiceRequest  = (rid) => api.patch(`/orders/service-requests/${rid}/ack`);
+// "I've paid by UPI" (customer, with the 12-digit UTR) → cashier confirms
+export const sendPaidClaim      = (slug, id, utr) => api.post(`/orders/cafe/${slug}/orders/${id}/paid-claim`, { utr }, orderAuth(slug, id));
+export const confirmPaidClaim   = (rid, received) => api.post(`/orders/service-requests/${rid}/confirm-payment`, { received });
 // Table QR codes carry a secret token; only orders placed through it count as that table's
 export const getTableByQr = (slug, token) => api.get(`/orders/cafe/${slug}/table-qr/${encodeURIComponent(token)}`);
 export const moveToTable  = (slug, tableToken, orderTokens) =>

@@ -729,7 +729,7 @@ exports.updateProfile = asyncHandler(async (req, res) => {
        req.cafeId]
     );
   }
-  await cache.del(`cafe:${result.rows[0].slug}`);
+  await Promise.all([cache.del(`cafe:${result.rows[0].slug}`), cache.del(`cafev3:${result.rows[0].slug}`)]);
   ok(res, { cafe: { ...result.rows[0], root_cafe_id: req.rootCafeId } });
 });
 

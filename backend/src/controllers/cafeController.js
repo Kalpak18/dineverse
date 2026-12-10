@@ -17,14 +17,14 @@ exports.getCafeBySlug = asyncHandler(async (req, res) => {
   // v2 — bumped after adding commission_rate to the cached payload (migration 064).
   // Ensures already-served customers get the fresh rate immediately, not after the
   // old key's 60s TTL expires.
-  const cacheKey = `cafev2:${slug}`;
+  const cacheKey = `cafev3:${slug}`;
   const cached = await cache.get(cacheKey);
   if (cached) return ok(res, { cafe: await withPaymentMode(cached) });
 
   const result = await db.query(
     `SELECT c.id, c.name, c.slug, c.description, c.address, c.phone, c.logo_url, c.cover_image_url,
             c.name_style, c.latitude, c.longitude, c.city, c.is_open,
-            c.gst_rate, c.gst_number, c.fssai_number,
+            c.gst_rate, c.gst_number, c.fssai_number, c.upi_id,
             COALESCE(c.tax_inclusive, false)          AS tax_inclusive,
             COALESCE(c.business_type, 'restaurant')   AS business_type,
             COALESCE(c.country, 'India')              AS country,
@@ -310,7 +310,7 @@ exports.toggleCafeOpen = asyncHandler(async (req, res) => {
   );
   if (result.rows.length === 0) return fail(res, 'Café not found', 404);
   const { is_open, slug } = result.rows[0];
-  await cache.del(`cafe:${slug}`);
+  await Promise.all([cache.del(`cafe:${slug}`), cache.del(`cafev3:${slug}`)]);
   // Broadcast live status to all customers on this café's menu/cart pages
   req.io.to(`menu:${slug}`).emit('cafe_status', { is_open });
   ok(res, { is_open });
@@ -335,7 +335,7 @@ exports.updateSchedule = asyncHandler(async (req, res) => {
     [opening_hours ? JSON.stringify(opening_hours) : null, timezone || null, req.cafeId]
   );
   if (result.rows.length === 0) return fail(res, 'Café not found', 404);
-  await cache.del(`cafe:${result.rows[0].slug}`);
+  await Promise.all([cache.del(`cafe:${result.rows[0].slug}`), cache.del(`cafev3:${result.rows[0].slug}`)]);
   const { slug, ...cafe } = result.rows[0];
   ok(res, { cafe }, 'Schedule saved');
 });

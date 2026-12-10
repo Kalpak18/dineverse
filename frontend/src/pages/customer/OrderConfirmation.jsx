@@ -12,6 +12,8 @@ import { pushNotification } from '../../utils/customerNotifications';
 import { isInclusiveTax } from '../../utils/billDisplay';
 import { itemRemainingMins, orderEtaMins, orderHasPrepTime } from '../../utils/prepTime';
 import TableServiceButtons from '../../components/TableServiceButtons';
+import UpiPayBox from '../../components/UpiPayBox';
+import { canUpiPay } from '../../utils/upiPay';
 import { useT } from '../../i18n';
 
 const STATUS_LABELS = {
@@ -896,10 +898,15 @@ export default function OrderConfirmation() {
                 )}
 
                 {/* Counter payment — the default while online payment is off */}
-                {!canPayOnline && isAccepted && !order.payment_verified && !(parseFloat(order.amount_paid) >= parseFloat(order.final_amount || order.total_amount)) && (
-                  <p className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold text-center px-3 py-2.5">
-                    💵 {t('order.payAtCounter', { amount: c(order.final_amount || order.total_amount) })}
-                  </p>
+                {/* Pay the café straight by UPI (exact amount) + "I've paid" for the cashier to confirm */}
+                {!canPayOnline && isAccepted && order.status !== 'cancelled' && !order.payment_verified && !(parseFloat(order.amount_paid) >= parseFloat(order.final_amount || order.total_amount)) && (
+                  canUpiPay(cafeInfo, parseFloat(order.final_amount || order.total_amount)) ? (
+                    <UpiPayBox slug={slug} cafe={cafeInfo} order={order} />
+                  ) : (
+                    <p className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold text-center px-3 py-2.5">
+                      💵 {t('order.payAtCounter', { amount: c(order.final_amount || order.total_amount) })}
+                    </p>
+                  )
                 )}
 
                 {/* Digital receipt — only after payment */}

@@ -7,6 +7,7 @@
 //   { qty, name, amount }                                 item line (name wraps)
 //   { rule: '-' }                                         divider
 //   { feed: n }                                           blank lines
+//   { qr: 'text', size: 1-16 }                            QR code (native GS ( k, model 2), centred
 // Printer code pages have no ₹ (or Devanagari), so text is reduced to ASCII.
 
 const ESC = 0x1b;
@@ -56,6 +57,18 @@ export function encodeReceipt(lines, { width = 80, cut = true } = {}) {
   for (const ln of lines) {
     if (!ln) continue;
     if (ln.feed) { push(ESC, 0x64, Math.min(ln.feed, 10)); continue; }
+    if (ln.qr) {
+      align('center'); bold(false); size(false);
+      const data = [...toAscii(ln.qr)].map((ch) => ch.charCodeAt(0));
+      const len = data.length + 3;
+      push(GS, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0x00);                    // model 2
+      push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, Math.min(16, Math.max(1, ln.size || 6))); // module size
+      push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31);                          // error correction M
+      push(GS, 0x28, 0x6b, len & 0xff, len >> 8, 0x31, 0x50, 0x30, ...data); // store
+      push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30);                          // print
+      push(0x0a);
+      continue;
+    }
     if (ln.rule) { align('left'); bold(false); size(false); text(String(ln.rule).repeat(cols)); continue; }
     if (ln.qty != null) {
       align('left'); bold(!!ln.bold); size(false);

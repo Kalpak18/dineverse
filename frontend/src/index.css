@@ -66,3 +66,9 @@
     font-size: 16px !important;
   }
 }
+
+/* Print preview open: hide other full-screen sheets/overlays underneath it
+   (kept mounted, so they reappear unchanged when the preview closes) */
+body.dv-preview-open .fixed.inset-0:not([data-print-preview]):not([data-print-preview] *) {
+  visibility: hidden;
+}

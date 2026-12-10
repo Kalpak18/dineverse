@@ -54,3 +54,70 @@ test('closed and non-dine-in orders cannot ring', async () => {
   await srv.db.query(`UPDATE orders SET status = 'paid' WHERE id = $1`, [paid.id]);
   assert.equal((await ring(paid, 'waiter')).status, 400);
 });
+
+// ─── "I've paid by UPI" claims ─────────────────────────────────
+const claim = (order, utr, token = order.customer_token) =>
+  api(srv.base, 'POST', `/orders/cafe/${cafe.slug}/orders/${order.id}/paid-claim`, {
+    headers: token ? { 'x-order-token': token } : {}, body: { utr },
+  });
+
+test('UPI paid claim: needs the order secret and a 12-digit UTR; amount comes from the server', async () => {
+  const order = await placeOrder(srv.base, cafe.slug, item.id);
+  assert.equal((await claim(order, '123456789012', null)).status, 404);
+  assert.equal((await claim(order, '12345')).status, 400);
+  assert.equal((await claim(order, 'abcdefghijkl')).status, 400);
+  const r = await claim(order, '1234 5678 9012');
+  assert.equal(r.status, 201);
+  assert.equal(r.body.request.type, 'paid');
+  assert.equal(r.body.request.utr, '123456789012');
+  const { rows: [o] } = await srv.db.query('SELECT final_amount, total_amount, amount_paid, payment_mode FROM orders WHERE id = $1', [order.id]);
+  assert.equal(r.body.request.amount, parseFloat(o.final_amount || o.total_amount));
+  // A claim alone never marks anything paid
+  assert.equal(parseFloat(o.amount_paid), 0);
+  // Repeat (e.g. typo fixed) updates the same claim
+  const again = await claim(order, '123456789099');
+  assert.equal(again.status, 200);
+  assert.equal(again.body.request.id, r.body.request.id);
+  assert.equal(again.body.request.utr, '123456789099');
+  // Generic "On my way" can't swallow a payment claim
+  assert.equal((await api(srv.base, 'PATCH', `/orders/service-requests/${r.body.request.id}/ack`, { token: waiter })).status, 404);
+});
+
+test('UPI paid claim: cashier confirms once (double taps safe), order is paid by UPI', async () => {
+  const cashier = (await login(srv.base, (await createStaff(srv.db, cafe.id, 'cashier')).email)).token;
+  const order = await placeOrder(srv.base, cafe.slug, item.id);
+  const r = await claim(order, '555566667777');
+  const list = await api(srv.base, 'GET', '/orders/service-requests', { token: cashier });
+  const listed = list.body.requests.find((x) => x.id === r.body.request.id);
+  assert.equal(listed.utr, '555566667777');
+  assert.ok(listed.daily_order_number);
+
+  // Waiters can't settle money
+  assert.equal((await api(srv.base, 'POST', `/orders/service-requests/${r.body.request.id}/confirm-payment`, { token: waiter, body: { received: true } })).status, 403);
+
+  const [a, b] = await Promise.all([
+    api(srv.base, 'POST', `/orders/service-requests/${r.body.request.id}/confirm-payment`, { token: cashier, body: { received: true } }),
+    api(srv.base, 'POST', `/orders/service-requests/${r.body.request.id}/confirm-payment`, { token: cashier, body: { received: true } }),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  const { rows: [o] } = await srv.db.query('SELECT amount_paid, final_amount, total_amount, payment_mode FROM orders WHERE id = $1', [order.id]);
+  assert.equal(o.payment_mode, 'upi');
+  assert.equal(parseFloat(o.amount_paid), parseFloat(o.final_amount || o.total_amount));
+  // Paid now — no more claims; the same UTR can't be reused on another order
+  assert.equal((await claim(order, '555566667777')).status, 409);
+  const other = await placeOrder(srv.base, cafe.slug, item.id);
+  assert.equal((await claim(other, '555566667777')).status, 409);
+});
+
+test('UPI paid claim: "Not received" closes it and leaves the order unpaid', async () => {
+  const cashier = (await login(srv.base, (await createStaff(srv.db, cafe.id, 'cashier')).email)).token;
+  const order = await placeOrder(srv.base, cafe.slug, item.id);
+  const r = await claim(order, '999988887777');
+  const no = await api(srv.base, 'POST', `/orders/service-requests/${r.body.request.id}/confirm-payment`, { token: cashier, body: { received: false } });
+  assert.equal(no.status, 200);
+  assert.equal(no.body.request.resolution, 'not_received');
+  const { rows: [o] } = await srv.db.query('SELECT amount_paid FROM orders WHERE id = $1', [order.id]);
+  assert.equal(parseFloat(o.amount_paid), 0);
+  // The customer can try again with the right reference
+  assert.equal((await claim(order, '999988887770')).status, 201);
+});

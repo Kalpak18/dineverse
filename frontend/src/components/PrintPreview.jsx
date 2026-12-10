@@ -22,6 +22,15 @@ export default function PrintPreview() {
     return () => { setPreviewMounted(false); window.removeEventListener(PRINT_EVENT, open); };
   }, []);
 
+  // While the preview is up, sheets underneath (e.g. the billing sheet it was
+  // opened from) step out of sight so nothing peeks around or overlaps it;
+  // they come back as they were when the preview closes (index.css)
+  useEffect(() => {
+    if (!doc) return undefined;
+    document.body.classList.add('dv-preview-open');
+    return () => document.body.classList.remove('dv-preview-open');
+  }, [doc]);
+
   // Back button / gesture closes the preview instead of leaving the page
   useEffect(() => {
     if (!doc) return undefined;
@@ -71,56 +80,78 @@ export default function PrintPreview() {
   const waLink = doc.share?.text && `https://wa.me/${waNumber}?text=${encodeURIComponent(doc.share.text)}`;
   const canShare = !!doc.share?.text && typeof navigator.share === 'function';
 
+  // Compact, receipt-sized sheet: header · the paper (the only part that
+  // scrolls, sized to the document so nothing is cut off) · one row of actions.
+  // Phones: bottom sheet; tablets/desktop: small centred card.
   return (
-    <div className="fixed inset-0 z-[9990] flex items-end sm:items-center justify-center bg-black/60" role="dialog" aria-modal="true" aria-label={`${doc.title} preview`}>
-      <div className="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl flex flex-col max-h-[100dvh] sm:max-h-[90vh]">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-          <h2 className="font-bold text-gray-900">{doc.title}</h2>
-          <button type="button" onClick={close} aria-label="Close preview"
-            className="min-w-[44px] min-h-[44px] -mr-2 text-2xl leading-none text-gray-500">×</button>
-        </div>
-
-        {/* The document exactly as it will print; sandboxed (no scripts) */}
-        <div className="flex-1 min-h-0 overflow-auto bg-gray-100 p-3 flex justify-center">
-          <iframe title={`${doc.title} document`} sandbox="" srcDoc={doc.html}
-            className="bg-white shadow w-[320px] max-w-full h-[60vh] sm:h-[62vh] border-0" />
-        </div>
-
-        <div className="p-3 border-t border-gray-100 space-y-2" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
-          <div className="flex gap-2">
-            <button type="button" onClick={print} disabled={printing}
-              className="flex-1 min-h-[48px] rounded-xl bg-gray-900 text-white font-bold disabled:opacity-60">
-              {printing ? 'Printing…' : '🖨️ Print'}
-            </button>
-            <button type="button" onClick={() => setSetupOpen(true)} aria-label="Printer setup"
-              className="min-h-[48px] px-3 rounded-xl border border-gray-300 text-sm font-semibold">⚙️ Printer</button>
+    <div data-print-preview="" className="fixed inset-0 z-[9990] flex items-end sm:items-center justify-center bg-black/50 sm:p-4"
+      role="dialog" aria-modal="true" aria-label={`${doc.title} preview`}
+      onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="bg-white w-full sm:w-[380px] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[88dvh] sm:max-h-[min(86vh,760px)] overflow-hidden">
+        <div className="flex items-center gap-2 pl-4 pr-1 py-1.5 border-b border-gray-100 flex-shrink-0">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-bold text-gray-900 leading-tight">{doc.title}</h2>
+            <p className="text-[11px] text-gray-500 truncate">
+              Printer: {methodLabel}{printer.method !== 'system' ? ` · ${printer.width} mm` : ''}
+            </p>
           </div>
-          <p className="text-[11px] text-center text-gray-500">Printer: {methodLabel}{printer.method !== 'system' ? ` · ${printer.width} mm` : ''}</p>
-          {(waLink || canShare) && (
-            <div className="grid grid-cols-2 gap-2">
-              {waLink && (
-                <a href={waLink} target="_blank" rel="noopener noreferrer"
-                  className={`min-h-[44px] rounded-xl bg-green-600 text-white font-semibold flex items-center justify-center ${canShare ? '' : 'col-span-2'}`}>
-                  💬 WhatsApp
-                </a>
-              )}
-              {canShare && (
-                <button type="button" onClick={() => navigator.share({ title: doc.title, text: doc.share.text }).catch(() => {})}
-                  className={`min-h-[44px] rounded-xl border border-gray-300 font-semibold ${waLink ? '' : 'col-span-2'}`}>
-                  📤 Share
-                </button>
-              )}
-            </div>
-          )}
-          <button type="button" onClick={close} className="w-full min-h-[44px] rounded-xl border border-gray-300 font-semibold text-gray-700">
-            Close
+          <button type="button" onClick={() => setSetupOpen(true)} aria-label="Printer setup" title="Printer setup"
+            className="min-w-[44px] min-h-[44px] rounded-xl text-lg text-gray-600 hover:bg-gray-100">⚙️</button>
+          <button type="button" onClick={close} aria-label="Close" title="Close"
+            className="min-w-[44px] min-h-[44px] rounded-xl text-2xl leading-none text-gray-500 hover:bg-gray-100">×</button>
+        </div>
+
+        {/* The document exactly as it will print; sandboxed (scripts never run) */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-gray-100 px-3 py-3">
+          <PaperFrame title={`${doc.title} document`} html={doc.html} />
+        </div>
+
+        <div className="flex-shrink-0 border-t border-gray-100 p-3 flex gap-2" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
+          <button type="button" onClick={print} disabled={printing}
+            className="flex-1 min-h-[48px] rounded-xl bg-gray-900 text-white font-bold disabled:opacity-60">
+            {printing ? 'Printing…' : '🖨️ Print'}
           </button>
-          {printer.method === 'system' && (
-            <p className="text-[11px] text-center text-gray-400">Print opens your device's print screen — press Back there to return. Set up a receipt printer with ⚙️ to skip it.</p>
+          {waLink && (
+            <a href={waLink} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="Send on WhatsApp"
+              className="min-h-[48px] px-3 rounded-xl bg-green-600 text-white text-sm font-semibold flex items-center justify-center">
+              💬 WhatsApp
+            </a>
+          )}
+          {canShare && (
+            <button type="button" onClick={() => navigator.share({ title: doc.title, text: doc.share.text }).catch(() => {})}
+              aria-label="Share" title="Share"
+              className="min-h-[48px] min-w-[48px] rounded-xl border border-gray-300 text-lg">📤</button>
           )}
         </div>
       </div>
       {setupOpen && <PrinterSetup onClose={() => { setSetupOpen(false); setPrinter(getPrinter()); }} />}
     </div>
+  );
+}
+
+// The printed document at paper width, grown to its full height (no inner
+// scrollbar, nothing cut off). allow-same-origin only lets us measure it —
+// without allow-scripts nothing in the document can run.
+function PaperFrame({ title, html }) {
+  const ref = useRef(null);
+  const [height, setHeight] = useState(480);
+  useEffect(() => {
+    const frame = ref.current;
+    if (!frame) return undefined;
+    let ro;
+    const fit = () => {
+      const body = frame.contentDocument?.body;
+      if (!body) return;
+      setHeight(Math.ceil(Math.max(body.scrollHeight, frame.contentDocument.documentElement.scrollHeight)) + 2);
+      if (!ro && typeof ResizeObserver === 'function') { ro = new ResizeObserver(fit); ro.observe(body); }
+    };
+    frame.addEventListener('load', fit);
+    fit();
+    return () => { frame.removeEventListener('load', fit); ro?.disconnect(); };
+  }, [html]);
+  return (
+    <iframe ref={ref} title={title} sandbox="allow-same-origin" srcDoc={html} scrolling="no"
+      style={{ height }}
+      className="block mx-auto bg-white shadow-sm rounded-sm w-[318px] max-w-full border-0" />
   );
 }
