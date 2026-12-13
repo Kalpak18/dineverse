@@ -301,12 +301,22 @@ async function healthHandler(req, res) {
 
   // DB liveness — fast single-row query, should be <20ms on warm pool
   if (deep) {
+    // A hung database must fail the check fast (monitors time out ~30 s),
+    // not hang it — 5 s is far above a healthy query and covers a Neon wake-up
+    const dbStart = Date.now();
+    let timer;
     try {
-      await db.query('SELECT 1');
+      await Promise.race([
+        db.query('SELECT 1'),
+        new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('db health timeout (5s)')), 5000); }),
+      ]);
+      checks.db_ms = Date.now() - dbStart;
     } catch (err) {
       logger.error('health_db_failed', { error: err.message });
       checks.db = 'error';
       httpStatus = 503;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
