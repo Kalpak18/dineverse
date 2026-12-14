@@ -1,0 +1,173 @@
+# DineVerse on one server (Oracle Cloud Always Free, or any Ubuntu VM).
+#
+#   Internet ──► Cloudflare (CDN, HTTPS, DDoS) ──► Cloudflare Tunnel
+#            ──► caddy (load balancer) ──► backend × N ──► postgres / redis
+#
+# No ports are opened on the server: the tunnel dials OUT to Cloudflare,
+# so there are no firewall rules or TLS certificates to manage.
+#
+# Everyday commands (run from this folder):
+#   ./scripts/deploy.sh          pull latest code, zero-downtime restart
+#   ./scripts/scale.sh 4         run 4 backend copies
+#   ./scripts/status.sh          health, memory, DB size, last backup
+#   docker compose logs -f backend
+#
+# Every tunable lives in .env (copy .env.example).
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }   # logs can never fill the disk
+
+services:
+
+  # ── Database ──────────────────────────────────────────────────
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dineverse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-dineverse}
+      TZ: Asia/Kolkata
+    # Sizes come from .env so the same file fits a 1 GB or a 24 GB machine.
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-2GB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-8GB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-16MB}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-512MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-200}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres.conf:/etc/postgresql/postgresql.conf:ro
+    shm_size: ${PG_SHM_SIZE:-1g}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dineverse} -d ${POSTGRES_DB:-dineverse}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  # ── Redis: shares live updates + rate limits across backend copies ──
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: >
+      redis-server --maxmemory ${REDIS_MAXMEMORY:-256mb}
+      --maxmemory-policy volatile-lru --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  # ── API: N identical copies behind caddy ──────────────────────
+  backend:
+    build: ../../backend
+    image: dineverse-backend:latest
+    restart: unless-stopped
+    env_file: .env
+    environment: &backend_env
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: postgres://${POSTGRES_USER:-dineverse}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-dineverse}
+      DB_SSL: "false"
+      DB_POOL_MAX: ${DB_POOL_MAX:-15}
+      REDIS_URL: redis://redis:6379
+      REDIS_TLS: "false"           # local Redis speaks plain TCP
+      INSTANCE_ROLE: worker          # copies serve traffic only — no cron jobs
+      NODE_OPTIONS: --max-old-space-size=${BACKEND_HEAP_MB:-768}
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-2}
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    logging: *logging
+
+  # ── Exactly one copy that runs the scheduled jobs (daily reports etc.) ──
+  # Same image; it is not behind caddy so it never takes customer traffic.
+  scheduler:
+    image: dineverse-backend:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *backend_env
+      INSTANCE_ROLE: scheduler
+      DB_POOL_MAX: 5
+      NODE_OPTIONS: --max-old-space-size=384
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      backend: { condition: service_started }
+    logging: *logging
+
+  # ── Load balancer: spreads requests, keeps a phone on one copy ──
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [backend]
+    logging: *logging
+
+  # ── Cloudflare Tunnel: the only way in from the internet ──────
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on: [caddy]
+    logging: *logging
+
+  # ── Nightly database backup (local copies + off-site to R2/S3) ──
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-dineverse}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-dineverse}
+      BACKUP_CRON: ${BACKUP_CRON:-30 2 * * *}     # 02:30 IST every night
+      BACKUP_KEEP_LOCAL_DAYS: ${BACKUP_KEEP_LOCAL_DAYS:-7}
+      BACKUP_KEEP_REMOTE_DAYS: ${BACKUP_KEEP_REMOTE_DAYS:-30}
+      BACKUP_REMOTE_PATH: ${BACKUP_REMOTE_PATH:-}
+      RCLONE_CONFIG_REMOTE_TYPE: s3
+      RCLONE_CONFIG_REMOTE_PROVIDER: ${BACKUP_S3_PROVIDER:-Cloudflare}
+      RCLONE_CONFIG_REMOTE_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_REMOTE_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_REMOTE_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_REMOTE_NO_CHECK_BUCKET: "true"
+      TZ: Asia/Kolkata
+    volumes:
+      - backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logging
+
+  # ── Second app goes here (same pattern) ───────────────────────
+  # app2-backend:
+  #   build: /opt/app2/backend
+  #   restart: unless-stopped
+  #   env_file: /opt/app2/.env
+  #   environment:
+  #     DATABASE_URL: postgres://app2:${APP2_DB_PASSWORD}@db:5432/app2
+  #     REDIS_URL: redis://redis:6379/1      # separate Redis database number
+  #   deploy: { replicas: 1 }
+  #   depends_on: { db: { condition: service_healthy } }
+  #   logging: *logging
+
+volumes:
+  pgdata:
+  caddy_data:
+  backups:

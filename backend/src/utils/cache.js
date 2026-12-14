@@ -5,6 +5,7 @@
 // to the in-memory store so the app keeps running (with per-process caching).
 
 const logger = require('./logger');
+const { redisTls } = require('../config/redis');
 let redisClient = null;
 const store = new Map();
 
@@ -14,11 +15,16 @@ function getRedis() {
 
   const Redis = require('ioredis');
   redisClient = new Redis(process.env.REDIS_URL, {
-    maxRetriesPerRequest: null,
     enableReadyCheck: false,
     lazyConnect: true,
-    tls: {},
-    retryStrategy: (times) => (times > 5 ? null : Math.min(times * 500, 3000)),
+    ...redisTls(),
+    // A cache must never slow a request down: while Redis is unreachable,
+    // commands fail at once (→ cache miss → read the DB) instead of queueing,
+    // and a slow answer is abandoned after 1 s. Reconnect forever.
+    enableOfflineQueue: false,
+    commandTimeout: 1000,
+    maxRetriesPerRequest: 1,
+    retryStrategy: (times) => Math.min(times * 500, 5000),
   });
   redisClient.on('error', () => {}); // prevent unhandled error crashes
   redisClient.connect().catch(() => {});

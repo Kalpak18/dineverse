@@ -3,7 +3,9 @@ const logger = require('../utils/logger');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production'
+  // DB_SSL=false for a Postgres on the same machine / private network
+  // (the Oracle docker setup) — there is no TLS endpoint to talk to there.
+  ssl: process.env.NODE_ENV === 'production' && process.env.DB_SSL !== 'false'
     ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
     : false,
   // Kill runaway queries after 15 s — prevents slow queries starving the pool

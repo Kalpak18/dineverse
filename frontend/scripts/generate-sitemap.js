@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const BASE_URL  = 'https://www.dine-verse.com';
-const API_BASE  = 'https://dineverse.onrender.com/api';
+const API_BASE  = process.env.VITE_API_URL || 'https://dineverse.onrender.com/api';
 
 const STATIC_PAGES = [
   { loc: `${BASE_URL}/`,        changefreq: 'weekly',  priority: 1.0 },

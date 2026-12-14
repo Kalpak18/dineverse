@@ -76,8 +76,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <CartProvider>
               <LanguageProvider>
               <App />
-              <Analytics />
-              <SpeedInsights />
+              {/* Vercel-only scripts — off on Cloudflare Pages (they'd 404 there). */}
+              {import.meta.env.VITE_VERCEL_ANALYTICS !== 'false' && <><Analytics /><SpeedInsights /></>}
               <Toaster
                 position="top-center"
                 gutter={8}

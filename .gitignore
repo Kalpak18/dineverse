@@ -36,3 +36,6 @@ desktop.ini
 
 # ─── Local tool settings (may contain credentials) ─────────────
 .claude/settings.local.json
+
+# Cloudflare wrangler local state
+.wrangler/

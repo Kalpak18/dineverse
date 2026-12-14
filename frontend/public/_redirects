@@ -1,0 +1,3 @@
+# Cloudflare Pages: every app route is handled by the React router.
+# (dine-verse.com → www is a Cloudflare "Redirect Rule", not set here.)
+/*    /index.html   200

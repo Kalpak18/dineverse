@@ -1,0 +1,62 @@
+# Caddy only receives traffic from the Cloudflare Tunnel container, never
+# from the internet directly. That is why it is safe to take the visitor's
+# real IP from Cloudflare's CF-Connecting-IP header below — the backend's
+# rate limits and logs then see the customer, not Cloudflare.
+#
+# One port per app. In the Cloudflare Tunnel dashboard:
+#   api.dine-verse.com  →  http://caddy:8081
+#   api.<app2-domain>   →  http://caddy:8082
+
+{
+	admin off
+	auto_https off
+	servers {
+		timeouts {
+			idle 5m
+		}
+	}
+}
+
+# ── DineVerse API ────────────────────────────────────────────────
+:8081 {
+	encode zstd gzip
+
+	reverse_proxy {
+		# Finds every running backend copy by its docker name, re-checked
+		# every 5 s — scaling up or down needs no config change.
+		dynamic a backend 5000 {
+			refresh 5s
+		}
+
+		# Socket.IO starts with HTTP long-polling, so the same phone must
+		# keep hitting the same copy. Hash the visitor's IP to pick one.
+		lb_policy header CF-Connecting-IP {
+			fallback random
+		}
+
+		# During a deploy or a crash, retry another copy instead of
+		# showing the customer an error.
+		lb_try_duration 15s
+		lb_try_interval 250ms
+		fail_duration 15s
+		unhealthy_status 502 503
+
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+	}
+}
+
+# ── Second app (uncomment when it is added to docker-compose.yml) ──
+# :8082 {
+# 	encode zstd gzip
+# 	reverse_proxy {
+# 		dynamic a app2-backend 5000 {
+# 			refresh 5s
+# 		}
+# 		lb_policy header CF-Connecting-IP {
+# 			fallback random
+# 		}
+# 		lb_try_duration 15s
+# 		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+# 	}
+# }

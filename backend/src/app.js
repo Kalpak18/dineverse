@@ -324,7 +324,14 @@ async function healthHandler(req, res) {
   try {
     const { redisClients } = require('./config/redis');
     if (redisClients.pub) {
-      await redisClients.pub.ping();
+      // Never wait on a down Redis: the ping would sit in ioredis's offline
+      // queue and hang the health check (→ the platform kills a healthy app).
+      if (redisClients.pub.status !== 'ready') throw new Error(`redis ${redisClients.pub.status}`);
+      let t;
+      await Promise.race([
+        redisClients.pub.ping(),
+        new Promise((_, rej) => { t = setTimeout(() => rej(new Error('redis ping timeout (1s)')), 1000); }),
+      ]).finally(() => clearTimeout(t));
     } else {
       checks.redis = 'not_configured';
     }
