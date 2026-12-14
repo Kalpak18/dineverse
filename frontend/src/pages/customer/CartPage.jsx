@@ -336,12 +336,12 @@ export default function CartPage() {
 
   if (items.length === 0) {
     return (
-      <div className="max-w-2xl mx-auto bg-white min-h-screen">
+      <div className="max-w-2xl mx-auto m-page-surface min-h-screen">
         <div className="flex items-center gap-3 px-4 py-4 border-b border-gray-100">
           <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-100 rounded-lg">
             ← Back
           </button>
-          <h1 className="font-bold text-lg">{t('cart.title')}</h1>
+          <h1 className="m-title text-xl">{t('cart.title')}</h1>
         </div>
         <div className="text-center py-20 text-gray-400">
           <div className="text-5xl mb-3">🛒</div>
@@ -562,22 +562,22 @@ export default function CartPage() {
     : slowNetwork ? 'Still sending — the connection is slow…' : 'Sending your order to the café…';
 
   return (
-    <div className="max-w-2xl mx-auto bg-white min-h-screen" style={{ paddingBottom: 'calc(11rem + env(safe-area-inset-bottom))' }}>
+    <div className="max-w-2xl mx-auto m-page-surface min-h-screen" style={{ paddingBottom: 'calc(11rem + env(safe-area-inset-bottom))' }}>
       {/* While the order is on its way nothing else can be tapped — no
           half-sent orders, no double taps, no leaving mid-way */}
       {loading && (
         <div role="status" aria-live="polite" className="fixed inset-0 z-[9996] bg-white/95 flex flex-col items-center justify-center gap-4 px-8 text-center">
-          <span className="w-12 h-12 border-4 border-orange-200 border-t-orange-500 rounded-full animate-spin" aria-hidden="true" />
+          <span className="w-12 h-12 border-4 border-brand-200 border-t-brand-500 rounded-full animate-spin" aria-hidden="true" />
           <p className="text-lg font-bold text-gray-900">{sendingText}</p>
           <p className="text-sm text-gray-500">Please keep this screen open.</p>
         </div>
       )}
-      <div className="sticky top-0 bg-white z-10 border-b border-gray-100">
+      <div className="sticky top-0 m-page-surface z-10 border-b border-gray-100">
         <div className="flex items-center gap-3 px-4 py-3.5">
           <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-100 rounded-lg text-sm">
             ← Back
           </button>
-          <h1 className="font-bold text-lg flex-1">{t('cart.title')}</h1>
+          <h1 className="m-title text-xl flex-1">{t('cart.title')}</h1>
           {activeOrders.length > 0 && (
             <button
               onClick={() => navigate(`/cafe/${slug}/confirmation`)}
@@ -1119,7 +1119,7 @@ export default function CartPage() {
               )}
 
               {tableForm.order_type === 'takeaway' && (
-                <p className="text-xs text-gray-500 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
+                <p className="text-xs text-gray-500 bg-brand-50 border border-brand-100 rounded-lg px-3 py-2">
                   Your order will be ready for pickup at the counter.
                 </p>
               )}
@@ -1323,9 +1323,9 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
       {/* Offers list */}
       {visibleOffers.length === 0 && comboCount === 0 ? null : (
         <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
-          <div className="px-4 py-3 bg-gradient-to-r from-orange-50 via-yellow-50 to-orange-50 border-b border-gray-100 flex items-center justify-between">
+          <div className="px-4 py-3 bg-gradient-to-r from-brand-50 via-brand-100 to-brand-50 border-b border-gray-100 flex items-center justify-between">
             <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5">🎉 Offers for you</h3>
-            <span className="text-[10px] font-bold uppercase tracking-wide text-orange-600">
+            <span className="text-[10px] font-bold uppercase tracking-wide text-brand-600">
               {visibleOffers.length}{comboCount > 0 ? ` + ${comboCount} combos` : ''}
             </span>
           </div>
@@ -1341,14 +1341,14 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
               return (
                 <div key={o.id} className={`px-4 py-3 flex items-start gap-3 ${applied ? 'bg-green-50/50' : ''}`}>
                   <div className={`flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-lg ${
-                    platform ? 'bg-purple-100 text-purple-600' : 'bg-orange-100 text-orange-600'
+                    platform ? 'bg-purple-100 text-purple-600' : 'bg-brand-100 text-brand-600'
                   }`}>
                     {platform ? '⚡' : (o.offer_type === 'first_order' ? '🥇' : o.offer_type === 'bogo' ? '🎁' : '🏷️')}
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={`text-xs font-black uppercase ${platform ? 'text-purple-700' : 'text-orange-700'}`}>
+                      <span className={`text-xs font-black uppercase ${platform ? 'text-purple-700' : 'text-brand-700'}`}>
                         {offerLabel(o)}
                       </span>
                       {o.max_discount_amount && (
@@ -1401,7 +1401,7 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
                       <button
                         onClick={() => onApplyCode(o.coupon_code)}
                         disabled={couponLoading || couponApplied}
-                        className="text-xs font-bold text-orange-600 hover:text-orange-700 border border-orange-300 rounded-lg px-3 py-1.5 hover:bg-orange-50 disabled:opacity-40 transition-colors"
+                        className="text-xs font-bold text-brand-600 hover:text-brand-700 border border-brand-300 rounded-lg px-3 py-1.5 hover:bg-brand-50 disabled:opacity-40 transition-colors"
                       >
                         {couponLoading ? '…' : 'Apply'}
                       </button>

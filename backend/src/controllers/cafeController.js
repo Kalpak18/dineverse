@@ -24,7 +24,7 @@ exports.getCafeBySlug = asyncHandler(async (req, res) => {
   const result = await db.query(
     `SELECT c.id, c.name, c.slug, c.description, c.address, c.phone, c.logo_url, c.cover_image_url,
             c.name_style, c.latitude, c.longitude, c.city, c.is_open,
-            c.gst_rate, c.gst_number, c.fssai_number, c.upi_id, c.google_review_url,
+            c.gst_rate, c.gst_number, c.fssai_number, c.upi_id, c.google_review_url, c.menu_style,
             COALESCE(c.tax_inclusive, false)          AS tax_inclusive,
             COALESCE(c.business_type, 'restaurant')   AS business_type,
             COALESCE(c.country, 'India')              AS country,
@@ -355,4 +355,25 @@ exports.updateReviewLink = asyncHandler(async (req, res) => {
   if (!c) return fail(res, 'Café not found', 404);
   await Promise.all([cache.del(`cafe:${c.slug}`), cache.del(`cafev3:${c.slug}`)]).catch(() => {});
   ok(res, { google_review_url: c.google_review_url });
+});
+
+// PATCH /cafes/menu-style { preset, layout, accent } — the look of the customer menu.
+// Keep these lists in step with frontend/src/menuStyles/presets.js.
+const MENU_PRESETS = ['classic', 'minimal', 'paper', 'noir', 'pastel', 'sage', 'terracotta'];
+const MENU_LAYOUTS = ['list', 'grid', 'card'];
+exports.updateMenuStyle = asyncHandler(async (req, res) => {
+  // No layout = use the style's own (each style has a natural layout)
+  const { preset = 'classic', layout = null, accent = null } = req.body || {};
+  if (!MENU_PRESETS.includes(preset)) return fail(res, 'Unknown menu style', 400);
+  if (layout !== null && layout !== '' && !MENU_LAYOUTS.includes(layout)) return fail(res, 'Unknown layout', 400);
+  if (accent !== null && accent !== '' && !/^#[0-9a-f]{6}$/i.test(String(accent))) {
+    return fail(res, 'Accent colour must look like #a1b2c3', 400);
+  }
+  const style = { preset, ...(layout ? { layout } : {}), ...(accent ? { accent: String(accent).toLowerCase() } : {}) };
+  const { rows: [c] } = await db.query(
+    'UPDATE cafes SET menu_style = $2::jsonb WHERE id = $1 RETURNING slug, menu_style',
+    [req.cafeId, JSON.stringify(style)]);
+  if (!c) return fail(res, 'Café not found', 404);
+  await Promise.all([cache.del(`cafe:${c.slug}`), cache.del(`cafev3:${c.slug}`)]).catch(() => {});
+  ok(res, { menu_style: c.menu_style });
 });

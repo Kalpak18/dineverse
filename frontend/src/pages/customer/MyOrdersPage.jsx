@@ -241,19 +241,19 @@ export default function MyOrdersPage() {
 
   if (!initialized) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 flex items-center justify-center">
+      <div className="min-h-screen m-page-tint flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50">
+    <div className="min-h-screen m-page-tint">
       {/* Header */}
-      <div className="bg-white border-b border-gray-100 sticky top-0 z-10 shadow-sm">
+      <div className="m-page-surface border-b border-gray-100 sticky top-0 z-10 shadow-sm">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
           <div className="flex-1 min-w-0">
-            <h1 className="font-bold text-gray-900 text-base">
+            <h1 className="m-title text-gray-900 text-lg">
               {activeTab === TABS.RESERVATIONS ? 'My Bookings' : 'My Orders'}
             </h1>
             {cafeName && <p className="text-xs text-gray-400 truncate">{cafeName}</p>}

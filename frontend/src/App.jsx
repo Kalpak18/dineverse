@@ -42,6 +42,7 @@ const ForgotPasswordPage  = lazy(() => import('./pages/owner/ForgotPasswordPage'
 // Owner dashboard — grouped because they're all behind ProtectedRoute anyway
 const DashboardPage       = lazy(() => import('./pages/owner/DashboardPage'));
 const MenuManagementPage  = lazy(() => import('./pages/owner/MenuManagementPage'));
+const MenuDesignPage      = lazy(() => import('./pages/owner/MenuDesignPage'));
 const OrdersPage          = lazy(() => import('./pages/owner/OrdersPage'));
 const AnalyticsPage       = lazy(() => import('./pages/owner/AnalyticsPage'));
 const BillingPage         = lazy(() => import('./pages/owner/BillingPage'));
@@ -231,6 +232,7 @@ export default function App() {
             <Route index element={<StaffAwareIndex />} />
             <Route path="dashboard"   element={<DashboardPage />} />
             <Route path="menu"        element={<MenuManagementPage />} />
+            <Route path="menu-design" element={<MenuDesignPage />} />
             <Route path="orders"      element={<OrdersPage />} />
             <Route path="analytics"   element={<AnalyticsPage />} />
             <Route path="billing"     element={<BillingPage />} />

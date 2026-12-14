@@ -29,26 +29,38 @@
     box-sizing: border-box;
   }
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    @apply bg-[#f6f6f7] text-gray-900 antialiased;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
+  }
+  ::selection {
+    background: var(--brand-200);
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 px-5 rounded-lg
-           transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white font-semibold py-2.5 px-5 rounded-xl
+           shadow-sm transition-all duration-150 active:scale-[0.98]
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
   }
   .btn-secondary {
-    @apply bg-white hover:bg-gray-50 text-gray-700 font-semibold py-2.5 px-5 rounded-lg
-           border border-gray-300 transition-colors duration-150;
+    @apply bg-white hover:bg-gray-50 active:bg-gray-100 text-gray-800 font-semibold py-2.5 px-5 rounded-xl
+           border border-gray-200 shadow-sm transition-all duration-150 active:scale-[0.98]
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2;
   }
   .card {
-    @apply bg-white rounded-xl shadow-sm border border-gray-100 p-5;
+    @apply bg-white rounded-2xl border border-gray-200/70 p-5;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.03);
   }
   .input {
-    @apply w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm
-           focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent
+    @apply w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm
+           focus:outline-none focus:ring-4 focus:ring-brand-100 focus:border-brand-500
            placeholder:text-gray-400 transition;
   }
   .label {
@@ -57,6 +69,117 @@
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
   }
+
+  /* ── Café-themed customer menu (tokens from src/menuStyles/presets.js) ── */
+  .menu-theme {
+    background: var(--m-bg, #f6f6f7);
+    color: var(--m-text, #111827);
+    font-family: var(--m-font-body, inherit);
+  }
+  .m-surface { background: var(--m-surface, #fff); }
+  .m-text    { color: var(--m-text, #111827); }
+  .m-muted   { color: var(--m-muted, #6b7280); }
+  .m-line    { border-color: var(--m-line, #eceef1); }
+  .m-accent  { color: var(--m-accent, #ea580c); }
+  .m-accent-bg {
+    background: var(--m-accent, #ea580c);
+    color: var(--m-on-accent, #fff);
+  }
+  .m-accent-border { border-color: var(--m-accent, #ea580c); }
+  .m-cart {
+    background: var(--m-cart, #15803d);
+    color: var(--m-on-cart, #fff);
+  }
+  .m-ink {          /* inverted chip/button: text colour as background */
+    background: var(--m-text, #111827);
+    color: var(--m-bg, #fff);
+  }
+  .m-chip {
+    background: var(--m-chip, #fff);
+    color: var(--m-text, #111827);
+    border-color: var(--m-line, #eceef1);
+  }
+  .m-radius    { border-radius: var(--m-radius, 18px); }
+  .m-radius-sm { border-radius: var(--m-radius-sm, 12px); }
+  .m-display {
+    font-family: var(--m-font-display, inherit);
+    font-weight: var(--m-display-weight, 800);
+    font-style: var(--m-display-style, normal);
+    letter-spacing: var(--m-display-tracking, -0.01em);
+  }
+  .m-section-title {
+    font-family: var(--m-font-display, inherit);
+    font-weight: var(--m-display-weight, 800);
+    font-style: var(--m-display-style, normal);
+    text-transform: var(--m-section-case, none);
+    letter-spacing: var(--m-section-tracking, -0.01em);
+  }
+  .m-leader {
+    flex: 1 1 auto;
+    min-width: 1.5rem;
+    margin: 0 0.5rem;
+    border-bottom: 1.5px dotted var(--m-muted, #9ca3af);
+    opacity: 0.55;
+    transform: translateY(-0.3em);
+  }
+  .m-field {
+    background: var(--m-surface, #fff);
+    color: var(--m-text, #111827);
+    border: 1px solid var(--m-line, #e5e7eb);
+  }
+  .m-field::placeholder { color: var(--m-muted, #9ca3af); }
+  .m-field:focus {
+    outline: none;
+    border-color: var(--m-accent, #ea580c);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--m-accent, #ea580c) 18%, transparent);
+  }
+  .m-shadow {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px -6px rgba(0, 0, 0, 0.10);
+  }
+  :root[data-menu-dark='true'] .m-shadow {
+    box-shadow: 0 0 0 1px var(--m-line), 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+  }
+  .m-ornament {
+    display: flex; align-items: center; gap: 0.75rem;
+  }
+  .m-ornament::before, .m-ornament::after {
+    content: ''; flex: 1; height: 1px; background: var(--m-line, #e5e7eb);
+  }
+  /* Form card on the café entry screen: the café surface on light styles,
+     a cream "menu card" on dark ones (its form controls are light-only) */
+  .m-card {
+    background: var(--m-surface, #fff);
+    color: var(--m-text, #111827);
+    border: 1px solid var(--m-line, #eceef1);
+    border-radius: var(--m-radius, 18px);
+  }
+  :root[data-menu-dark='true'] .m-card {
+    background: var(--m-text);
+    color: var(--m-bg);
+    border-color: transparent;
+  }
+  /* Cart / tracking pages in the café's look. They're full of forms built
+     for light backgrounds, so dark styles (Noir) use their cream instead. */
+  .m-page-surface {
+    background: var(--m-surface, #fff);
+    font-family: var(--m-font-body, inherit);
+  }
+  .m-page-tint {
+    background: linear-gradient(165deg, color-mix(in srgb, var(--m-accent, #ea580c) 12%, var(--m-bg, #f6f6f7)) 0%, var(--m-bg, #f6f6f7) 55%);
+    font-family: var(--m-font-body, inherit);
+  }
+  :root[data-menu-dark='true'] .m-page-surface { background: var(--m-text); }
+  :root[data-menu-dark='true'] .m-page-tint {
+    background: linear-gradient(165deg, color-mix(in srgb, var(--m-accent) 22%, var(--m-text)) 0%, var(--m-text) 55%);
+  }
+  .m-title {
+    font-family: var(--m-font-display, inherit);
+    font-weight: var(--m-display-weight, 700);
+    font-style: var(--m-display-style, normal);
+    letter-spacing: var(--m-display-tracking, -0.01em);
+  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
 /* Pinch-zoom is allowed (no maximum-scale), so stop iOS Safari from

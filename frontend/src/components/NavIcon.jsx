@@ -183,6 +183,17 @@ export default function NavIcon({ name, className = 'w-[18px] h-[18px] flex-shri
         </svg>
       );
 
+    case 'palette':
+      return (
+        <svg {...p}>
+          <path d="M12 3a9 9 0 100 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4C21 6.4 17 3 12 3z" />
+          <circle cx="7.5" cy="11" r="1" />
+          <circle cx="10" cy="7" r="1" />
+          <circle cx="14.5" cy="7" r="1" />
+          <circle cx="17" cy="11" r="1" />
+        </svg>
+      );
+
     case 'qrcode':
       return (
         <svg {...p}>

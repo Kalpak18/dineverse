@@ -23,6 +23,7 @@ const ALL_NAV = [
   { to: '/owner/messages',     label: 'Messages',     icon: 'messages',     group: 'operate', roles: ['owner', 'manager', 'cashier'] },
   { to: '/owner/kitchen',      label: 'Kitchen',      icon: 'kitchen',      group: 'operate', roles: ['owner', 'manager', 'cashier', 'kitchen'] },
   { to: '/owner/menu',         label: 'Menu',         icon: 'menu',         group: 'menu', roles: ['owner', 'manager'] },
+  { to: '/owner/menu-design',  label: 'Menu design',  icon: 'palette',      group: 'menu', roles: ['owner', 'manager'] },
   { to: '/owner/offers',       label: 'Offers',       icon: 'offers',       group: 'grow', roles: ['owner', 'manager'] },
   { to: '/owner/reservations', label: 'Reservations', icon: 'reservations', group: 'operate', roles: ['owner', 'manager', 'cashier'] },
   { to: '/owner/ratings',      label: 'Ratings',      icon: 'ratings',      group: 'grow', roles: ['owner', 'manager'] },

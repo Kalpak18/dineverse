@@ -475,5 +475,6 @@ export const demoTick = () => api.post('/orders/demo/tick');
 export const clearDemoOrders = () => api.delete('/orders/demo');
 export const getDaySummary = (date) => api.get('/orders/day-summary', { params: date ? { date } : {} });
 export const updateReviewLink = (google_review_url) => api.patch('/cafes/review-link', { google_review_url });
+export const updateMenuStyle = (style) => api.patch('/cafes/menu-style', style);
 
 export default api;

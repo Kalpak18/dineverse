@@ -469,7 +469,7 @@ export default function OrderConfirmation() {
 
   if (!initialized) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-green-50 to-emerald-100 flex items-center justify-center">
+      <div className="min-h-screen m-page-tint flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -485,7 +485,7 @@ export default function OrderConfirmation() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-emerald-100 px-4 py-8">
+    <div className="min-h-screen m-page-tint px-4 py-8">
 
       {/* Order-placed success flash — shown for 2.5s after navigating from CartPage */}
       {showSuccessFlash && (
@@ -546,7 +546,7 @@ export default function OrderConfirmation() {
           {allDone ? (
             <>
               <div className="text-5xl mb-2">🙏</div>
-              <h1 className="text-xl font-bold text-gray-900">Thank You!</h1>
+              <h1 className="m-title text-2xl text-gray-900">Thank You!</h1>
               <p className="text-gray-500 text-sm mt-1">All done! We hope you had a great experience.</p>
               <button
                 onClick={startNewOrder}
@@ -558,7 +558,7 @@ export default function OrderConfirmation() {
           ) : (
             <>
               <div className="text-5xl mb-2">🎉</div>
-              <h1 className="text-xl font-bold text-gray-900">{t('order.title')}</h1>
+              <h1 className="m-title text-2xl text-gray-900">{t('order.title')}</h1>
               <p className="text-gray-500 text-sm mt-1">
                 {activeCount} active order{activeCount !== 1 ? 's' : ''} ·{' '}
                 {live

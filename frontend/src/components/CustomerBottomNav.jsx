@@ -160,9 +160,10 @@ export default function CustomerBottomNav() {
   const Tab = ({ active, onClick, icon, label, badge }) => (
     <button
       onClick={onClick}
-      className={`flex flex-col items-center justify-center gap-0.5 flex-1 py-2 transition-colors relative ${
-        active ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'
-      }`}
+      // Follows the café's menu style while the menu is open (vars on <html>);
+      // the fallbacks are the normal look on every other page.
+      className="flex flex-col items-center justify-center gap-0.5 flex-1 py-2 transition-colors relative"
+      style={{ color: active ? 'var(--m-accent, var(--brand-600))' : 'var(--m-muted, #9ca3af)' }}
     >
       <div className="relative">
         {icon}
@@ -173,7 +174,7 @@ export default function CustomerBottomNav() {
         )}
       </div>
       <span className={`text-[10px] font-medium leading-none ${active ? 'font-semibold' : ''}`}>{label}</span>
-      {active && <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-brand-500 rounded-full" />}
+      {active && <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full" style={{ background: 'var(--m-accent, var(--brand-500))' }} />}
     </button>
   );
 
@@ -207,8 +208,8 @@ export default function CustomerBottomNav() {
       )}
 
       {/* ── Bottom nav bar ── */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-gray-200 flex items-stretch"
-        style={{ height: 60, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav className="fixed bottom-0 inset-x-0 z-30 border-t flex items-stretch"
+        style={{ height: 60, paddingBottom: 'env(safe-area-inset-bottom)', background: 'var(--m-surface, #fff)', borderColor: 'var(--m-line, #e5e7eb)', fontFamily: 'var(--m-font-body, inherit)' }}>
         <Tab active={isHome}     onClick={() => navigate(`/cafe/${slug}`)}           icon={<HomeIcon />}    label={t('nav.cafe')}     />
         <Tab active={isOrders}   onClick={() => navigate(`/cafe/${slug}/my-orders`)} icon={<OrdersIcon />}  label={t('nav.orders')}   badge={activeOrderCount} />
         <Tab active={isBookings} onClick={() => navigate(`/cafe/${slug}/my-orders?tab=reservations`)} icon={<BookingsIcon />} label={t('nav.bookings')} badge={activeBkCount} />

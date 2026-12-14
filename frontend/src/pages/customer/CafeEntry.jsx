@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useCafeMenuStyle } from '../../menuStyles/MenuStyleContext';
 import { Helmet } from 'react-helmet-async';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { io } from 'socket.io-client';
@@ -437,8 +438,11 @@ export default function CafeEntry() {
   };
 
 
+  // The café's menu look starts here, at the first screen after the QR scan
+  useCafeMenuStyle(cafe?.menu_style);
+
   if (loading) return (
-    <div className="min-h-screen bg-gradient-to-br from-brand-50 to-orange-100 flex items-center justify-center px-4 py-8">
+    <div className="menu-theme min-h-screen flex items-center justify-center px-4 py-8">
       <div className="w-full max-w-sm space-y-4 animate-pulse">
         <div className="h-20 w-20 rounded-2xl bg-white/60 mx-auto" />
         <div className="h-6 rounded-lg bg-white/60 w-40 mx-auto" />
@@ -468,7 +472,8 @@ export default function CafeEntry() {
   const nameStyleCss = parseNameStyle(cafe.name_style);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-brand-50 to-orange-100 flex items-center justify-center px-4 py-8">
+    <div className="menu-theme min-h-screen flex items-center justify-center px-4 py-8"
+      style={{ background: 'linear-gradient(165deg, color-mix(in srgb, var(--m-accent) 12%, var(--m-bg)) 0%, var(--m-bg) 55%)' }}>
       <CafeSeoHead cafe={cafe} slug={slug} />
       <Link to="/" className="fixed top-4 left-4 z-50">
         <img src="/icons/header_logo_round_192x192.png" alt="DineVerse" className="w-9 h-9 rounded-full shadow-sm" />
@@ -509,14 +514,14 @@ export default function CafeEntry() {
         {/* Café header */}
         <div className="text-center mb-8">
           {cafe.logo_url ? (
-            <img src={cafe.logo_url} alt={cafe.name} className="w-20 h-20 rounded-2xl mx-auto mb-4 object-cover shadow-md" />
+            <img src={cafe.logo_url} alt={cafe.name} className="w-20 h-20 m-radius mx-auto mb-4 object-cover m-shadow" />
           ) : (
-            <div className="w-20 h-20 rounded-2xl bg-brand-500 flex items-center justify-center mx-auto mb-4 shadow-md">
-              <span className="text-3xl font-bold text-white">{cafe.name.charAt(0)}</span>
+            <div className="w-20 h-20 m-radius m-accent-bg flex items-center justify-center mx-auto mb-4 m-shadow">
+              <span className="text-3xl m-display">{cafe.name.charAt(0)}</span>
             </div>
           )}
-          <h1 className="text-2xl text-gray-900" style={nameStyleCss}>{cafe.name}</h1>
-          {cafe.description && <p className="text-gray-500 text-sm mt-1">{cafe.description}</p>}
+          <h1 className="m-display text-[28px] leading-tight m-text" style={nameStyleCss}>{cafe.name}</h1>
+          {cafe.description && <p className="m-muted text-sm mt-1.5">{cafe.description}</p>}
           {cafe.delivery_enabled && (
             <div className="inline-flex items-center gap-1.5 mt-2 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium px-3 py-1 rounded-full">
               <span>🛵</span>
@@ -526,7 +531,7 @@ export default function CafeEntry() {
         </div>
 
         {/* Entry form */}
-        <div className="card shadow-lg">
+        <div className="m-card m-shadow p-5">
           <div className="flex items-start justify-between gap-3 mb-5">
             <h2 className="text-lg font-semibold text-gray-800">{t('entry.title')}</h2>
             <LanguageSwitcher className="flex-shrink-0" />
@@ -547,7 +552,7 @@ export default function CafeEntry() {
                     type="button"
                     onClick={() => setForm({ ...form, order_type: key })}
                     className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
-                      form.order_type === key ? 'bg-brand-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
+                      form.order_type === key ? 'm-accent-bg' : 'bg-white text-gray-600 hover:bg-gray-50'
                     }`}
                   >
                     {label}
@@ -661,7 +666,7 @@ export default function CafeEntry() {
               </div>
             )}
 
-            <button type="submit" className="btn-primary w-full mt-2">
+            <button type="submit" className="w-full mt-2 min-h-[48px] m-radius-sm m-accent-bg font-semibold active:scale-[0.98] transition">
               {t('entry.viewMenu')}
             </button>
           </form>
@@ -670,7 +675,7 @@ export default function CafeEntry() {
         {/* Book a Table */}
         <button
           onClick={() => setShowReserve(true)}
-          className="w-full mt-4 py-3 rounded-xl border-2 border-brand-300 text-brand-700 font-semibold text-sm hover:bg-brand-50 transition-colors"
+          className="w-full mt-4 py-3 m-radius-sm border-2 m-accent-border m-accent font-semibold text-sm transition-colors"
         >
           {t('entry.bookTable')}
         </button>
@@ -678,7 +683,7 @@ export default function CafeEntry() {
         {/* Join Waitlist */}
         <button
           onClick={() => setShowWaitlist(true)}
-          className="w-full mt-2 py-3 rounded-xl border border-gray-200 text-gray-600 font-medium text-sm hover:bg-gray-50 transition-colors"
+          className="w-full mt-2 py-3 m-radius-sm border m-line m-muted font-medium text-sm transition-colors"
         >
           {t('entry.joinWaitlist')}
         </button>
@@ -756,8 +761,8 @@ export default function CafeEntry() {
           </div>
         )}
 
-        <p className="text-center text-xs text-gray-300 mt-6 pb-2">
-          Powered by <span className="text-brand-400">DineVerse</span>
+        <p className="text-center text-xs m-muted opacity-70 mt-6 pb-2">
+          Powered by <span className="font-semibold">DineVerse</span>
         </p>
       </div>
 
