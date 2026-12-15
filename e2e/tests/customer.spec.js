@@ -26,6 +26,8 @@ test('QR dine-in order reaches the owner live and status flows back to the custo
 
   // …and the customer's status changes without a refresh
   await expect(page.getByText('Accepted').first()).toBeVisible();
+  // the owner's tap may still be landing: wait until it's saved before moving on
+  await expect.poll(async () => (await q('SELECT status FROM orders WHERE id = $1', [order.id]))[0].status).toBe('confirmed');
   const { token } = await login(c.cafe.email);
   await advance(token, order.id, 'ready');
   await expect(page.getByText('Ready!').first()).toBeVisible();
