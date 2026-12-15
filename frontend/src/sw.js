@@ -1,7 +1,15 @@
 import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
+import { clientsClaim } from 'workbox-core';
 import { registerRoute } from 'workbox-routing';
 import { NetworkFirst, CacheFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
+
+// A new version takes over at once instead of waiting for every tab and the
+// installed app to close (otherwise phones keep running an old build — e.g.
+// one still pointing at a server that has been switched off). main.jsx
+// reloads open pages when the new worker takes control.
+self.skipWaiting();
+clientsClaim();
 
 // Workbox injects the precache manifest here at build time
 precacheAndRoute(self.__WB_MANIFEST);

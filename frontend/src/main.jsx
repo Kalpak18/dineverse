@@ -42,7 +42,7 @@ window.addEventListener('error', (e) => {
   console.error('[uncaught error]', e.error || e.message);
 });
 
-// Register service worker. Workbox is configured with skipWaiting:true so the
+// Register service worker. sw.js calls skipWaiting() + clientsClaim() so the
 // new SW activates immediately on install. We reload when the controller changes
 // so all open tabs switch to the new version automatically.
 if ('serviceWorker' in navigator) {
