@@ -641,7 +641,14 @@ export default function MenuPage() {
           })}
         </div>
         {!isSearching && (
-          <nav aria-label="Menu categories" className="mt-2 px-3 overflow-x-auto no-scrollbar">
+          <div className="mt-2 flex items-center">
+          {sections.length > 1 && (
+            <button type="button" onClick={() => setMenuSheet(true)} aria-label="All categories" aria-haspopup="dialog"
+              className="flex-shrink-0 ml-3 mr-1 h-9 w-9 rounded-full m-chip border flex items-center justify-center">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h10" /></svg>
+            </button>
+          )}
+          <nav aria-label="Menu categories" className={`flex-1 min-w-0 overflow-x-auto no-scrollbar ${sections.length > 1 ? 'pl-1 pr-3' : 'px-3'}`}>
             <div className={`flex w-max ${preset.tabs === 'underline' ? 'gap-5 px-1' : 'gap-1.5'}`}>
               {[
                 ...(comboOffers.length > 0 ? [{ id: '__deals__', label: preset.emoji ? `🎁 ${t('menu.deals')}` : t('menu.deals') }] : []),
@@ -666,6 +673,7 @@ export default function MenuPage() {
               })}
             </div>
           </nav>
+          </div>
         )}
       </div>
 
@@ -797,27 +805,28 @@ export default function MenuPage() {
 
       {/* ── Category list (MENU button) ── */}
       {menuSheet && (
-        <div className="fixed inset-0 z-40 bg-black/40 flex items-end justify-center" onClick={() => setMenuSheet(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Categories" className="w-full max-w-sm mb-36 mx-4 m-ink m-radius p-2 max-h-[55dvh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            {sections.map((cat) => (
-              <button key={cat.id} type="button" onClick={() => { setMenuSheet(false); jumpTo(cat.id); }}
-                className={`w-full min-h-[44px] px-3 m-radius-sm flex items-center justify-between text-sm ${activeSection === cat.id ? 'font-bold' : 'font-medium opacity-70'}`}>
-                <span>{activeSection === cat.id ? '• ' : ''}{localized(cat, 'name', lang)}</span><span className="opacity-60">{cat.count}</span>
-              </button>
-            ))}
+        <div className="fixed inset-0 z-40 bg-black/40 flex items-end justify-center" onClick={() => setMenuSheet(false)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setMenuSheet(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Categories"
+            className="w-full max-w-md m-surface m-text rounded-t-3xl shadow-2xl max-h-[70dvh] flex flex-col"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 8px)' }} onClick={(e) => e.stopPropagation()}>
+            <div className="pt-2 flex justify-center"><span className="w-10 h-1.5 rounded-full opacity-20" style={{ background: 'var(--m-text)' }} /></div>
+            <p className="px-5 pt-2 pb-1 m-display text-lg">Menu</p>
+            <div className="overflow-y-auto px-2 pb-2">
+              {sections.map((cat) => (
+                <button key={cat.id} type="button" autoFocus={activeSection === cat.id} onClick={() => { setMenuSheet(false); jumpTo(cat.id); }}
+                  className={`w-full min-h-[48px] px-3 m-radius-sm flex items-center justify-between text-[15px] ${activeSection === cat.id ? 'font-bold m-accent' : 'font-medium'}`}
+                  style={activeSection === cat.id ? { background: 'color-mix(in srgb, var(--m-accent) 9%, transparent)' } : undefined}>
+                  <span>{localized(cat, 'name', lang)}</span><span className="m-muted text-sm tabular-nums">{cat.count}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
 
-      {/* ── Floating: MENU, track orders, cart ── */}
+      {/* ── Floating: track orders, cart ── */}
       <div className="fixed left-0 right-0 px-3 z-30 max-w-2xl mx-auto flex flex-col gap-2 pointer-events-none" style={{ bottom: 'calc(60px + env(safe-area-inset-bottom) + 12px)' }}>
-        {!isSearching && sections.length > 1 && (
-          <button type="button" onClick={() => setMenuSheet(true)}
-            className="pointer-events-auto self-end min-h-[44px] px-4 rounded-full m-ink text-xs font-bold tracking-[0.12em] shadow-lg flex items-center gap-2">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h10" /></svg>
-            MENU
-          </button>
-        )}
         {activeOrders.length > 0 && itemCount === 0 && (
           <button type="button" onClick={() => navigate(`/cafe/${slug}/confirmation`)}
             className="pointer-events-auto w-full m-surface border m-line m-text font-semibold text-sm min-h-[48px] m-radius shadow-lg flex items-center justify-center gap-2">

@@ -4,6 +4,7 @@ import {
   getMenuItems, setItemAvailability, getDaySummary, clearDemoOrders,
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import Icon from './ui/Icon';
 import { useSocketIO } from '../hooks/useSocketIO';
 import { getApiError } from '../utils/apiError';
 import { fmtCurrency } from '../utils/formatters';
@@ -81,8 +82,8 @@ export function SoldOutButton({ dark = false }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className={`flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold whitespace-nowrap ${dark ? 'bg-gray-800 text-gray-200 hover:bg-gray-700' : 'bg-white border border-gray-200 text-gray-700'}`}>
-        🚫 Sold out
+        className={`flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 ${dark ? 'bg-gray-800 text-gray-200 hover:bg-gray-700' : 'bg-white border border-gray-200 text-gray-700'}`}>
+        <Icon name="ban" className="w-4 h-4 text-red-400" /> Sold out
       </button>
       {open && <SoldOutSheet cafe={cafe} onClose={() => setOpen(false)} />}
     </>

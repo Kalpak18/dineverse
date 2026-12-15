@@ -17,6 +17,8 @@ import { announceNewOrder } from '../../utils/voiceAlerts';
 import { SoldOutButton } from '../../components/FloorTools';
 import { rushFirst } from '../../utils/kitchenFlags';
 import { KitchenBadges, KitchenNote } from '../../components/kds/KitchenFlags';
+import Icon, { VegMark } from '../../components/ui/Icon';
+import NavIcon from '../../components/NavIcon';
 
 const KDS_TOAST = { background: '#1f2937', color: '#fff' };
 
@@ -81,7 +83,7 @@ function printKitchenToken(order, cafeName, servedItems = null) {
   <div class="token-box">
     <div class="token-label">Serving Slip · Ready for Service</div>
     <div class="token-num">${isTakeaway ? `TK ${num}` : isDelivery ? `D ${num}` : `#${num}`}</div>
-    <div class="type-badge">${isTakeaway ? '🥡 TAKEAWAY' : isDelivery ? '🚚 DELIVERY' : `🍽️ ${esc(tableName(order.table_number).toUpperCase())}`}</div>
+    <div class="type-badge">${isTakeaway ? 'TAKEAWAY' : isDelivery ? 'DELIVERY' : esc(tableName(order.table_number).toUpperCase())}</div>
   </div>
   <div class="meta">${esc(order.customer_name)} · ${dateStr} ${timeStr}</div>
   <hr class="sep-solid"/>
@@ -136,28 +138,43 @@ function elapsed(createdAt, now) {
 // Orders older than 2 hours are almost certainly stale test data — don't pulse them.
 function timerCls(createdAt, now) {
   const mins = elapsedMins(createdAt, now);
-  if (mins >= 120) return 'bg-gray-800 text-gray-600'; // stale test data
-  if (mins < 8)  return 'bg-gray-800 text-gray-400';
-  if (mins < 15) return 'bg-amber-900/70 text-amber-300 font-bold';
-  if (mins < 20) return 'bg-orange-900/70 text-orange-300 font-bold';
-  return 'bg-red-900/70 text-red-300 font-bold animate-pulse';
+  if (mins >= 120) return 'bg-gray-800 text-gray-500'; // stale test data
+  if (mins < 10) return 'bg-gray-800 text-gray-300';
+  if (mins < 20) return 'bg-amber-400 text-gray-950 font-bold';
+  return 'bg-red-600 text-white font-bold';
 }
 
-// Returns urgency emoji
-function urgencyIcon(createdAt, now) {
-  const mins = elapsedMins(createdAt, now);
-  if (mins >= 120) return ''; // stale
-  if (mins >= 20) return '🔥';
-  if (mins >= 12) return '⚠️';
-  return '';
+// Age of a ticket: grey while fresh, amber from 10 min, red from 20 min.
+function TimerPill({ since, now, className = '' }) {
+  const iso = typeof since === 'number' ? new Date(since).toISOString() : since;
+  return (
+    <span className={`inline-flex items-center gap-1 text-xs tabular-nums px-2 py-0.5 rounded-full flex-shrink-0 ${timerCls(iso, now)} ${className}`}
+      title="Time since the order came in">
+      <Icon name="clock" className="w-3.5 h-3.5" strokeWidth={2.2} />
+      {elapsed(iso, now)}
+    </span>
+  );
+}
+
+// Where the food goes: table, takeaway or delivery — icon + words, no emoji.
+function PlaceLabel({ order, table, className = '' }) {
+  const type = order?.order_type;
+  const icon = type === 'takeaway' ? 'bag' : type === 'delivery' ? 'bike' : 'table';
+  const text = type === 'takeaway' ? 'Takeaway' : type === 'delivery' ? 'Delivery' : (table ?? order?.table_number);
+  return (
+    <span className={`inline-flex items-center gap-1.5 min-w-0 ${className}`}>
+      <Icon name={icon} className="w-4 h-4 opacity-70" />
+      <span className="truncate">{text}</span>
+    </span>
+  );
 }
 
 const ITEM_STATUS_LABEL = {
-  pending: 'Pending', preparing: 'Cooking', ready: 'Ready', served: 'Served', cancelled: 'Cancelled',
+  pending: 'New', preparing: 'Cooking', ready: 'Ready', served: 'Served', cancelled: 'Cancelled',
 };
 
 const KITCHEN_STATUSES = ['pending', 'confirmed', 'preparing', 'ready'];
-const TAB_LABELS = { pending: 'Pending', confirmed: 'Confirmed', preparing: 'Preparing', ready: 'Ready' };
+const TAB_LABELS = { pending: 'New', confirmed: 'Accepted', preparing: 'Cooking', ready: 'Ready' };
 
 const STATUS_COLORS = {
   pending:   'border-yellow-400 bg-yellow-950/30',
@@ -192,17 +209,17 @@ function kitchenLabel(status, orderType) {
 }
 
 const ITEM_ROW_STYLE = {
-  pending:   'border-red-500    bg-red-950/25    hover:bg-red-950/40',
-  preparing: 'border-yellow-400 bg-yellow-950/25 hover:bg-yellow-950/40',
-  ready:     'border-green-500  bg-green-950/25  hover:bg-green-950/40',
+  pending:   'border-slate-500  bg-slate-800/40  hover:bg-slate-800/70',
+  preparing: 'border-amber-400  bg-amber-950/30  hover:bg-amber-950/50',
+  ready:     'border-emerald-500 bg-emerald-950/30 hover:bg-emerald-950/50',
   served:    'border-gray-700   bg-gray-900/20   opacity-50',
   cancelled: 'border-gray-800   bg-transparent   opacity-30',
 };
 
 const ITEM_BADGE_STYLE = {
-  pending:   'bg-red-600/80 text-white',
-  preparing: 'bg-yellow-500/80 text-black',
-  ready:     'bg-green-600/80 text-white',
+  pending:   'bg-slate-600 text-slate-100',
+  preparing: 'bg-amber-400 text-gray-950',
+  ready:     'bg-emerald-500 text-white',
   served:    'bg-gray-700 text-gray-400',
   cancelled: 'bg-gray-800 text-gray-500',
 };
@@ -219,7 +236,7 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
   const allOverdue = age > OVERDUE_MS && age < STALE_MS && orders.every((o) => now - new Date(o.created_at).getTime() > OVERDUE_MS);
 
   const cardCls = `rounded-xl border-l-4 p-3 ${
-    allOverdue ? 'border-red-500 bg-red-950/40 animate-pulse' : STATUS_COLORS[status]
+    allOverdue ? 'border-red-500 bg-red-950/40 ring-1 ring-red-500/40' : STATUS_COLORS[status]
   }`;
 
   return (
@@ -227,18 +244,14 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
       {/* Card header */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          <span className="font-bold text-white text-base">
-            {tableKey ? `🍽️ ${tableKey}` : (orders[0]?.order_type === 'takeaway' ? '🥡 Takeaway' : '🛵 Delivery')}
-          </span>
+          <PlaceLabel order={orders[0]} table={tableKey} className="font-bold text-white text-base" />
           {orderCount > 1 && (
             <span className="text-[10px] bg-gray-700 text-gray-300 px-1.5 py-0.5 rounded-full font-semibold">
               {orderCount} orders
             </span>
           )}
         </div>
-        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${allOverdue ? 'bg-red-900/70 text-red-300 font-bold animate-pulse' : timerCls(new Date(earliestTs).toISOString(), now)}`}>
-          {urgencyIcon(new Date(earliestTs).toISOString(), now)}{elapsed(new Date(earliestTs).toISOString(), now)}
-        </span>
+        <TimerPill since={earliestTs} now={now} />
       </div>
 
       {/* Per-order items */}
@@ -267,7 +280,7 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
                     ${!isCancelled && nextIst ? 'cursor-pointer active:scale-[0.98]' : 'cursor-default'}
                     ${ITEM_ROW_STYLE[ist]}`}
                 >
-                  <span className="w-6 h-6 mt-0.5 rounded bg-gray-800/80 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                  <span className="min-w-[24px] h-6 px-1 mt-0.5 rounded bg-gray-950/70 flex items-center justify-center text-sm font-black text-white flex-shrink-0 tabular-nums">
                     {item.quantity}
                   </span>
                   <span className={`flex-1 text-sm font-medium leading-snug ${isCancelled ? 'line-through text-gray-500' : 'text-gray-100'}`}>
@@ -303,7 +316,7 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
             {kitchenNext(status, orders[0].order_type) && (
               <button
                 onClick={() => onAdvance(orders[0])}
-                className={`w-full py-2 rounded-lg text-xs font-bold transition-colors ${ACTION_COLORS[status]}`}
+                className={`w-full min-h-[44px] py-2.5 rounded-lg text-sm font-bold transition-colors ${ACTION_COLORS[status]}`}
               >
                 {kitchenLabel(status, orders[0].order_type)} →
               </button>
@@ -313,9 +326,9 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
           <>
             <button
               onClick={() => onAdvanceAll(orders)}
-              className={`w-full py-2 rounded-lg text-xs font-bold transition-colors ${ACTION_COLORS[status]}`}
+              className={`w-full min-h-[44px] py-2.5 rounded-lg text-sm font-bold transition-colors ${ACTION_COLORS[status]}`}
             >
-              ⚡ Advance All ({orderCount}) →
+              Move all {orderCount} forward →
             </button>
             <div className={`grid gap-1`} style={{ gridTemplateColumns: `repeat(${Math.min(orderCount, 3)}, 1fr)` }}>
               {orders.map((order) => (
@@ -323,7 +336,7 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
                   <button
                     key={order.id}
                     onClick={() => onAdvance(order)}
-                    className="py-1.5 rounded-lg text-[10px] font-semibold bg-gray-700 hover:bg-gray-600 text-gray-300 transition-colors"
+                    className="min-h-[36px] py-1.5 rounded-lg text-xs font-semibold bg-gray-700 hover:bg-gray-600 text-gray-200 transition-colors"
                   >
                     {fmtToken(order.daily_order_number, order.order_type)} →
                   </button>
@@ -342,7 +355,6 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
 function RushCard({ order, now, onAdvance, onItemUpdate }) {
   const mins = elapsedMins(order.created_at, now);
   const tc = timerCls(order.created_at, now);
-  const icon = urgencyIcon(order.created_at, now);
   const nextStatus = kitchenNext(order.status, order.order_type);
   const actionLabel = kitchenLabel(order.status, order.order_type);
   const activeItems = (order.items || []).filter((i) => i.item_status !== 'cancelled');
@@ -363,10 +375,10 @@ function RushCard({ order, now, onAdvance, onItemUpdate }) {
         </span>
         <div className="flex items-center gap-1 flex-shrink-0">
           <span className="text-[9px] text-gray-500">
-            {order.order_type === 'takeaway' ? '🥡' : order.order_type === 'delivery' ? '🚚' : `T${order.table_number}`}
+            {order.order_type === 'takeaway' ? 'Takeaway' : order.order_type === 'delivery' ? 'Delivery' : `T${order.table_number}`}
             <AddedTag order={order} />
           </span>
-          <span className={`text-[9px] px-1 py-0.5 rounded ${tc}`}>{icon}{mins < 1 ? 'now' : `${mins}m`}</span>
+          <span className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded ${tc}`}>{mins < 1 ? 'now' : `${mins}m`}</span>
         </div>
       </div>
       <div className="space-y-0.5 mb-1.5">
@@ -398,7 +410,7 @@ function RushCard({ order, now, onAdvance, onItemUpdate }) {
       {nextStatus && (
         <button
           onClick={() => onAdvance(order)}
-          className={`w-full py-1 rounded text-[10px] font-bold transition-colors ${ACTION_COLORS[order.status]}`}
+          className={`w-full min-h-[36px] py-1.5 rounded text-xs font-bold transition-colors ${ACTION_COLORS[order.status]}`}
         >
           {actionLabel} →
         </button>
@@ -407,150 +419,114 @@ function RushCard({ order, now, onAdvance, onItemUpdate }) {
   );
 }
 
-// How it works modal — opens via ? button in header, can always be reopened.
+// How it works — opened from the toolbar's More menu.
 function HowItWorksModal({ onClose }) {
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [onClose]);
+  const Section = ({ title, children }) => (
+    <section>
+      <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">{title}</h3>
+      <div className="space-y-2 text-sm text-gray-300">{children}</div>
+    </section>
+  );
+  const Swatch = ({ cls, children }) => <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${cls}`}>{children}</span>;
   return (
-    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div
-        className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800 sticky top-0 bg-gray-900 rounded-t-2xl">
-          <h2 className="font-bold text-white text-base">How the Kitchen Display works</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-white text-xl leading-none">×</button>
-        </div>
-
-        <div className="px-5 py-4 space-y-5 text-sm text-gray-300">
-
-          {/* Views */}
-          <section>
-            <h3 className="text-white font-semibold mb-2 text-xs uppercase tracking-wide text-gray-500">3 View modes</h3>
-            <div className="space-y-2">
-              <div className="flex gap-2">
-                <span className="text-base flex-shrink-0">⊞</span>
-                <div>
-                  <p className="font-semibold text-white">By Table <span className="text-gray-500 font-normal text-xs">(default)</span></p>
-                  <p className="text-xs text-gray-400">Groups all orders from the same table into one card. Best for dine-in — one card = one table, no matter how many rounds they order.</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <span className="text-base flex-shrink-0">☰</span>
-                <div>
-                  <p className="font-semibold text-white">Individual</p>
-                  <p className="text-xs text-gray-400">Each order is a separate card. Use when every order needs independent item-level tracking (e.g. different chefs handling different orders).</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <span className="text-base flex-shrink-0">⚡</span>
-                <div>
-                  <p className="font-semibold text-white">Rush mode</p>
-                  <p className="text-xs text-gray-400">All active orders on one screen sorted oldest-first. Switch to this during peak service (15+ orders) so nothing gets missed. Tap any dot to advance that item.</p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <hr className="border-gray-800" />
-
-          {/* Accept flow */}
-          <section>
-            <h3 className="text-white font-semibold mb-2 text-xs uppercase tracking-wide text-gray-500">Accepting orders (Individual mode)</h3>
-            <div className="space-y-1.5 text-xs text-gray-400">
-              <p>• New orders arrive in <span className="text-yellow-300">By Table</span> mode. Tap any item to switch to <span className="text-white font-semibold">Individual</span> mode — accept/reject buttons appear immediately.</p>
-              <p>• Use the <span className="text-green-300 font-semibold">✓</span> button on each item to <span className="text-green-300">accept</span> it, or <span className="text-red-400 font-semibold">✕</span> to <span className="text-red-400">reject</span> it with a reason. The customer is notified instantly.</p>
-              <p>• Or tap <span className="text-green-300 font-semibold">✅ Accept</span> / <span className="text-red-400 font-semibold">✕ Reject</span> at the top of the card to accept or reject the whole order at once.</p>
-              <p>• Once accepted, <span className="text-gray-200">tap any item row</span> to advance it: <span className="text-red-400">Pending</span> → <span className="text-orange-400">Cooking</span> → <span className="text-teal-400">Ready</span> → <span className="text-green-400">Served</span></p>
-            </div>
-          </section>
-
-          <hr className="border-gray-800" />
-
-          {/* Advancing status */}
-          <section>
-            <h3 className="text-white font-semibold mb-2 text-xs uppercase tracking-wide text-gray-500">Cooking & serving</h3>
-            <div className="space-y-1.5 text-xs text-gray-400">
-              <p>• Use <span className="text-orange-300 font-semibold">🍳 All Start</span> to move every pending item to Cooking at once</p>
-              <p>• Use <span className="text-teal-300 font-semibold">✓ All Ready</span> to mark every cooking item as ready</p>
-              <p>• Use <span className="text-emerald-300 font-semibold">🍽️ Serve All</span> to mark every ready item as served</p>
-              <p>• The <span className="text-white font-semibold">bottom action button</span> advances the whole order (e.g. "Mark Ready →")</p>
-            </div>
-          </section>
-
-          <hr className="border-gray-800" />
-
-          {/* Timer urgency */}
-          <section>
-            <h3 className="text-white font-semibold mb-2 text-xs uppercase tracking-wide text-gray-500">Timer colors — order age</h3>
-            <div className="space-y-1.5 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="bg-gray-800 text-gray-400 px-2 py-0.5 rounded text-[10px] font-bold">5m</span>
-                <span className="text-gray-400">Fresh — no action needed</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="bg-amber-900/70 text-amber-300 px-2 py-0.5 rounded text-[10px] font-bold">⚠️ 12m</span>
-                <span className="text-gray-400">Needs attention — check status</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="bg-orange-900/70 text-orange-300 px-2 py-0.5 rounded text-[10px] font-bold">⚠️ 17m</span>
-                <span className="text-gray-400">Urgent — prioritise this order</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="bg-red-900/70 text-red-300 px-2 py-0.5 rounded text-[10px] font-bold animate-pulse">🔥 22m</span>
-                <span className="text-gray-400">Critical — customer waiting too long</span>
-              </div>
-            </div>
-          </section>
-
-          <hr className="border-gray-800" />
-
-          {/* Cancel */}
-          <section>
-            <h3 className="text-white font-semibold mb-2 text-xs uppercase tracking-wide text-gray-500">Cancelling an item</h3>
-            <div className="text-xs text-gray-400 space-y-1">
-              <p>Tap the small <span className="text-red-400 font-bold">✕</span> button on the right side of any pending or cooking item.</p>
-              <p>Enter a reason (e.g. "Out of stock", "Sold out today"). The customer is notified instantly with your reason so they know before asking the waiter.</p>
-            </div>
-          </section>
-
-          <hr className="border-gray-800" />
-
-          {/* Printing */}
-          <section>
-            <h3 className="text-white font-semibold mb-2 text-xs uppercase tracking-wide text-gray-500">Serving slips</h3>
-            <div className="text-xs text-gray-400 space-y-1">
-              <p>In <strong className="text-white">Individual</strong> mode, a serving slip prints automatically when you mark an item as Ready.</p>
-              <p>Attach the slip to the food at the pass so the waiter knows which table or customer to deliver it to — no shouting across the kitchen.</p>
-            </div>
-          </section>
-
-          <hr className="border-gray-800" />
-
-          {/* New orders */}
-          <section>
-            <h3 className="text-white font-semibold mb-2 text-xs uppercase tracking-wide text-gray-500">New orders</h3>
-            <div className="text-xs text-gray-400 space-y-1">
-              <p>A <span className="text-white">chime sounds</span> when a new order arrives (use the 🔔 button in the header to toggle sound on/off).</p>
-              <p>The new order appears at the top of the <span className="text-yellow-300">Pending</span> column immediately via live update — no need to refresh.</p>
-              <p>Column headers show <span className="text-amber-300 font-semibold">oldest Xm</span> when the oldest order in that column is ≥ 5 min old — useful for the kitchen manager to spot bottlenecks.</p>
-            </div>
-          </section>
-
-        </div>
-
-        <div className="px-5 pb-4">
-          <button
-            onClick={onClose}
-            className="w-full py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium transition-colors"
-          >
-            Got it
+    <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}
+      role="dialog" aria-modal="true" aria-label="How the kitchen screen works">
+      <div className="bg-gray-900 border border-gray-800 rounded-t-3xl sm:rounded-2xl w-full max-w-lg max-h-[88vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800">
+          <h2 className="font-bold text-white">How the kitchen screen works</h2>
+          <button onClick={onClose} aria-label="Close" className="w-10 h-10 -mr-2 inline-flex items-center justify-center rounded-xl text-gray-400 hover:text-white hover:bg-gray-800">
+            <Icon name="x" className="w-5 h-5" />
           </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+          <Section title="Views">
+            <p><b className="text-white">Lanes</b>: New, Cooking and Ready columns. Tap a ticket&apos;s header to move it along.</p>
+            <p><b className="text-white">Tables</b>: one card per table, even if they order more than once.</p>
+            <p><b className="text-white">Orders</b>: one card per order, with accept / reject and per-item controls.</p>
+            <p><b className="text-white">Rush</b>: small cards, oldest first. Use it when the kitchen is packed.</p>
+          </Section>
+          <Section title="Items">
+            <p>Tap an item to move it on: <Swatch cls="bg-slate-600 text-slate-100">New</Swatch> → <Swatch cls="bg-amber-400 text-gray-950">Cooking</Swatch> → <Swatch cls="bg-emerald-500 text-white">Ready</Swatch> → Served.</p>
+            <p>To cancel an item, tap the small <b className="text-red-300">×</b> next to it and give a reason. The guest is told straight away.</p>
+          </Section>
+          <Section title="Timers">
+            <p className="flex flex-wrap items-center gap-2"><Swatch cls="bg-gray-800 text-gray-300">5m</Swatch> on track</p>
+            <p className="flex flex-wrap items-center gap-2"><Swatch cls="bg-amber-400 text-gray-950">12m</Swatch> waiting a while (10 min+)</p>
+            <p className="flex flex-wrap items-center gap-2"><Swatch cls="bg-red-600 text-white">22m</Swatch> late, do this next (20 min+)</p>
+          </Section>
+          <Section title="Mistakes">
+            <p>Every move can be taken back: tap <b className="text-white">Undo</b> on the message that pops up, or the Undo button in the toolbar (last 5 changes).</p>
+          </Section>
+          <Section title="Sound, slips and screens">
+            <p>A chime plays for each new order. Browsers keep sound off until you tap the screen once.</p>
+            <p>Turn on <b className="text-white">Serving slips</b> in More to print a slip when an order is ready.</p>
+            <p>Give menu categories a station (e.g. Bar) and pick it from the station list to show only that station&apos;s items.</p>
+          </Section>
+        </div>
+        <div className="px-5 py-3 border-t border-gray-800">
+          <button onClick={onClose} className="w-full min-h-[44px] rounded-xl bg-white text-gray-900 text-sm font-bold">Got it</button>
         </div>
       </div>
     </div>
   );
 }
 
-
+// Toolbar overflow: the settings a cook rarely touches.
+function KitchenMoreMenu({ items }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const ref = useRef(null);
+  const btnRef = useRef(null);
+  // Fixed-position menu so a scrolling toolbar can't clip it
+  const toggle = () => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) setPos({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) });
+    setOpen((o) => !o);
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div className="relative flex-shrink-0" ref={ref}>
+      <button type="button" ref={btnRef} onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label="More kitchen options"
+        className="min-w-[44px] min-h-[44px] px-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gray-800 text-gray-200 text-xs font-bold select-none touch-manipulation">
+        <Icon name="more" className="w-5 h-5" />
+        <span className="hidden lg:inline">More</span>
+      </button>
+      {open && (
+        <div role="menu" style={pos ? { top: pos.top, right: pos.right } : undefined}
+          className="fixed w-64 max-w-[calc(100vw-16px)] z-50 rounded-2xl border border-gray-700 bg-gray-900 p-1.5 shadow-2xl shadow-black/50">
+          {items.filter(Boolean).map((it) => (it.divider ? <div key={it.key} className="my-1 border-t border-gray-800" /> : (
+            <button key={it.key} type="button" role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+              aria-checked={it.checked === undefined ? undefined : it.checked} disabled={it.disabled}
+              onClick={() => { if (!it.keepOpen) setOpen(false); it.onClick(); }}
+              className="w-full flex items-center gap-3 px-3 min-h-[44px] rounded-lg text-sm text-gray-200 hover:bg-gray-800 text-left disabled:opacity-40">
+              <Icon name={it.icon} className="w-4 h-4 text-gray-400" />
+              <span className="flex-1">{it.label}</span>
+              {it.checked !== undefined && (
+                <span className={`relative h-5 w-9 rounded-full transition-colors ${it.checked ? 'bg-emerald-500' : 'bg-gray-700'}`}>
+                  <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${it.checked ? 'translate-x-4' : ''}`} />
+                </span>
+              )}
+              {it.hint && <span className="text-xs text-gray-500">{it.hint}</span>}
+            </button>
+          )))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Compact KDS card — designed for 25+ simultaneous orders.
 // Items are tap-to-cycle rows (no per-item buttons visible by default).
@@ -569,8 +545,6 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
   const hasReady     = activeItems.some((i) => i.item_status === 'ready');
 
   const cardBg = overdue ? 'border-l-red-500 bg-red-950/25' : STATUS_COLORS[status];
-  const tc = timerCls(order.created_at, now);
-  const icon = urgencyIcon(order.created_at, now);
   const etaMins = orderEtaMins(order.items, now);
 
   return (
@@ -581,8 +555,8 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
           <span className="font-black text-white text-base leading-none flex-shrink-0">
             {fmtToken(order.daily_order_number, order.order_type)}
           </span>
-          <span className="text-xs text-gray-400 truncate">
-            {order.order_type === 'takeaway' ? '🥡' : order.order_type === 'delivery' ? '🚚 Delivery' : `🍽️ ${order.table_number}`}
+          <span className="text-xs text-gray-400 truncate inline-flex items-center">
+            <PlaceLabel order={order} />
             <AddedTag order={order} />
           </span>
           {etaMins !== null && (
@@ -591,21 +565,19 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
             </span>
           )}
         </div>
-        <span className={`text-[10px] px-1.5 py-0.5 rounded-full flex-shrink-0 ${tc}`}>
-          {icon}{elapsed(order.created_at, now)}
-        </span>
+        <TimerPill since={order.created_at} now={now} />
       </div>
 
       {/* Accept / Reject (individual mode, unaccepted) */}
       {order.kitchen_mode === 'individual' && !order.accepted && (
         <div className="flex gap-1.5 mb-1.5">
           <button onClick={() => onAcceptOrder(order.id)}
-            className="flex-1 py-1 rounded text-xs font-semibold bg-green-600 text-white hover:bg-green-500 transition-colors">
-            ✅ Accept
+            className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors">
+            <Icon name="check" strokeWidth={2.6} /> Accept
           </button>
           <button onClick={() => onRejectOrder(order.id)}
-            className="flex-1 py-1 rounded text-xs font-semibold bg-red-600 text-white hover:bg-red-500 transition-colors">
-            ✕ Reject
+            className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg text-sm font-bold bg-gray-800 text-red-300 hover:bg-red-900/60 transition-colors">
+            <Icon name="x" strokeWidth={2.6} /> Reject
           </button>
         </div>
       )}
@@ -616,22 +588,22 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
           {hasPending && (
             <button
               onClick={() => activeItems.filter((i) => i.item_status === 'pending').forEach((i) => onItemUpdate(order.id, i.id, 'preparing'))}
-              className="flex-1 py-1 rounded text-[10px] font-bold bg-orange-700 hover:bg-orange-600 text-white transition-colors">
-              🍳 All Start
+              className="flex-1 min-h-[36px] rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white transition-colors">
+              Start all
             </button>
           )}
           {hasPreparing && (
             <button
               onClick={() => activeItems.filter((i) => i.item_status === 'preparing').forEach((i) => onItemUpdate(order.id, i.id, 'ready'))}
-              className="flex-1 py-1 rounded text-[10px] font-bold bg-teal-700 hover:bg-teal-600 text-white transition-colors">
-              ✓ All Ready
+              className="flex-1 min-h-[36px] rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors">
+              All ready
             </button>
           )}
           {hasReady && (
             <button
               onClick={() => activeItems.filter((i) => i.item_status === 'ready').forEach((i) => onItemUpdate(order.id, i.id, 'served'))}
-              className="flex-1 py-1 rounded text-[10px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors">
-              🍽️ Serve All
+              className="flex-1 min-h-[36px] rounded-lg text-xs font-bold bg-teal-700 hover:bg-teal-600 text-white transition-colors">
+              Serve all
             </button>
           )}
         </div>
@@ -653,10 +625,10 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
                   ${!isCancelled && nextIst ? 'cursor-pointer active:scale-[0.98]' : 'cursor-default'}
                   ${ITEM_ROW_STYLE[ist]}`}
               >
-                <span className="w-5 h-5 mt-0.5 rounded bg-gray-800/80 flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0">
+                <span className="min-w-[22px] h-[22px] px-1 mt-0.5 rounded bg-gray-950/70 flex items-center justify-center text-xs font-black text-white flex-shrink-0 tabular-nums">
                   {item.quantity}
                 </span>
-                <span className={`flex-1 text-xs font-medium leading-snug ${isCancelled ? 'line-through text-gray-500' : 'text-gray-100'}`}>
+                <span className={`flex-1 text-sm font-medium leading-snug ${isCancelled ? 'line-through text-gray-500' : 'text-gray-100'}`}>
                   {item.item_name}
                   {itemDetails(item) && (
                     <span className="block text-[10px] leading-snug text-gray-400 font-normal mt-0.5">{itemDetails(item)}</span>
@@ -665,18 +637,18 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
                     <span className="block text-[9px] text-red-400 mt-0.5">{item.cancellation_reason}</span>
                   )}
                 </span>
-                <div className="flex flex-col items-end gap-0.5 flex-shrink-0 mt-0.5">
-                  <span className={`text-[9px] font-bold uppercase px-1 py-0.5 rounded whitespace-nowrap ${ITEM_BADGE_STYLE[ist]}`}>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  {itemRemaining !== null && <EtaPill mins={itemRemaining} compact />}
+                  <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded whitespace-nowrap ${ITEM_BADGE_STYLE[ist]}`}>
                     {ITEM_STATUS_LABEL[ist]}
                   </span>
-                  {itemRemaining !== null && <EtaPill mins={itemRemaining} compact />}
                   <div className="flex items-center gap-0.5">
                     {!isCancelled && ['pending', 'preparing'].includes(ist) && (
                       <button
                         onClick={(e) => { e.stopPropagation(); onCancelItem(order.id, item.id, item.item_name); }}
-                        className="w-4 h-4 rounded text-[9px] bg-red-900/50 text-red-400 hover:bg-red-800 flex items-center justify-center"
-                        title="Cancel item"
-                      >✕</button>
+                        className="w-7 h-7 rounded-md bg-gray-900/70 text-red-300 hover:bg-red-900 flex items-center justify-center"
+                        title="Cancel item" aria-label={`Cancel ${item.item_name}`}
+                      ><Icon name="x" className="w-3.5 h-3.5" strokeWidth={2.6} /></button>
                     )}
                     {!isCancelled && nextIst && (
                       <span className="text-gray-600 text-[10px]">›</span>
@@ -701,8 +673,8 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
       {/* Serve selected (ready items with checkbox) */}
       {order.kitchen_mode === 'individual' && (selectedItems[order.id]?.size > 0) && (
         <button onClick={() => onServeSelected(order.id)}
-          className="w-full py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] mb-1 transition-colors">
-          🍽️ Serve {selectedItems[order.id].size} selected
+          className="w-full min-h-[36px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs mb-1 transition-colors">
+          Serve {selectedItems[order.id].size} selected
         </button>
       )}
 
@@ -714,7 +686,7 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
       {nextStatus && (
         <button
           onClick={() => onAdvance(order)}
-          className={`w-full py-2 rounded text-xs font-bold transition-colors ${ACTION_COLORS[status]}`}
+          className={`w-full min-h-[44px] py-2.5 rounded-lg text-sm font-bold transition-colors ${ACTION_COLORS[status]}`}
         >
           {actionLabel} →
         </button>
@@ -807,21 +779,22 @@ function PrepTimeInput({ itemId, defaultMins, onSubmit, onSkip }) {
   };
   return (
     <form onSubmit={submit} className="flex items-center gap-1.5 mt-1 bg-gray-800/60 rounded-lg px-2 py-1.5">
-      <span className="text-[10px] text-gray-400 whitespace-nowrap">⏱ mins to cook:</span>
+      <span className="text-xs text-gray-300 whitespace-nowrap inline-flex items-center gap-1"><Icon name="clock" className="w-3.5 h-3.5" /> Cook time (min)</span>
       <input
         ref={ref}
         type="number" min="1" max="300" inputMode="numeric"
         value={val}
         onChange={(e) => setVal(e.target.value)}
         placeholder="15"
-        className="w-14 bg-gray-700 border border-gray-600 rounded px-1.5 py-0.5 text-xs text-white text-center focus:outline-none focus:border-orange-400"
+        aria-label="Minutes to cook"
+        className="w-16 min-h-[36px] bg-gray-700 border border-gray-600 rounded-md px-1.5 text-sm text-white text-center focus:outline-none focus:border-amber-400"
       />
       <button type="submit"
-        className="px-2 py-0.5 rounded bg-orange-600 hover:bg-orange-500 text-white text-[10px] font-bold">
+        className="min-h-[36px] px-3 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">
         Start
       </button>
       <button type="button" onClick={onSkip}
-        className="px-2 py-0.5 rounded bg-gray-700 hover:bg-gray-600 text-gray-400 text-[10px]">
+        className="min-h-[36px] px-3 rounded-md bg-gray-700 hover:bg-gray-600 text-gray-300 text-xs">
         Skip
       </button>
     </form>
@@ -1012,14 +985,14 @@ export default function KitchenPage() {
     <>
       {showOffline && (
         <div role="alert" className="flex-shrink-0 bg-red-600 text-white px-4 py-2 flex items-center justify-between gap-3 text-sm font-bold">
-          <span>⚠️ Offline — new orders may not show. Last updated {secsSinceSync < 60 ? 'under a minute' : `${Math.round(secsSinceSync / 60)} min`} ago.</span>
+          <span>Offline: new orders may not show. Last updated {secsSinceSync < 60 ? 'under a minute' : `${Math.round(secsSinceSync / 60)} min`} ago.</span>
           <button type="button" onClick={() => fetchOrders(true)} className="min-h-[40px] px-3 rounded-lg bg-white/20 flex-shrink-0">Retry now</button>
         </div>
       )}
       {soundEnabled && soundLocked && (
         <button type="button" onClick={() => unlockSound().then(() => setSoundLocked(soundIsLocked()))}
           className="flex-shrink-0 w-full bg-amber-500 text-gray-950 px-4 py-2 text-sm font-bold text-left">
-          🔇 Sound is off until you tap the screen — tap here to hear new orders
+          <span className="inline-flex items-center gap-2"><Icon name="volumeOff" className="w-4 h-4" /> Sound is off until you tap the screen. Tap here to hear new orders.</span>
         </button>
       )}
       <SavingPill saving={saving} retrying={retrying} />
@@ -1104,7 +1077,7 @@ export default function KitchenPage() {
   };
 
   // One serving slip per order when it becomes ready — only if the kitchen
-  // turned slips on (🧾 in the toolbar)
+  // turned slips on (More → Serving slips)
   const printReadySlip = (order) => {
     if (autoSlip) printKitchenToken(order, cafe?.name);
   };
@@ -1356,13 +1329,13 @@ export default function KitchenPage() {
   }, {});
 
   const STATUS_FILTER_CONFIG = [
-    { key: 'all',       label: 'All',       icon: '📋', activeBg: 'bg-gray-600/40 border-gray-500 text-white' },
-    { key: 'pending',   label: 'Pending',   icon: '🕐', activeBg: 'bg-yellow-500/20 border-yellow-500 text-yellow-300' },
-    { key: 'confirmed', label: 'Confirmed', icon: '✅', activeBg: 'bg-blue-500/20 border-blue-500 text-blue-300'   },
-    { key: 'preparing', label: 'Preparing', icon: '🍳', activeBg: 'bg-orange-500/20 border-orange-500 text-orange-300' },
-    { key: 'ready',     label: 'Ready',     icon: '🛎️', activeBg: 'bg-teal-500/20 border-teal-500 text-teal-300'   },
+    { key: 'all',       label: 'All',      activeBg: 'bg-white text-gray-900 border-white' },
+    { key: 'pending',   label: 'New',      activeBg: 'bg-sky-500/20 border-sky-400 text-sky-200' },
+    { key: 'confirmed', label: 'Accepted', activeBg: 'bg-blue-500/20 border-blue-400 text-blue-200' },
+    { key: 'preparing', label: 'Cooking',  activeBg: 'bg-amber-500/20 border-amber-400 text-amber-200' },
+    { key: 'ready',     label: 'Ready',    activeBg: 'bg-emerald-500/20 border-emerald-400 text-emerald-200' },
   ];
-  const STATUS_BADGE_BG = { pending:'bg-yellow-500', confirmed:'bg-blue-500', preparing:'bg-orange-500', ready:'bg-teal-500' };
+  const STATUS_BADGE_BG = { pending:'bg-sky-500', confirmed:'bg-blue-500', preparing:'bg-amber-500', ready:'bg-emerald-500' };
 
   // Shared card renderer — used by both unified and split panels
   const renderRail = (railOrders) => (
@@ -1376,10 +1349,10 @@ export default function KitchenPage() {
   const renderCardFeed = (feedOrders, highlightVeg = null) => {
     if (viewMode === 'rail' || railStation) return renderRail(feedOrders);
     if (feedOrders.length === 0) return (
-      <div className="flex flex-col items-center justify-center py-20 text-gray-700">
-        <span className="text-5xl mb-3 opacity-20">🍳</span>
-        <p className="text-sm text-gray-600">
-          {orders.length === 0 ? 'All clear!' : 'No orders here'}
+      <div className="flex flex-col items-center justify-center py-20 text-gray-600">
+        <NavIcon name="kitchen" className="w-12 h-12 mb-3 opacity-40" />
+        <p className="text-sm text-gray-500">
+          {orders.length === 0 ? 'All clear. New orders appear here.' : 'No orders here'}
         </p>
       </div>
     );
@@ -1419,8 +1392,9 @@ export default function KitchenPage() {
         {cardList.map(({ key, status, node }) => (
           <div key={key} className="break-inside-avoid mb-3">
             <div className="flex items-center gap-1.5 mb-1.5 px-0.5">
-              <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full text-white ${STATUS_BADGE_BG[status] || 'bg-gray-600'}`}>
-                {STATUS_FILTER_CONFIG.find(c => c.key === status)?.icon} {STATUS_FILTER_CONFIG.find(c => c.key === status)?.label || status}
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                <span className={`w-2 h-2 rounded-full ${STATUS_BADGE_BG[status] || 'bg-gray-600'}`} />
+                {STATUS_FILTER_CONFIG.find(c => c.key === status)?.label || status}
               </span>
             </div>
             {node}
@@ -1452,29 +1426,28 @@ export default function KitchenPage() {
     const dotBg      = isVeg ? 'bg-green-500'          : 'bg-red-500';
     const labelColor = isVeg ? 'text-green-200'        : 'text-red-200';
     const countBg    = isVeg ? 'bg-green-800 text-green-100' : 'bg-red-900 text-red-100';
-    const stationLabel = isVeg ? '🟢 Veg Kitchen' : '🔴 Non-Veg Kitchen';
+    const stationLabel = isVeg ? 'Veg kitchen' : 'Non-veg kitchen';
 
     return (
       <div className="h-full bg-gray-950 text-white flex flex-col overflow-hidden">
         {statusBars}
         {/* Station header */}
         <div className={`flex-shrink-0 flex items-center gap-3 px-4 py-3 ${headerBg} border-b ${borderCol}`}>
-          <span className={`w-4 h-4 rounded ${dotBg} flex-shrink-0`} />
-          <span className={`font-black text-lg uppercase tracking-wider ${labelColor}`}>{stationLabel}</span>
+          <VegMark veg={isVeg} size={18} decorative />
+          <h1 className={`font-black text-lg uppercase tracking-wider ${labelColor}`}>{stationLabel}</h1>
           <span className={`ml-2 text-sm font-bold px-2.5 py-1 rounded-full ${countBg}`}>{stationOrders.length} orders</span>
           <span className="hidden md:inline text-xs text-gray-600 ml-1">— {cafe?.name}</span>
 
           {/* Status filter chips */}
           <div className="flex gap-1.5 overflow-x-auto scrollbar-none ml-auto">
-            {STATUS_FILTER_CONFIG.map(({ key, icon, label }) => (
+            {STATUS_FILTER_CONFIG.map(({ key, label }) => (
               <button key={key} onClick={() => setStatusFilter(key)} aria-label={label} aria-pressed={statusFilter === key}
                 className={`${TB} min-w-[44px] min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold flex-shrink-0 transition-colors flex items-center gap-1.5 ${
                   statusFilter === key
                     ? isVeg ? 'bg-green-700 text-white' : 'bg-red-700 text-white'
                     : 'bg-gray-800/60 text-gray-400'
                 }`}>
-                <span>{icon}</span>
-                <span className="hidden sm:inline">{label}</span>
+                <span>{label}</span>
                 <span className={`text-[10px] px-1 rounded-full ${STATUS_BADGE_BG[key] ? STATUS_BADGE_BG[key] + ' text-white' : ''}`}>
                   {key !== 'all' ? (byStatus[key] || '') : ''}
                 </span>
@@ -1482,20 +1455,20 @@ export default function KitchenPage() {
             ))}
           </div>
 
-          <button onClick={() => setSoundEnabled((s) => !s)}
-            className={`${TB} min-w-[44px] min-h-[40px] px-3 py-2 rounded-xl text-sm flex-shrink-0 ${soundEnabled ? 'bg-green-800 text-green-300' : 'bg-gray-800 text-gray-500'}`}>
-            {soundEnabled ? '🔔' : '🔕'}
+          <button onClick={() => setSoundEnabled((s) => !s)} aria-label={soundEnabled ? 'Sound on' : 'Sound off'} aria-pressed={soundEnabled}
+            className={`${TB} min-w-[44px] min-h-[40px] px-3 py-2 rounded-xl flex-shrink-0 inline-flex items-center justify-center ${soundEnabled ? 'bg-gray-800 text-white' : 'bg-gray-800 text-gray-500'}`}>
+            <Icon name={soundEnabled ? 'volume' : 'volumeOff'} className="w-5 h-5" />
           </button>
-          <button onClick={toggleFullscreen}
-            className={`${TB} min-w-[44px] min-h-[40px] px-3 py-2 rounded-xl text-sm bg-gray-800 text-gray-400 flex-shrink-0`}>
-            ⛶
+          <button onClick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}
+            className={`${TB} min-w-[44px] min-h-[40px] px-3 py-2 rounded-xl bg-gray-800 text-gray-300 flex-shrink-0 inline-flex items-center justify-center`}>
+            <Icon name={fullscreen ? 'shrink' : 'expand'} className="w-5 h-5" />
           </button>
         </div>
 
         {/* Rush banner */}
         {viewMode === 'rush' && (
           <div className="flex-shrink-0 px-4 py-1.5 bg-orange-950/40 border-b border-orange-900/50 flex items-center gap-3">
-            <span className="text-orange-300 font-bold text-xs">⚡ Rush Mode</span>
+            <span className="text-orange-300 font-bold text-xs inline-flex items-center gap-1"><Icon name="zap" className="w-3.5 h-3.5" /> Rush view</span>
             <span className="ml-auto text-orange-300 font-bold text-xs">{stationOrders.length} orders</span>
           </div>
         )}
@@ -1518,38 +1491,42 @@ export default function KitchenPage() {
       {statusBars}
 
       {/* ── Header ── */}
-      {/* Phone: title row, then a scrollable toolbar row. md+: one row. */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between px-3 md:px-5 py-2 bg-gray-900 border-b border-gray-800 flex-shrink-0 gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xl">🍳</span>
-          <h1 className="font-bold text-base md:text-lg truncate">
+      {/* Phone: title + quick actions, then the view switch. md+: one row. */}
+      <div className="flex flex-col lg:flex-row lg:items-center gap-2 px-3 md:px-5 py-2.5 bg-gray-900 border-b border-gray-800 flex-shrink-0">
+        <div className="flex items-center gap-2 min-w-0 lg:mr-auto">
+          <NavIcon name="kitchen" className="w-5 h-5 text-gray-400 flex-shrink-0" />
+          <h1 className="font-bold text-lg truncate">
             {railStation ? (railStation === 'main' ? 'Main kitchen' : stations.find((st) => st.toLowerCase() === railStation) || railStation) : 'Kitchen'}
           </h1>
-          <span className="hidden md:inline text-xs text-gray-500">{cafe?.name}</span>
-          <span className="text-xs bg-gray-800 text-gray-400 px-2 py-0.5 rounded-full font-semibold">{orders.length}</span>
+          <span className="text-xs bg-gray-800 text-gray-300 px-2 py-0.5 rounded-full font-bold tabular-nums" title="Active orders">{orders.length}</span>
+          <span className={`hidden sm:inline-flex items-center gap-1.5 text-xs ${live ? 'text-emerald-400' : 'text-amber-400'}`}>
+            <span className={`w-2 h-2 rounded-full ${live ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} />
+            {live ? 'Live' : 'Reconnecting'}
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none md:flex-shrink-0 md:overflow-visible">
-          {/* View mode — touch-sized buttons */}
-          <div className="flex gap-0.5 bg-gray-800 rounded-xl p-1">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {/* View switch: words, not symbols */}
+          <div className="flex flex-1 lg:flex-none gap-0.5 bg-gray-800 rounded-xl p-1" role="group" aria-label="Kitchen view">
             {[
-              { key: 'rail',       icon: '▤', label: 'Lanes'      },
-              { key: 'combined',   icon: '⊞', label: 'By Table'   },
-              { key: 'individual', icon: '☰', label: 'Individual' },
-              { key: 'rush',       icon: '⚡', label: 'Rush'       },
-            ].map(({ key, icon, label }) => (
+              { key: 'rail',       label: 'Lanes',      short: 'Lanes'  },
+              { key: 'combined',   label: 'By Table',   short: 'Tables' },
+              { key: 'individual', label: 'Individual', short: 'Orders' },
+              { key: 'rush',       label: 'Rush',       short: 'Rush'   },
+            ].map(({ key, label, short }) => (
               <button key={key} onClick={() => setViewMode(key)} aria-label={`${label} view`} aria-pressed={viewMode === key}
-                className={`${TB} min-w-[44px] min-h-[44px] px-3 py-2 rounded-lg text-xs font-bold transition-colors ${
+                className={`${TB} flex-1 lg:flex-none min-h-[40px] px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                   viewMode === key
-                    ? key === 'rush' ? 'bg-orange-600 text-white' : 'bg-gray-600 text-white'
-                    : 'text-gray-400'
+                    ? key === 'rush' ? 'bg-orange-600 text-white' : 'bg-white text-gray-900'
+                    : 'text-gray-400 hover:text-gray-200'
                 }`}>
-                <span className="lg:hidden">{icon}</span>
-                <span className="hidden lg:inline">{icon} {label}</span>
+                {short}
               </button>
             ))}
           </div>
+        </div>
 
+        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none lg:overflow-visible">
           <SoldOutButton dark />
 
           {/* Station screen picker — only once the café has assigned stations to categories */}
@@ -1562,7 +1539,7 @@ export default function KitchenPage() {
                 if (e.target.value) next.set('station', e.target.value); else next.delete('station');
                 setSearchParams(next, { replace: true });
               }}
-              className="min-h-[44px] flex-shrink-0 px-3 rounded-xl text-xs font-bold bg-gray-800 text-gray-200 border-0 focus:ring-2 focus:ring-gray-500"
+              className="min-h-[44px] max-w-[140px] flex-shrink-0 px-3 rounded-xl text-xs font-bold bg-gray-800 text-gray-200 border-0 focus:ring-2 focus:ring-gray-500"
             >
               <option value="">All stations</option>
               <option value="main">Main kitchen</option>
@@ -1570,64 +1547,30 @@ export default function KitchenPage() {
             </select>
           )}
 
-          {(viewMode === 'rail' || railStation) && (
-            <>
-              <button onClick={() => setDensity((d) => (d === 'compact' ? 'comfortable' : 'compact'))}
-                title={density === 'compact' ? 'Compact — tap for comfortable' : 'Comfortable — tap for compact'}
-                className={`${TB} min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex-shrink-0 ${density === 'compact' ? 'bg-gray-600 text-white' : 'bg-gray-800 text-gray-400'}`}>
-                {density === 'compact' ? 'Aa−' : 'Aa'}
-              </button>
-              <button onClick={() => setTvMode((v) => !v)}
-                title="TV mode: lanes page automatically instead of scrolling"
-                className={`${TB} hidden md:flex items-center min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex-shrink-0 ${tvMode ? 'bg-gray-600 text-white' : 'bg-gray-800 text-gray-400'}`}>
-                📺 <span className="hidden lg:inline ml-1">TV</span>
-              </button>
-            </>
-          )}
-
           {viewMode !== 'rail' && !railStation && (
             <button onClick={handleRecall} disabled={!recallStack.length}
               aria-label="Undo last change" title="Undo the last status change"
-              className={`${TB} min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex-shrink-0 bg-gray-800 text-gray-200 disabled:opacity-30`}>
-              ↶ <span className="hidden sm:inline">Undo</span>
+              className={`${TB} min-w-[44px] min-h-[44px] px-3 rounded-xl text-xs font-bold flex-shrink-0 bg-gray-800 text-gray-200 disabled:opacity-30 inline-flex items-center gap-1.5`}>
+              <Icon name="undo" className="w-4 h-4" /> <span className="hidden sm:inline">Undo</span>
             </button>
           )}
 
-          <button onClick={() => setAutoSlip((v) => !v)}
-            aria-label="Print serving slips" aria-pressed={autoSlip}
-            title={autoSlip ? 'Serving slips print when an order is ready — tap to stop' : 'Tap to print a serving slip when an order is ready'}
-            className={`${TB} min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-sm flex-shrink-0 ${autoSlip ? 'bg-green-800 text-green-300' : 'bg-gray-800 text-gray-500'}`}>
-            🧾
+          <button onClick={() => setSoundEnabled((s) => !s)} aria-label={soundEnabled ? 'Sound on' : 'Sound off'} aria-pressed={soundEnabled}
+            title={soundEnabled ? 'New-order sound is on' : 'New-order sound is off'}
+            className={`${TB} min-w-[44px] min-h-[44px] px-3 rounded-xl flex-shrink-0 inline-flex items-center justify-center ${soundEnabled ? 'bg-gray-800 text-white' : 'bg-gray-800 text-gray-500'}`}>
+            <Icon name={soundEnabled ? 'volume' : 'volumeOff'} className="w-5 h-5" />
           </button>
 
-          {/* Split kitchen toggle */}
-          <button
-            onClick={() => setKitchenView((v) => v === 'unified' ? 'split' : 'unified')}
-            className={`${TB} min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition-colors ${
-              kitchenView === 'split'
-                ? 'bg-purple-600/30 border-purple-500 text-purple-300'
-                : 'bg-gray-800 border-transparent text-gray-400'
-            }`}
-            title="Split Veg / Non-veg kitchen view">
-            <span className="whitespace-nowrap">🟢🔴</span>
-          </button>
-
-          <button onClick={() => setSoundEnabled((s) => !s)}
-            className={`${TB} min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-sm font-medium transition-colors ${soundEnabled ? 'bg-green-800 text-green-300' : 'bg-gray-800 text-gray-500'}`}>
-            {soundEnabled ? '🔔' : '🔕'}
-          </button>
-          <button onClick={() => fetchOrders(true)} disabled={refreshing}
-            className={`${TB} min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-sm bg-gray-800 text-gray-400 disabled:opacity-50`}>
-            <span className={refreshing ? 'animate-spin inline-block' : ''}>↻</span>
-          </button>
-          <button onClick={() => setShowHelp(true)}
-            className={`${TB} min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-sm bg-gray-800 text-gray-400`}>
-            ?
-          </button>
-          <button onClick={toggleFullscreen}
-            className={`${TB} hidden md:flex min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl text-sm bg-gray-800 text-gray-400 items-center justify-center`}>
-            ⛶
-          </button>
+          <KitchenMoreMenu items={[
+            { key: 'slip', icon: 'printer', label: 'Serving slips', checked: autoSlip, onClick: () => setAutoSlip((v) => !v), keepOpen: true },
+            { key: 'split', icon: 'layout', label: 'Veg / non-veg split', checked: kitchenView === 'split', onClick: () => setKitchenView((v) => (v === 'unified' ? 'split' : 'unified')), keepOpen: true },
+            (viewMode === 'rail' || railStation) && { key: 'density', icon: 'list', label: 'Compact tickets', checked: density === 'compact', onClick: () => setDensity((d) => (d === 'compact' ? 'comfortable' : 'compact')), keepOpen: true },
+            (viewMode === 'rail' || railStation) && { key: 'tv', icon: 'grid', label: 'TV mode (auto-page)', checked: tvMode, onClick: () => setTvMode((v) => !v), keepOpen: true },
+            { key: 'd1', divider: true },
+            { key: 'refresh', icon: 'refresh', label: refreshing ? 'Refreshing…' : 'Refresh orders', onClick: () => fetchOrders(true), disabled: refreshing },
+            { key: 'fs', icon: fullscreen ? 'shrink' : 'expand', label: fullscreen ? 'Exit full screen' : 'Full screen', onClick: toggleFullscreen },
+            { key: 'help', icon: 'help', label: 'How it works', onClick: () => setShowHelp(true) },
+          ]} />
         </div>
       </div>
 
@@ -1636,7 +1579,7 @@ export default function KitchenPage() {
       {/* ── Filter bar — hidden in split mode (split has its own panel headers) ── */}
       {kitchenView === 'unified' && (
         <div className="flex-shrink-0 bg-gray-900 border-b border-gray-800 px-3 py-2 flex items-center gap-2 overflow-x-auto scrollbar-none">
-          {viewMode !== 'rail' && STATUS_FILTER_CONFIG.map(({ key, label, icon, activeBg }) => {
+          {viewMode !== 'rail' && STATUS_FILTER_CONFIG.map(({ key, label, activeBg }) => {
             const count = key === 'all' ? orders.length : byStatus[key] || 0;
             const isActive = statusFilter === key;
             return (
@@ -1644,8 +1587,7 @@ export default function KitchenPage() {
                 className={`${TB} flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold whitespace-nowrap transition-all flex-shrink-0 ${
                   isActive ? activeBg : 'border-transparent text-gray-500 active:bg-gray-800'
                 }`}>
-                <span className="text-sm">{icon}</span>
-                <span className="hidden sm:inline">{label}</span>
+                <span>{label}</span>
                 {count > 0 && (
                   <span className={`min-w-[20px] h-5 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center ${STATUS_BADGE_BG[key] || 'bg-gray-600'}`}>
                     {count}
@@ -1659,13 +1601,14 @@ export default function KitchenPage() {
 
           {[
             { key: 'all',    label: 'All',        cls: 'bg-gray-600/40 border-gray-500 text-white' },
-            { key: 'veg',    label: '🟢 Veg',     cls: 'bg-green-500/20 border-green-500 text-green-300' },
-            { key: 'nonveg', label: '🔴 Non-veg', cls: 'bg-red-500/20 border-red-500 text-red-300' },
+            { key: 'veg',    label: 'Veg',     cls: 'bg-green-500/20 border-green-500 text-green-300' },
+            { key: 'nonveg', label: 'Non-veg', cls: 'bg-red-500/20 border-red-500 text-red-300' },
           ].map(({ key, label, cls }) => (
-            <button key={key} onClick={() => setVegFilter(key)}
-              className={`${TB} min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border flex-shrink-0 transition-all ${
+            <button key={key} onClick={() => setVegFilter(key)} aria-pressed={vegFilter === key}
+              className={`${TB} min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border flex-shrink-0 transition-all inline-flex items-center gap-1.5 ${
                 vegFilter === key ? cls : 'border-transparent text-gray-500 active:bg-gray-800'
               }`}>
+              {key !== 'all' && <VegMark veg={key === 'veg'} size={12} decorative />}
               {label}
             </button>
           ))}
@@ -1675,7 +1618,7 @@ export default function KitchenPage() {
       {/* ── Rush mode banner ── */}
       {viewMode === 'rush' && (
         <div className="flex-shrink-0 px-4 py-1.5 bg-orange-950/40 border-b border-orange-900/50 flex items-center gap-3">
-          <span className="text-orange-300 font-bold text-xs">⚡ Rush Mode — oldest first</span>
+          <span className="text-orange-300 font-bold text-xs inline-flex items-center gap-1"><Icon name="zap" className="w-3.5 h-3.5" /> Rush view: oldest first</span>
           <span className="ml-auto text-orange-300 font-bold text-xs">{(kitchenView === 'unified' ? filteredOrders : baseOrders).length} shown</span>
         </div>
       )}
@@ -1690,11 +1633,11 @@ export default function KitchenPage() {
               <span className="font-black text-green-300 text-sm uppercase tracking-wider">Veg Kitchen</span>
               <span className="ml-auto bg-green-800 text-green-200 text-xs font-bold px-2 py-0.5 rounded-full">{vegOrders.length}</span>
               <div className="flex gap-1 overflow-x-auto scrollbar-none ml-2">
-                {STATUS_FILTER_CONFIG.map(({ key, icon }) => (
-                  <button key={key} onClick={() => setStatusFilter(key)}
-                    className={`${TB} min-w-[36px] min-h-[36px] px-2 py-2 rounded-lg text-xs font-bold flex-shrink-0 transition-colors ${
+                {STATUS_FILTER_CONFIG.map(({ key, label }) => (
+                  <button key={key} onClick={() => setStatusFilter(key)} aria-pressed={statusFilter === key}
+                    className={`${TB} min-w-[36px] min-h-[36px] px-2.5 py-2 rounded-lg text-xs font-bold flex-shrink-0 transition-colors ${
                       statusFilter === key ? key === 'all' ? 'bg-green-700 text-white' : `${STATUS_BADGE_BG[key]} text-white` : 'bg-gray-800/60 text-gray-500'
-                    }`}>{icon}</button>
+                    }`}>{label}</button>
                 ))}
               </div>
             </div>
@@ -1710,11 +1653,11 @@ export default function KitchenPage() {
               <span className="font-black text-red-300 text-sm uppercase tracking-wider">Non-Veg Kitchen</span>
               <span className="ml-auto bg-red-900 text-red-200 text-xs font-bold px-2 py-0.5 rounded-full">{nonVegOrders.length}</span>
               <div className="flex gap-1 overflow-x-auto scrollbar-none ml-2">
-                {STATUS_FILTER_CONFIG.map(({ key, icon }) => (
-                  <button key={key} onClick={() => setStatusFilter(key)}
-                    className={`${TB} min-w-[36px] min-h-[36px] px-2 py-2 rounded-lg text-xs font-bold flex-shrink-0 transition-colors ${
+                {STATUS_FILTER_CONFIG.map(({ key, label }) => (
+                  <button key={key} onClick={() => setStatusFilter(key)} aria-pressed={statusFilter === key}
+                    className={`${TB} min-w-[36px] min-h-[36px] px-2.5 py-2 rounded-lg text-xs font-bold flex-shrink-0 transition-colors ${
                       statusFilter === key ? key === 'all' ? 'bg-red-700 text-white' : `${STATUS_BADGE_BG[key]} text-white` : 'bg-gray-800/60 text-gray-500'
-                    }`}>{icon}</button>
+                    }`}>{label}</button>
                 ))}
               </div>
             </div>
@@ -1731,10 +1674,10 @@ export default function KitchenPage() {
         ) : (
         <div className="flex-1 overflow-y-auto overscroll-contain">
           {filteredOrders.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-gray-700 py-20">
-              <span className="text-5xl mb-3 opacity-20">🍳</span>
-              <p className="text-sm text-gray-600">
-                {orders.length === 0 ? 'No active orders — all clear!' : 'No orders match the current filters'}
+            <div className="flex flex-col items-center justify-center h-full text-gray-600 py-20">
+              <NavIcon name="kitchen" className="w-12 h-12 mb-3 opacity-40" />
+              <p className="text-sm text-gray-500">
+                {orders.length === 0 ? 'All clear. New orders appear here with a chime.' : 'No orders match these filters'}
               </p>
             </div>
           ) : renderCardFeed(filteredOrders)}

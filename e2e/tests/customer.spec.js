@@ -72,6 +72,20 @@ test('item details sheet opens from an empty cart and adds to cart', async ({ pa
   await expect(page.getByRole('button', { name: /View Cart/ })).toContainText('₹220');
 });
 
+test('category list opens from the sticky bar and jumps to a section; nothing floats over dishes', async ({ page }) => {
+  const c = await seedCafe();
+  await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
+  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
+  await expect(page.getByRole('button', { name: /View Cart/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'MENU', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'All categories' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Categories' });
+  await sheet.getByRole('button', { name: /^Drinks/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('[data-section]').filter({ hasText: 'Cold Coffee' }).getByRole('heading').first()).toBeInViewport();
+});
+
 test('cart survives a reload and quantities/totals stay consistent', async ({ page }) => {
   const c = await seedCafe();
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
