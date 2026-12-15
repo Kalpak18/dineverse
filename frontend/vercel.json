@@ -15,7 +15,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://dineverse.onrender.com/api/$1"
+      "destination": "https://api.dine-verse.com/api/$1"
     },
     {
       "source": "/(.*)",
