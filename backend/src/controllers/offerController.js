@@ -8,13 +8,14 @@ const TZ = 'Asia/Kolkata';
 function nowIST() {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false,
+    hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23',
   }).formatToParts(new Date());
   const get = (t) => parts.find((p) => p.type === t)?.value;
   const wkMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   return {
     today:     `${get('year')}-${get('month')}-${get('day')}`,
-    timeStr:   `${get('hour')}:${get('minute')}`,
+    // hourCycle h23 gives 00–23; the replace guards older ICU builds that still print "24" just after midnight
+    timeStr:   `${get('hour').replace(/^24$/, '00')}:${get('minute')}`,
     dayOfWeek: wkMap[get('weekday')],
   };
 }

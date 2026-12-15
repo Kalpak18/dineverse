@@ -46,11 +46,11 @@ function scheduleBlock(opening_hours, tz) {
   if (!opening_hours) return null; // no schedule set — rely on is_open toggle only
 
   // Convert UTC now to café local time using Intl
-  const localStr = new Date().toLocaleString('en-CA', { timeZone: tz || 'Asia/Kolkata', hour12: false });
+  const localStr = new Date().toLocaleString('en-CA', { timeZone: tz || 'Asia/Kolkata', hourCycle: 'h23' });
   // en-CA gives "YYYY-MM-DD, HH:MM:SS"
   const [, timePart] = localStr.split(', ');
   const [hh, mm] = timePart.split(':').map(Number);
-  const nowMins = hh * 60 + mm;
+  const nowMins = (hh % 24) * 60 + mm; // % 24: some ICU builds print 24:xx just after midnight
 
   const dayIndex = new Date().toLocaleDateString('en-US', { timeZone: tz || 'Asia/Kolkata', weekday: 'short' });
   // 'Sun', 'Mon' … → lowercase 3-letter

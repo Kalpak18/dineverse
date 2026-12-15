@@ -45,13 +45,13 @@ function localNow(tz) {
   // Build a Date-like string in the target timezone
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz || 'Asia/Kolkata',
-    hour: 'numeric', minute: 'numeric', hour12: false,
+    hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
     weekday: 'short',
   }).formatToParts(now);
 
   const get = (type) => parts.find((p) => p.type === type)?.value ?? '';
   const weekday = get('weekday').toLowerCase().slice(0, 3); // 'mon', 'tue'…
-  const hour    = parseInt(get('hour'),   10);
+  const hour    = parseInt(get('hour'),   10) % 24; // some browsers print 24 just after midnight
   const minute  = parseInt(get('minute'), 10);
   const nowMins = hour * 60 + (isNaN(minute) ? 0 : minute);
 
