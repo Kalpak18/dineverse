@@ -239,9 +239,6 @@ export default function DashboardPage() {
           </button>
         </div>
 
-        {/* QR / Link share */}
-        <CafeQRCard url={cafeUrl} cafeName={cafe?.name} />
-
         {/* Today stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatCard label="Today's Orders" value={stats?.today?.total_orders || 0} icon="📋" color="blue" sub="placed today" />
@@ -261,6 +258,9 @@ export default function DashboardPage() {
             color="orange"
           />
         </div>
+
+        {/* QR / Link share — below today's numbers, which are what a manager checks */}
+        <CafeQRCard url={cafeUrl} cafeName={cafe?.name} />
 
         <div className="grid md:grid-cols-2 gap-6">
           {/* Recent orders */}
@@ -511,9 +511,6 @@ function DashboardSkeleton() {
         <Shimmer className="hidden sm:block h-8 w-28 rounded-lg" />
       </div>
 
-      {/* QR card placeholder */}
-      <Shimmer className="h-24 rounded-2xl" />
-
       {/* Stat cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[0, 1, 2, 3].map((i) => (
@@ -524,6 +521,9 @@ function DashboardSkeleton() {
           </div>
         ))}
       </div>
+
+      {/* QR card placeholder */}
+      <Shimmer className="h-24 rounded-2xl" />
 
       {/* Two-col grid */}
       <div className="grid md:grid-cols-2 gap-6">

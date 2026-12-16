@@ -17,14 +17,7 @@ const { geocodeAddress } = require('../services/geocodingService');
 // through so in-flight customers aren't locked out; they age out in a day.
 const canAccessOrder = (req, storedToken) => !storedToken || hasOrderToken(req, storedToken);
 
-// Same label the customer app builds when a table is picked by hand
-// ("5" → "Table 5"; area prefix unless it's the default area).
-function canonicalTableLabel(label, areaName) {
-  const t = String(label || '').trim();
-  const normalized = /^\d+$/.test(t) ? `Table ${t}` : /^t\d+$/i.test(t) ? `Table ${t.slice(1)}` : t;
-  if (areaName && areaName !== 'General' && !normalized.startsWith(areaName)) return `${areaName} — ${normalized}`;
-  return normalized;
-}
+const { canonicalTableLabel } = require('../utils/tableLabel');
 
 // A table's secret QR token → { id, label } (null if unknown/inactive)
 async function tableFromQrToken(q, cafeId, token) {
@@ -1381,7 +1374,7 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
 
 // ─── Owner: dashboard stats ───────────────────────────────────
 exports.getDashboardStats = asyncHandler(async (req, res) => {
-  const [todayStats, statusCounts, topItems, recentOrders] = await Promise.all([
+  const [todayStats, statusCounts, topItems, recentOrders, setup] = await Promise.all([
     db.query(
       `SELECT
          COUNT(*) FILTER (WHERE status != 'cancelled') AS total_orders,
@@ -1409,9 +1402,21 @@ exports.getDashboardStats = asyncHandler(async (req, res) => {
        FROM orders WHERE cafe_id = $1 ORDER BY created_at DESC LIMIT 10`,
       [req.cafeId]
     ),
+    // For the dashboard's setup checklist and Open/Closed badge
+    db.query(
+      `SELECT c.is_open,
+              (SELECT COUNT(*) FROM menu_items m WHERE m.cafe_id = c.id)::int  AS total_items,
+              (SELECT COUNT(*) FROM cafe_tables t WHERE t.cafe_id = c.id)::int AS total_tables
+       FROM cafes c WHERE c.id = $1`,
+      [req.cafeId]
+    ),
   ]);
 
+  const s = setup.rows[0] || {};
   ok(res, {
+    cafe_is_open: s.is_open ?? null,
+    total_items: s.total_items ?? 0,
+    total_tables: s.total_tables ?? 0,
     today: todayStats.rows[0],
     statusBreakdown: statusCounts.rows,
     topItems: topItems.rows,

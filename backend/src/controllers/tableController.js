@@ -1,3 +1,4 @@
+const { canonicalTableLabel } = require('../utils/tableLabel');
 const db = require('../config/database');
 const { ok, fail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
@@ -127,7 +128,7 @@ exports.getLiveTables = asyncHandler(async (req, res) => {
     //     was delivered). Owner must mark the order served to clear the table.
     db.query(
       `SELECT
-         o.id, o.table_number, o.customer_name, o.status,
+         o.id, o.table_id, o.table_number, o.customer_name, o.status,
          o.final_amount, o.daily_order_number, o.order_number,
          o.created_at, o.payment_verified,
          COUNT(oi.id)::int AS item_count
@@ -167,12 +168,16 @@ exports.getLiveTables = asyncHandler(async (req, res) => {
     ),
   ]);
 
-  // Index orders by normalised table label
-  const ordersByTable = {};
+  // Orders carry the table id when it's known (QR scan, staff pick); older or
+  // typed ones only have the label, which the order side stores canonicalised
+  // ("2" → "Table 2", area prefix) — so match the same way.
+  const norm = (v) => String(v || '').toLowerCase().trim();
+  const areaName = Object.fromEntries(areasRes.rows.map((a) => [a.id, a.name]));
+  const ordersByTableId = {};
+  const ordersByLabel = {};
   for (const o of ordersRes.rows) {
-    const key = (o.table_number || '').toLowerCase().trim();
-    if (!ordersByTable[key]) ordersByTable[key] = [];
-    ordersByTable[key].push(o);
+    if (o.table_id) (ordersByTableId[o.table_id] ||= []).push(o);
+    else (ordersByLabel[norm(o.table_number)] ||= []).push(o);
   }
 
   // Index reservations by table_id (if linked) and fall back to label matching
@@ -188,8 +193,8 @@ exports.getLiveTables = asyncHandler(async (req, res) => {
   }
 
   const tables = tablesRes.rows.map((t) => {
-    const key    = t.label.toLowerCase().trim();
-    const orders = ordersByTable[key] || [];
+    const labels = new Set([norm(t.label), norm(canonicalTableLabel(t.label, areaName[t.area_id])), norm(canonicalTableLabel(t.label))]);
+    const orders = [...(ordersByTableId[t.id] || []), ...[...labels].flatMap((k) => ordersByLabel[k] || [])];
     const resv   = (resvByTableId[String(t.id)] || []);
     return {
       id:          t.id,

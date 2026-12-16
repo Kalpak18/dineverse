@@ -96,7 +96,7 @@ export default function ShiftPage() {
           <div className="grid grid-cols-3 gap-3">
             {[
               { label: 'Orders', value: shift.live_orders || 0, icon: '📋' },
-              { label: 'Cash Sales', value: c(shift.live_cash || 0), icon: '💵' },
+              { label: 'Cash taken', value: c(shift.live_cash || 0), icon: '💵' },
               { label: 'Opening Cash', value: c(shift.opening_balance), icon: '🏦' },
             ].map(({ label, value, icon }) => (
               <div key={label} className="rounded-xl bg-gray-50 p-3 text-center">
@@ -110,10 +110,14 @@ export default function ShiftPage() {
           {/* Close shift */}
           <div className="border-t border-gray-100 pt-4 space-y-3">
             <p className="text-sm font-semibold text-gray-700">Close Shift</p>
+            <p className="flex items-center justify-between rounded-xl bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-800">
+              <span>Expected in drawer <span className="text-xs text-green-700">(opening + cash taken)</span></span>
+              <strong>{c(parseFloat(shift.opening_balance || 0) + parseFloat(shift.live_cash || 0))}</strong>
+            </p>
             <div className="flex gap-2">
               <div className="flex-1">
-                <label className="label">Closing Cash (₹)</label>
-                <input type="number" min="0" step="1" placeholder="Count cash in drawer"
+                <label className="label" htmlFor="shift-close-cash">Closing Cash (₹)</label>
+                <input id="shift-close-cash" type="number" min="0" step="1" placeholder="Count cash in drawer"
                   value={closeBal} onChange={(e) => setCloseBal(e.target.value)} className="input" />
               </div>
             </div>

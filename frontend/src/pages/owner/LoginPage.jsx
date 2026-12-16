@@ -113,8 +113,9 @@ export default function LoginPage() {
           <h2 className="text-lg font-semibold text-gray-800 mb-5">Sign in to your account</h2>
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div>
-              <label className="label">Email or Phone</label>
+              <label className="label" htmlFor="login-id">Email or Phone</label>
               <input
+                id="login-id"
                 type="text"
                 inputMode="email"
                 autoComplete="username"
@@ -131,12 +132,13 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="label mb-0">Password</label>
+                <label className="label mb-0" htmlFor="login-password">Password</label>
                 <Link to="/owner/forgot-password" className="text-xs text-brand-600 hover:underline font-medium">
                   Forgot password?
                 </Link>
               </div>
               <PasswordInput
+                id="login-password"
                 autoComplete="current-password"
                 className={`input ${errors.password ? 'border-red-400 focus:ring-red-300' : ''}`}
                 placeholder="••••••••"

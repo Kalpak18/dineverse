@@ -148,6 +148,19 @@ function OwnerLayoutInner() {
     : baseNav;
 
   const [navItems, setNavItems] = useState(visibleNav);
+  // On short laptop screens the lower sections (Menu, Grow, Settings) sit
+  // below the fold of the sidebar — say so instead of hiding them silently.
+  const navRef = useRef(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return undefined;
+    const check = () => setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 24);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => { el.removeEventListener('scroll', check); window.removeEventListener('resize', check); };
+  }, [navItems, collapsed]);
   // Sync navItems when effectiveRole changes
   useEffect(() => { setNavItems(visibleNav); }, [effectiveRole]); // eslint-disable-line
 
@@ -198,7 +211,7 @@ function OwnerLayoutInner() {
         title={collapsed ? item.label : undefined}
         className={({ isActive }) =>
           `flex items-center rounded-lg text-sm font-medium transition-colors ${
-            collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
+            collapsed ? 'justify-center p-2.5 [@media(max-height:820px)]:p-2' : 'gap-3 px-3 py-2.5 [@media(max-height:820px)]:py-1.5'
           } ${
             isActive
               ? 'bg-brand-50 text-brand-700'
@@ -422,7 +435,7 @@ function OwnerLayoutInner() {
         </div>
 
         {/* Nav — scrollable */}
-        <nav className={`flex-1 overflow-y-auto py-3 space-y-0.5 ${collapsed ? 'px-1.5' : 'px-3'}`}>
+        <nav ref={navRef} className={`flex-1 overflow-y-auto py-3 space-y-0.5 ${collapsed ? 'px-1.5' : 'px-3'}`}>
           {/* Grouped view (sections) unless reordering or only a handful of pages */}
           {!reorderMode && navItems.length > 6 && NAV_GROUPS.map((g, gi) => {
             const items = navItems.filter((i) => i.group === g.key);
@@ -466,7 +479,7 @@ function OwnerLayoutInner() {
                     title={collapsed ? item.label : undefined}
                     className={({ isActive }) =>
                       `flex items-center rounded-lg text-sm font-medium transition-colors ${
-                        collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
+                        collapsed ? 'justify-center p-2.5 [@media(max-height:820px)]:p-2' : 'gap-3 px-3 py-2.5 [@media(max-height:820px)]:py-1.5'
                       } ${
                         isActive
                           ? 'bg-brand-50 text-brand-700'
@@ -497,6 +510,15 @@ function OwnerLayoutInner() {
               </div>
             );
           })}
+          {moreBelow && (
+            <div className="sticky bottom-0 -mb-3 pt-6 pb-2 bg-gradient-to-t from-white via-white/90 to-transparent pointer-events-none flex justify-center">
+              <button type="button"
+                onClick={() => navRef.current?.scrollBy({ top: navRef.current.clientHeight - 60, behavior: 'smooth' })}
+                className="pointer-events-auto text-[11px] font-semibold text-gray-500 bg-white border border-gray-200 rounded-full px-3 py-1 shadow-sm hover:text-gray-800">
+                {collapsed ? '↓' : 'More ↓'}
+              </button>
+            </div>
+          )}
         </nav>
 
         {/* Bottom: Reorder + Profile + Logout + Collapse */}
@@ -541,7 +563,7 @@ function OwnerLayoutInner() {
               title={collapsed ? 'Profile' : undefined}
               className={({ isActive }) =>
                 `flex items-center rounded-lg text-sm font-medium transition-colors ${
-                  collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
+                  collapsed ? 'justify-center p-2.5 [@media(max-height:820px)]:p-2' : 'gap-3 px-3 py-2.5 [@media(max-height:820px)]:py-1.5'
                 } ${
                   isActive
                     ? 'bg-brand-50 text-brand-700'
@@ -557,7 +579,7 @@ function OwnerLayoutInner() {
             onClick={handleLogout}
             title={collapsed ? 'Logout' : undefined}
             className={`w-full flex items-center rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors ${
-              collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
+              collapsed ? 'justify-center p-2.5 [@media(max-height:820px)]:p-2' : 'gap-3 px-3 py-2.5 [@media(max-height:820px)]:py-1.5'
             }`}
           >
             <NavIcon name="logout" />
@@ -569,7 +591,7 @@ function OwnerLayoutInner() {
             onClick={toggleCollapsed}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className={`hidden md:flex w-full items-center rounded-lg text-sm font-medium text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors ${
-              collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
+              collapsed ? 'justify-center p-2.5 [@media(max-height:820px)]:p-2' : 'gap-3 px-3 py-2.5 [@media(max-height:820px)]:py-1.5'
             }`}
           >
             <svg className={`w-4 h-4 transition-transform ${collapsed ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
