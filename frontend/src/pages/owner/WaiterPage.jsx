@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { getOrders, updateOrderStatus, updateItemStatus } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { useSocketIO } from '../../hooks/useSocketIO';
+import { useSocketIO, playNotificationSound } from '../../hooks/useSocketIO';
 import { useLatestRequest, isStale } from '../../hooks/useLatestRequest';
 import { fmtToken, fmtTime } from '../../utils/formatters';
 import PageHint from '../../components/PageHint';
@@ -32,6 +32,7 @@ const STATUS_LABEL = {
 
 // "3" → "TABLE 3"; "Table 3" / "Patio — Table 3" stay as they are (no "TABLE Table 3")
 const tableLabel = (t) => tableName(t).toUpperCase();
+const placeOf = (o) => (o.order_type === 'dine-in' ? tableName(o.table_number) : fmtToken(o.daily_order_number, o.order_type));
 
 export default function WaiterPage() {
   const { cafe } = useAuth();
@@ -54,20 +55,52 @@ export default function WaiterPage() {
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
 
+  // What the waiter must act on: food reaching the pass. Keep a mirror of the
+  // list so a status change can be compared with what was there before.
+  const ordersRef = useRef(orders);
+  useEffect(() => { ordersRef.current = orders; }, [orders]);
+  const burst = useRef({ ready: [], fresh: 0, t: null });
+  useEffect(() => () => clearTimeout(burst.current.t), []);
+  const resetBurstSoon = () => {
+    clearTimeout(burst.current.t);
+    burst.current.t = setTimeout(() => { burst.current = { ready: [], fresh: 0, t: null }; }, 6000);
+  };
+  const readyCount = (o) => (o?.items || []).filter((i) => i.item_status === 'ready').length;
+  const alertReady = (order) => {
+    const b = burst.current;
+    const name = placeOf(order);
+    if (!b.ready.includes(name)) b.ready.push(name);
+    resetBurstSoon();
+    playNotificationSound();
+    navigator.vibrate?.([200, 100, 200]);
+    toast(b.ready.length > 1 ? `Ready to serve: ${b.ready.join(', ')}` : `${name} is ready to serve`,
+      { id: 'waiter-ready', icon: '🛎️', position: 'bottom-center', duration: 6000, style: { background: '#0f766e', color: '#fff', fontWeight: 700 } });
+  };
+
   useSocketIO(
     cafe?.id,
     (order) => {
-      if (ACTIVE_STATUSES.includes(order.status)) {
-        setOrders((prev) => {
-          const exists = prev.find((o) => o.id === order.id);
-          if (!exists) toast('New order!', { icon: '🔔' });
-          return exists
-            ? prev.map((o) => o.id === order.id ? { ...o, ...order } : o)
-            : [order, ...prev];
-        });
+      if (!ACTIVE_STATUSES.includes(order.status)) return;
+      const exists = ordersRef.current.some((o) => o.id === order.id);
+      setOrders((prev) => (prev.some((o) => o.id === order.id)
+        ? prev.map((o) => o.id === order.id ? { ...o, ...order } : o)
+        : [order, ...prev]));
+      if (!exists) {
+        // Quiet, merged note at the bottom: new orders go to the kitchen first,
+        // and a rush used to stack a pop-up per order over the header
+        burst.current.fresh += 1;
+        resetBurstSoon();
+        toast(burst.current.fresh > 1 ? `${burst.current.fresh} new orders sent to the kitchen` : 'New order sent to the kitchen',
+          { id: 'waiter-new', icon: '🍳', position: 'bottom-center', duration: 3000 });
       }
     },
     (updated) => {
+      const before = ordersRef.current.find((o) => o.id === updated.id);
+      if (before && ACTIVE_STATUSES.includes(updated.status || before.status)) {
+        const after = { ...before, ...updated };
+        if ((after.status === 'ready' && before.status !== 'ready') ||
+            (after.status !== 'ready' && readyCount(after) > readyCount(before))) alertReady(after);
+      }
       setOrders((prev) => {
         // Updates without a status (table moves, rider events) only merge
         if (updated.status && !ACTIVE_STATUSES.includes(updated.status))
@@ -88,7 +121,7 @@ export default function WaiterPage() {
     try {
       await updateOrderStatus(orderId, 'served');
       setOrders((prev) => prev.filter((o) => o.id !== orderId));
-      toast.success('Order marked as served');
+      toast.success('Order marked as served', { position: 'bottom-center' });
     } catch {
       toast.error('Failed — try again');
     } finally {
@@ -149,12 +182,12 @@ export default function WaiterPage() {
 
       {/* Header */}
       <div className="px-3 py-2 bg-gray-900 border-b border-gray-800 flex items-center justify-between flex-shrink-0">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <span className="text-lg">🍽️</span>
           <h1 className="font-bold text-sm md:text-base">Waiter</h1>
-          <span className="text-xs text-gray-500">{cafe?.name}</span>
+          <span className="hidden sm:inline text-xs text-gray-500">{cafe?.name}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end flex-wrap gap-1.5 whitespace-nowrap">
           {readyOrders.length > 0 && (
             <span className="text-xs font-bold bg-teal-600 text-white px-2 py-0.5 rounded-full animate-pulse">
               {readyOrders.length} ready
@@ -167,10 +200,10 @@ export default function WaiterPage() {
           )}
           {inKitchenOrders.length > 0 && (
             <span className="text-xs font-medium bg-gray-700 text-gray-300 px-2 py-0.5 rounded-full">
-              {inKitchenOrders.length} cooking
+              {inKitchenOrders.length} in kitchen
             </span>
           )}
-          <button onClick={fetchOrders} className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
+          <button onClick={fetchOrders} aria-label="Refresh" className="w-10 h-10 rounded-lg text-base font-medium bg-gray-800 text-gray-300 hover:bg-gray-700 transition-colors touch-manipulation">
             ↻
           </button>
         </div>
@@ -210,14 +243,15 @@ export default function WaiterPage() {
                           🛎️ READY
                         </span>
                       </div>
-                      {order.customer_name && <p className="text-sm text-gray-300 mb-0.5">{order.customer_name}</p>}
-                      {order.order_type === 'dine-in' && (
-                        <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+                      <div className="flex items-center gap-2 mb-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-gray-300 truncate">
+                            {order.customer_name}{order.customer_name && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
+                          </p>
                           <TableStatusBadge order={order} dark />
-                          <TableConfirmButton order={order} className="ml-auto" onDone={applyTableChange} />
                         </div>
-                      )}
-                      <p className="text-xs text-gray-500 mb-3">{fmtTime(order.created_at)}</p>
+                        <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
+                      </div>
 
                       <div className="space-y-1.5 mb-3">
                         {readyItems.map((item) => (
@@ -227,7 +261,7 @@ export default function WaiterPage() {
                             {isIndividual && (
                               <button
                                 onClick={() => handleItemServe(order.id, item.id)}
-                                className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white font-bold transition-colors flex-shrink-0"
+                                className="min-h-[40px] px-4 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-bold transition-colors flex-shrink-0 touch-manipulation"
                               >
                                 Serve
                               </button>
@@ -244,9 +278,9 @@ export default function WaiterPage() {
                       <button
                         onClick={() => handleOrderServe(order.id)}
                         disabled={isServingThis}
-                        className="w-full py-2 rounded-lg text-sm font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white transition-colors"
+                        className="w-full min-h-[48px] rounded-lg text-base font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white transition-colors"
                       >
-                        {isServingThis ? '…' : '✅ Mark All Served'}
+                        {isServingThis ? '…' : order.order_type === 'dine-in' ? '✅ Mark All Served' : '✅ Handed over'}
                       </button>
                     </div>
                   );
@@ -272,14 +306,15 @@ export default function WaiterPage() {
                         </span>
                         <span className="text-[10px] text-orange-300 bg-orange-900/60 px-2 py-0.5 rounded-full font-bold">PARTIAL</span>
                       </div>
-                      {order.customer_name && <p className="text-sm text-gray-300 mb-0.5">{order.customer_name}</p>}
-                      {order.order_type === 'dine-in' && (
-                        <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-gray-300 truncate">
+                            {order.customer_name}{order.customer_name && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
+                          </p>
                           <TableStatusBadge order={order} dark />
-                          <TableConfirmButton order={order} className="ml-auto" onDone={applyTableChange} />
                         </div>
-                      )}
-                      <p className="text-xs text-gray-500 mb-2">{fmtTime(order.created_at)}</p>
+                        <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
+                      </div>
 
                       {readyItems.length > 0 && (
                         <>
@@ -291,7 +326,7 @@ export default function WaiterPage() {
                                 <span className="flex-1 text-sm font-semibold text-orange-100">{item.item_name}</span>
                                 <button
                                   onClick={() => handleItemServe(order.id, item.id)}
-                                  className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white font-bold transition-colors flex-shrink-0"
+                                  className="min-h-[40px] px-4 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-bold transition-colors flex-shrink-0 touch-manipulation"
                                 >
                                   Serve
                                 </button>
@@ -341,14 +376,15 @@ export default function WaiterPage() {
                         </span>
                         <span className={`text-[10px] px-2 py-0.5 rounded-full ${cfg.color}`}>{cfg.text}</span>
                       </div>
-                      {order.customer_name && <p className="text-sm text-gray-400 mb-0.5">{order.customer_name}</p>}
-                      {order.order_type === 'dine-in' && (
-                        <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-gray-400 truncate">
+                            {order.customer_name}{order.customer_name && ' · '}<span className="text-xs text-gray-600">{fmtTime(order.created_at)}</span>
+                          </p>
                           <TableStatusBadge order={order} dark />
-                          <TableConfirmButton order={order} className="ml-auto" onDone={applyTableChange} />
                         </div>
-                      )}
-                      <p className="text-xs text-gray-600 mb-2">{fmtTime(order.created_at)}</p>
+                        <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
+                      </div>
                       <div className="space-y-1">
                         {(order.items || []).map((item) => (
                           <div key={item.id} className="flex items-center gap-2">
