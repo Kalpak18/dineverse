@@ -14,6 +14,13 @@ import { lazy, PrefetchPages, AppShell, ElectronBridge, NotFound, legalRoutes, f
 const LoginPage          = lazy(() => import('../pages/owner/LoginPage'));
 const RegisterPage       = lazy(() => import('../pages/owner/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/owner/ForgotPasswordPage'));
+const BusinessHome       = lazy(() => import('../pages/business/BusinessHome'));
+
+// Home: signed-in owners and staff go straight to work; everyone else sees
+// the DineVerse Business page (what Google shows café owners).
+function HomeRoute() {
+  return localStorage.getItem('dineverse_token') ? <Navigate to="/owner" replace /> : <BusinessHome />;
+}
 
 // Owner pages are code-split, but once someone is signed in we fetch them all
 // quietly in the background so tapping a sidebar tab never waits on a download.
@@ -148,8 +155,7 @@ export default function BusinessApp() {
       )}
     >
       <Routes>
-        {/* Opening the app goes straight to work (or the sign-in screen) */}
-        <Route path="/" element={<Navigate to="/owner" replace />} />
+        <Route path="/" element={<HomeRoute />} />
         {legalRoutes}
 
         <Route path="/owner/login"           element={<OwnerAuthPage mode="login" />} />

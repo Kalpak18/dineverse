@@ -1,0 +1,10 @@
+# rider.dine-verse.com: DineVerse Rider (delivery partners)
+User-agent: *
+Allow: /
+Allow: /rider/register
+Allow: /rider/login
+# Signed-in screens and single-use tracking links
+Disallow: /rider/
+Disallow: /driver/
+
+Sitemap: https://rider.dine-verse.com/sitemap.xml

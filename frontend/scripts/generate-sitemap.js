@@ -3,29 +3,45 @@
  *
  * Runs before `vite build` to produce a fully static sitemap.xml.
  * Fetches all active café slugs from the backend with a 60-second timeout
- * (enough to survive a Render cold start). Falls back to static pages only
+ * (generous, so a slow API never drops café pages). Falls back to static pages only
  * if the API is unreachable, so the build never fails.
  *
  * Usage: node scripts/generate-sitemap.js
  */
 
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const BASE_URL  = 'https://www.dine-verse.com';
-const API_BASE  = process.env.VITE_API_URL || 'https://dineverse.onrender.com/api';
+const BUSINESS  = 'https://business.dine-verse.com';
+const RIDER     = 'https://rider.dine-verse.com';
+// A relative VITE_API_URL ("/api") only works in the browser
+const API_BASE  = /^https?:/.test(process.env.VITE_API_URL || '') ? process.env.VITE_API_URL : 'https://api.dine-verse.com/api';
 
 const STATIC_PAGES = [
   { loc: `${BASE_URL}/`,        changefreq: 'weekly',  priority: 1.0 },
   { loc: `${BASE_URL}/explore`, changefreq: 'daily',   priority: 0.9 },
   { loc: `${BASE_URL}/map`,     changefreq: 'daily',   priority: 0.8 },
+  { loc: `${BASE_URL}/scan`,    changefreq: 'monthly', priority: 0.6 },
   { loc: `${BASE_URL}/contact`, changefreq: 'monthly', priority: 0.5 },
   { loc: `${BASE_URL}/terms`,   changefreq: 'monthly', priority: 0.4 },
   { loc: `${BASE_URL}/privacy`, changefreq: 'monthly', priority: 0.4 },
   { loc: `${BASE_URL}/refund`,  changefreq: 'monthly', priority: 0.3 },
+];
+
+// business. and rider. each get their own sitemap (served by vercel.json per address)
+const BUSINESS_PAGES = [
+  { loc: `${BUSINESS}/`,               changefreq: 'weekly',  priority: 1.0 },
+  { loc: `${BUSINESS}/owner/register`, changefreq: 'monthly', priority: 0.8 },
+  { loc: `${BUSINESS}/owner/login`,    changefreq: 'monthly', priority: 0.5 },
+];
+const RIDER_PAGES = [
+  { loc: `${RIDER}/`,               changefreq: 'weekly',  priority: 1.0 },
+  { loc: `${RIDER}/rider/register`, changefreq: 'monthly', priority: 0.8 },
+  { loc: `${RIDER}/rider/login`,    changefreq: 'monthly', priority: 0.5 },
 ];
 
 async function fetchCafeSlugs() {
@@ -66,20 +82,23 @@ async function main() {
     priority:   0.7,
   }));
 
-  const allEntries = [...STATIC_PAGES, ...cafeEntries];
-
-  const xml = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    '',
-    allEntries.map(urlEntry).join('\n\n'),
-    '',
-    '</urlset>',
-  ].join('\n');
-
-  const outPath = resolve(__dirname, '../public/sitemap.xml');
-  writeFileSync(outPath, xml, 'utf8');
-  console.log(`[sitemap] Wrote ${allEntries.length} URL(s) to ${outPath}`);
+  const write = (name, entries) => {
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      '',
+      entries.map(urlEntry).join('\n\n'),
+      '',
+      '</urlset>',
+    ].join('\n');
+    const outPath = resolve(__dirname, `../public/seo/${name}`);
+    writeFileSync(outPath, xml, 'utf8');
+    console.log(`[sitemap] Wrote ${entries.length} URL(s) to ${outPath}`);
+  };
+  mkdirSync(resolve(__dirname, '../public/seo'), { recursive: true });
+  write('sitemap-www.xml', [...STATIC_PAGES, ...cafeEntries]);
+  write('sitemap-business.xml', BUSINESS_PAGES);
+  write('sitemap-rider.xml', RIDER_PAGES);
 }
 
 main().catch((err) => {

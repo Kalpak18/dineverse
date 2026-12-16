@@ -78,17 +78,6 @@
       "permanent": false
     },
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "business.dine-verse.com"
-        }
-      ],
-      "destination": "/owner",
-      "permanent": false
-    },
-    {
       "source": "/cafe/:path*",
       "has": [
         {
@@ -174,17 +163,6 @@
         }
       ],
       "destination": "https://rider.dine-verse.com/driver/:path*",
-      "permanent": false
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "rider.dine-verse.com"
-        }
-      ],
-      "destination": "/rider/jobs",
       "permanent": false
     },
     {
@@ -280,6 +258,54 @@
     {
       "source": "/api/(.*)",
       "destination": "https://api.dine-verse.com/api/$1"
+    },
+    {
+      "source": "/robots.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "/seo/robots-business.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "/seo/sitemap-business.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "/seo/robots-rider.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "/seo/sitemap-rider.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/seo/robots-www.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/seo/sitemap-www.xml"
     },
     {
       "source": "/(.*)",

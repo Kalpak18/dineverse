@@ -1,9 +1,10 @@
 // Pieces every DineVerse app (customer, business, rider) shares.
 import { lazy as reactLazy, Suspense, useEffect, useRef } from 'react';
 import { Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import LoadingSpinner from '../components/LoadingSpinner';
 import NetworkBanner from '../components/NetworkBanner';
-import { appUrl } from '../utils/appOrigins';
+import { appUrl, appForHost } from '../utils/appOrigins';
 
 // A screen left open across a deploy can ask for a page file that no longer
 // exists. Load the fresh version once instead of showing a broken screen.
@@ -71,9 +72,27 @@ export function NotFound({ home = '/' }) {
 }
 
 /** Frame every app renders inside: update handling, offline bar, page loader. */
+// Every page tells Google its own address (pages with their own <Helmet>, like
+// a café page, override this). Without it the HTML's homepage canonical would
+// claim every page is the homepage. Legal pages exist on all three addresses:
+// the www copy is the one to index.
+const SHARED_PAGES = new Set(['/terms', '/privacy', '/refund', '/contact']);
+function RouteCanonical() {
+  const { pathname } = useLocation();
+  const path = pathname.replace(/\/+$/, '') || '/';
+  const href = appUrl(SHARED_PAGES.has(path) ? 'customer' : appForHost(), path);
+  return (
+    <Helmet>
+      <link rel="canonical" href={href} />
+      <meta property="og:url" content={href} />
+    </Helmet>
+  );
+}
+
 export function AppShell({ before = null, children }) {
   return (
     <>
+      <RouteCanonical />
       {before}
       <ApplyUpdateOnNavigate />
       {/* Offline / weak-connection bar for every screen */}

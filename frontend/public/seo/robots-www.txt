@@ -1,0 +1,10 @@
+# www.dine-verse.com: the customer app
+User-agent: *
+Allow: /
+# Personal pages: a customer's account, cart and order tracking
+Disallow: /account
+Disallow: /cafe/*/cart
+Disallow: /cafe/*/confirmation
+Disallow: /cafe/*/my-orders
+
+Sitemap: https://www.dine-verse.com/sitemap.xml

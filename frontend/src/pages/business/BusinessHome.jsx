@@ -1,7 +1,10 @@
-import { useNavigate, Link } from 'react-router-dom';
+// DineVerse Business home (business.dine-verse.com/): the page café owners
+// find on Google. Signed-in owners and staff skip it (see BusinessApp).
+import { useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
-import DineLogo from '../components/DineLogo';
-import { appUrl } from '../utils/appOrigins';
+import { Helmet } from 'react-helmet-async';
+import DineLogo from '../../components/DineLogo';
+import SiteFooter from '../../components/SiteFooter';
 import {
   Star, Lock, Receipt, Smartphone, Zap, Check, Flame, Bell, BellRing, CheckCircle2, ClipboardX,
   TrendingDown, User, Store, QrCode, UtensilsCrossed, Rocket, ClipboardList, Printer, TrendingUp,
@@ -187,14 +190,39 @@ function TestimonialsSection() {
   );
 }
 
-// Café owners sign up and sign in on the Business app
-const goBusiness = (path) => { window.location.href = appUrl('business', path); };
 
-export default function LandingPage() {
+const SEO_TITLE = 'DineVerse Business | QR Ordering, Kitchen Display & GST Billing for Cafés';
+const SEO_DESC  = 'Run your café or restaurant from one app: QR table ordering, live kitchen display, '
+  + 'GST billing, tables, staff and reports. 30-day free trial, no card needed. Made in India.';
+const SEO_URL   = 'https://business.dine-verse.com/';
+
+export default function BusinessHome() {
   const navigate = useNavigate();
+  const goBusiness = (path) => navigate(path);
 
   return (
     <div className="min-h-screen bg-white font-sans">
+      <Helmet>
+        <title>{SEO_TITLE}</title>
+        <meta name="description" content={SEO_DESC} />
+        <link rel="canonical" href={SEO_URL} />
+        <meta property="og:url" content={SEO_URL} />
+        <meta property="og:title" content={SEO_TITLE} />
+        <meta property="og:description" content={SEO_DESC} />
+        <meta name="twitter:title" content={SEO_TITLE} />
+        <meta name="twitter:description" content={SEO_DESC} />
+        <script type="application/ld+json">{JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: 'DineVerse Business',
+          url: SEO_URL,
+          applicationCategory: 'BusinessApplication',
+          operatingSystem: 'Web, Android',
+          description: SEO_DESC,
+          offers: { '@type': 'Offer', price: '499', priceCurrency: 'INR', description: '30-day free trial, then from ₹499/month' },
+          publisher: { '@type': 'Organization', name: 'DineVerse', url: 'https://www.dine-verse.com/' },
+        })}</script>
+      </Helmet>
 
       {/* ── Navbar ── */}
       <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-gray-100 px-6 py-4">
@@ -239,22 +267,11 @@ export default function LandingPage() {
                 Start 30-Day Free Trial
               </button>
               <button
-                onClick={() => navigate('/explore')}
+                onClick={() => goBusiness('/owner/login')}
                 className="px-7 py-3.5 bg-white hover:bg-gray-50 text-gray-800 font-bold rounded-xl text-base transition-colors border border-gray-200 shadow-sm"
               >
-                Explore Cafés →
+                Sign in
               </button>
-            </div>
-            <div className="mt-4 flex justify-center md:justify-start">
-              <Link to="/scan" className="inline-flex items-center gap-2 text-sm text-brand-600 font-medium bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-colors px-4 py-2.5 rounded-xl">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="5" y="5" width="3" height="3" fill="currentColor" stroke="none" />
-                  <rect x="14" y="3" width="7" height="7" rx="1" /><rect x="16" y="5" width="3" height="3" fill="currentColor" stroke="none" />
-                  <rect x="3" y="14" width="7" height="7" rx="1" /><rect x="5" y="16" width="3" height="3" fill="currentColor" stroke="none" />
-                  <rect x="14" y="14" width="2" height="2" rx="0.5" fill="currentColor" stroke="none" /><rect x="18" y="14" width="2" height="2" rx="0.5" fill="currentColor" stroke="none" />
-                </svg>
-                Scan café QR code to order
-              </Link>
             </div>
             <div className="mt-5 flex flex-wrap justify-center md:justify-start gap-3">
               {[
@@ -312,8 +329,8 @@ export default function LandingPage() {
                     </div>
                   </div>
                   <div className="bg-brand-500 mx-3 mb-3 rounded-xl px-4 py-2.5 flex items-center justify-between">
-                    <span className="text-white text-xs font-medium">3 items · ₹520</span>
-                    <span className="text-white text-xs font-bold">Place Order →</span>
+                    <span className="text-white text-xs font-medium whitespace-nowrap">3 items · ₹520</span>
+                    <span className="text-white text-xs font-bold whitespace-nowrap">Order →</span>
                   </div>
                 </div>
               </div>
@@ -588,47 +605,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── Footer ── */}
-      <footer className="bg-gray-900 text-gray-400 py-12 px-6">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid sm:grid-cols-4 gap-8 mb-8">
-            <div>
-              <div className="mb-3"><DineLogo size="sm" white /></div>
-              <p className="text-xs leading-relaxed">Restaurant management platform built for India. QR ordering, live kitchen, GST billing — all in one.</p>
-            </div>
-            <div>
-              <p className="font-semibold text-white text-sm mb-3">Product</p>
-              <ul className="space-y-2 text-sm">
-                <li><a href="#features"     className="hover:text-white transition-colors">Features</a></li>
-                <li><a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a></li>
-              </ul>
-            </div>
-            <div>
-              <p className="font-semibold text-white text-sm mb-3">For Customers</p>
-              <ul className="space-y-2 text-sm">
-                <li><button onClick={() => navigate('/explore')} className="hover:text-white transition-colors">Explore Cafés</button></li>
-                <li><Link to="/scan" className="hover:text-white transition-colors">Scan & Order</Link></li>
-              </ul>
-            </div>
-            <div>
-              <p className="font-semibold text-white text-sm mb-3">Contact</p>
-              <ul className="space-y-2 text-sm">
-                <li><a href="mailto:hello@dine-verse.com" className="hover:text-white transition-colors">hello@dine-verse.com</a></li>
-                <li><button onClick={() => goBusiness('/owner/login')} className="hover:text-white transition-colors">Owner Login</button></li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-gray-800 pt-6 flex flex-col sm:flex-row justify-between items-center gap-2">
-            <p className="text-xs">© 2025 DineVerse. All rights reserved.</p>
-            <div className="flex items-center gap-4 text-xs">
-              <Link to="/terms"   className="hover:text-white transition-colors">Terms</Link>
-              <Link to="/privacy" className="hover:text-white transition-colors">Privacy</Link>
-              <Link to="/refund"  className="hover:text-white transition-colors">Refund Policy</Link>
-              <Link to="/contact" className="hover:text-white transition-colors">Contact</Link>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

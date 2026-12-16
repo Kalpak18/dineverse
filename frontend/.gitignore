@@ -41,3 +41,4 @@ desktop.ini
 *.zip
 *.docx
 ~$*
+public/seo/sitemap-*.xml

@@ -1,11 +1,11 @@
 // DineVerse — the customer app (www.dine-verse.com): QR menus, ordering,
-// tracking, bookings, accounts, plus the public landing page.
+// tracking, bookings, accounts, plus the customer home page.
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import CafeLayout from '../components/CafeLayout';
 import InstallBanner from '../components/InstallBanner';
 import { lazy, PrefetchPages, AppShell, NotFound, legalRoutes, forwardRoutes } from './shared';
 
-const LandingPage = lazy(() => import('../pages/LandingPage'));
+const CustomerHome = lazy(() => import('../pages/customer/CustomerHome'));
 const ExplorePage = lazy(() => import('../pages/customer/ExplorePage'));
 const AccountPage = lazy(() => import('../pages/customer/AccountPage'));
 const MapPage     = lazy(() => import('../pages/customer/MapPage'));
@@ -33,7 +33,7 @@ export default function CustomerApp() {
   return (
     <AppShell before={<InstallBanner />}>
       <Routes>
-        <Route path="/"        element={<LandingPage />} />
+        <Route path="/"        element={<CustomerHome />} />
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="/map"     element={<MapPage />} />

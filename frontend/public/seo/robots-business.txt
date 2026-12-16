@@ -1,0 +1,10 @@
+# business.dine-verse.com: DineVerse Business (cafés and staff)
+User-agent: *
+Allow: /
+Allow: /owner/register
+Allow: /owner/login
+# Signed-in screens and the admin console
+Disallow: /owner/
+Disallow: /admin/
+
+Sitemap: https://business.dine-verse.com/sitemap.xml

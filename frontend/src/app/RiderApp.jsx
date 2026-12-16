@@ -15,6 +15,8 @@ const RiderJobsPage     = lazy(riderLoaders[0]);
 const RiderEarningsPage = lazy(riderLoaders[1]);
 const RiderProfilePage  = lazy(riderLoaders[2]);
 const DriverTracking    = lazy(() => import('../pages/driver/DriverTracking'));
+// Home: signed-in riders go straight to their jobs (inside RiderHome)
+const RiderHome         = lazy(() => import('../pages/rider/RiderHome'));
 
 const INSTALL_ON = [/^\/rider\/login\/?$/, /^\/rider\/jobs\/?$/];
 
@@ -31,7 +33,7 @@ export default function RiderApp() {
       )}
     >
       <Routes>
-        <Route path="/"               element={<Navigate to="/rider/jobs" replace />} />
+        <Route path="/"               element={<RiderHome />} />
         <Route path="/rider"          element={<Navigate to="/rider/jobs" replace />} />
         <Route path="/rider/login"    element={<RiderLoginPage />} />
         <Route path="/rider/register" element={<RiderRegisterPage />} />
