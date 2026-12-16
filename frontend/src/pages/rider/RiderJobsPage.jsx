@@ -10,6 +10,7 @@ import { useRiderAuth } from '../../context/RiderAuthContext';
 import { getApiError } from '../../utils/apiError';
 import { fmtCurrency } from '../../utils/formatters';
 import DeliveryMap from '../../components/DeliveryMap';
+import { playNotificationSound } from '../../hooks/useSocketIO';
 
 const STATUS_LABELS = {
   assigned:        { label: 'Assigned',    color: 'bg-yellow-100 text-yellow-700', icon: '📋' },
@@ -49,6 +50,10 @@ export default function RiderJobsPage() {
   const [failModal, setFailModal] = useState(null);
   const [failReason, setFailReason] = useState('Customer unreachable');
   const [togglingOnline, setTogglingOnline] = useState(false);
+  const [cashFor, setCashFor] = useState(null); // COD job waiting for "cash collected"
+  // Café riders get jobs from their café; online / nearby is for independent riders
+  const independent = !rider?.cafe_id;
+  const knownIds = useRef(null);
 
   const watchIdRef   = useRef(null);
   const pingTimerRef = useRef(null);
@@ -62,7 +67,19 @@ export default function RiderJobsPage() {
   const loadJobs = useCallback(async () => {
     try {
       const { data } = await riderGetJobs();
-      setJobs(data.jobs || []);
+      const list = data.jobs || [];
+      // A job the café just assigned: buzz, so a rider waiting outside notices
+      if (knownIds.current) {
+        const fresh = list.filter((j) => !knownIds.current.has(j.id));
+        if (fresh.length) {
+          playNotificationSound();
+          navigator.vibrate?.([250, 100, 250]);
+          toast(fresh.length > 1 ? `${fresh.length} new deliveries` : `New delivery — Order #${fresh[0].order_number}`,
+            { id: 'rider-new-job', icon: '🛵', duration: 5000 });
+        }
+      }
+      knownIds.current = new Set(list.map((j) => j.id));
+      setJobs(list);
     } catch (err) {
       if (err.response?.status !== 401) toast.error(getApiError(err));
     } finally { setLoadingJobs(false); }
@@ -98,8 +115,11 @@ export default function RiderJobsPage() {
 
   useEffect(() => {
     if (!rider) return;
-    const t = setInterval(loadJobs, 30_000);
-    return () => clearInterval(t);
+    // Every 10s while the screen is on, and at once when the rider comes back to it
+    const t = setInterval(() => { if (document.visibilityState === 'visible') loadJobs(); }, 10_000);
+    const onVisible = () => { if (document.visibilityState === 'visible') loadJobs(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible); };
   }, [rider, loadJobs]);
 
   useEffect(() => {
@@ -147,13 +167,20 @@ export default function RiderJobsPage() {
     finally { setTogglingOnline(false); }
   };
 
-  const advance = async (job) => {
+  const owesCash = (job) => !job.payment_verified && job.payment_mode !== 'online' &&
+    parseFloat(job.amount_paid || 0) < parseFloat(job.final_amount || 0) - 0.004;
+  const kitchenReady = (job) => ['ready', 'served', 'paid'].includes(job.order_status);
+
+  const advance = async (job, { cashOk = false } = {}) => {
     const target = NEXT_STATUS[job.delivery_status];
     if (!target) return;
+    // Cash on delivery: confirm the money is in hand before closing the order
+    if (target.next === 'delivered' && owesCash(job) && !cashOk) { setCashFor(job); return; }
     setUpdating(job.id);
     try {
       await riderUpdateJob(job.id, target.next);
-      toast.success(target.next.replace(/_/g, ' '));
+      setCashFor(null);
+      toast.success({ picked_up: 'Picked up', out_for_delivery: 'On the way', delivered: 'Delivered — thank you!' }[target.next]);
       loadJobs();
     } catch (err) { toast.error(getApiError(err)); }
     finally { setUpdating(null); }
@@ -191,7 +218,7 @@ export default function RiderJobsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-6">
+    <div className="min-h-screen bg-gray-50 pb-28">
 
       {/* ── Header ── */}
       <header className="bg-white border-b border-gray-100 sticky top-0 z-20 shadow-sm">
@@ -200,7 +227,7 @@ export default function RiderJobsPage() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <p className="font-black text-gray-900 text-base truncate">{rider?.name}</p>
-                {profile?.is_online
+                {!independent ? null : profile?.is_online
                   ? <span className="flex items-center gap-1 text-[10px] font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded-full"><span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />Online</span>
                   : <span className="text-[10px] font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Offline</span>
                 }
@@ -209,14 +236,14 @@ export default function RiderJobsPage() {
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
               {/* Online toggle */}
-              <button onClick={handleToggleOnline} disabled={togglingOnline}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors disabled:opacity-60 ${
+              {independent && <button onClick={handleToggleOnline} disabled={togglingOnline}
+                className={`min-h-[40px] px-3 rounded-xl text-xs font-bold transition-colors disabled:opacity-60 ${
                   profile?.is_online ? 'bg-gray-200 text-gray-700' : 'bg-green-500 text-white'
                 }`}>
                 {togglingOnline ? '…' : profile?.is_online ? 'Go Offline' : 'Go Online'}
-              </button>
+              </button>}
               <button onClick={() => navigate('/rider/profile')}
-                className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center text-sm font-black text-orange-600">
+                aria-label="Profile" className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-sm font-black text-orange-600">
                 {rider?.name?.charAt(0)?.toUpperCase()}
               </button>
             </div>
@@ -226,10 +253,10 @@ export default function RiderJobsPage() {
           <div className="flex border-b border-gray-100">
             {[
               { key: 'active', label: 'Active Jobs', badge: jobs.length },
-              { key: 'nearby', label: 'Nearby Orders', badge: nearby.length || null },
+              ...(independent ? [{ key: 'nearby', label: 'Nearby Orders', badge: nearby.length || null }] : []),
             ].map(({ key, label, badge }) => (
               <button key={key} onClick={() => setTab(key)}
-                className={`flex-1 pb-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
+                className={`flex-1 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
                   tab === key ? 'border-orange-500 text-orange-600' : 'border-transparent text-gray-400 hover:text-gray-600'
                 }`}>
                 {label}
@@ -241,7 +268,7 @@ export default function RiderJobsPage() {
               </button>
             ))}
             <button onClick={() => navigate('/rider/earnings')}
-              className="flex-1 pb-2.5 text-xs font-bold text-gray-400 hover:text-gray-600 border-b-2 border-transparent">
+              className="flex-1 min-h-[44px] text-xs font-bold text-gray-400 hover:text-gray-600 border-b-2 border-transparent">
               Earnings
             </button>
           </div>
@@ -264,7 +291,7 @@ export default function RiderJobsPage() {
               </p>
             </div>
             <button onClick={gpsOn ? stopGps : startGps}
-              className={`px-3.5 py-2 rounded-xl font-bold text-xs flex-shrink-0 transition-colors ${gpsOn ? 'bg-red-500 text-white' : 'bg-orange-500 text-white'}`}>
+              className={`min-h-[44px] px-4 rounded-xl font-bold text-sm flex-shrink-0 transition-colors ${gpsOn ? 'bg-red-500 text-white' : 'bg-orange-500 text-white'}`}>
               {gpsOn ? 'Stop' : 'Start'}
             </button>
           </div>
@@ -280,11 +307,15 @@ export default function RiderJobsPage() {
               <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center mt-4">
                 <div className="text-5xl mb-3">🌴</div>
                 <p className="font-bold text-gray-700">No active deliveries</p>
-                <p className="text-xs text-gray-400 mt-1 mb-4">Browse nearby orders and accept one to get started</p>
-                <button onClick={() => setTab('nearby')}
-                  className="px-5 py-2.5 rounded-xl bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition-colors">
-                  Browse Nearby Orders →
-                </button>
+                {independent ? (<>
+                  <p className="text-xs text-gray-400 mt-1 mb-4">Browse nearby orders and accept one to get started</p>
+                  <button onClick={() => setTab('nearby')}
+                    className="px-5 py-2.5 rounded-xl bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition-colors">
+                    Browse Nearby Orders →
+                  </button>
+                </>) : (
+                  <p className="text-xs text-gray-400 mt-1">When {rider?.cafe_name || 'the café'} gives you a delivery it shows up here — keep this screen open.</p>
+                )}
               </div>
             ) : (
               jobs.map((job) => {
@@ -306,6 +337,13 @@ export default function RiderJobsPage() {
                       <span className={`text-xs px-2.5 py-1 rounded-full font-bold ${badge.color}`}>{badge.icon} {badge.label}</span>
                     </div>
 
+                    {/* Kitchen status: only pick up food that is ready */}
+                    {job.delivery_status === 'assigned' && (
+                      <p className={`mx-3 my-3 rounded-xl px-3 py-2 text-sm font-bold ${kitchenReady(job) ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800'}`}>
+                        {kitchenReady(job) ? '✅ Food is ready — collect it at the counter' : '🍳 Kitchen is still preparing — wait at the café'}
+                      </p>
+                    )}
+
                     {/* Map toggle */}
                     {job.cafe_lat && job.delivery_lat && (
                       mapOpen ? (
@@ -326,11 +364,11 @@ export default function RiderJobsPage() {
                             </a>
                           )}
                           <button onClick={() => setExpandedMap(null)}
-                            className="absolute top-2.5 right-2.5 w-7 h-7 bg-white rounded-full shadow flex items-center justify-center text-sm font-bold text-gray-600">×</button>
+                            aria-label="Close map" className="absolute top-2.5 right-2.5 w-10 h-10 bg-white rounded-full shadow flex items-center justify-center text-sm font-bold text-gray-600">×</button>
                         </div>
                       ) : (
                         <button onClick={() => setExpandedMap(job.id)}
-                          className="w-full flex items-center justify-center gap-2 py-2 text-xs font-semibold text-orange-600 bg-orange-50 hover:bg-orange-100 transition-colors border-b border-orange-100">
+                          className="w-full flex items-center justify-center gap-2 min-h-[44px] text-sm font-semibold text-orange-600 bg-orange-50 hover:bg-orange-100 transition-colors border-b border-orange-100">
                           <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-orange-500"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
                           View Route
                         </button>
@@ -343,8 +381,8 @@ export default function RiderJobsPage() {
                       <p className="text-sm font-bold text-gray-900">{job.cafe_name}</p>
                       {job.cafe_address && <p className="text-xs text-gray-500 mt-0.5">{job.cafe_address}</p>}
                       <div className="flex gap-2 mt-2">
-                        {pickNav && <a href={pickNav} target="_blank" rel="noopener noreferrer" className="flex-1 py-2 rounded-xl bg-orange-500 text-white text-xs font-bold text-center">🗺️ Navigate</a>}
-                        {job.cafe_phone && <button onClick={() => { window.location.href = `tel:${job.cafe_phone}`; }} className="flex-1 py-2 rounded-xl bg-white border border-orange-200 text-orange-700 text-xs font-semibold">📞 Call</button>}
+                        {pickNav && <a href={pickNav} target="_blank" rel="noopener noreferrer" className="flex-1 min-h-[44px] flex items-center justify-center rounded-xl bg-orange-500 text-white text-sm font-bold">🗺️ Navigate</a>}
+                        {job.cafe_phone && <button onClick={() => { window.location.href = `tel:${job.cafe_phone}`; }} className="flex-1 min-h-[44px] rounded-xl bg-white border border-orange-200 text-orange-700 text-sm font-semibold">📞 Call</button>}
                       </div>
                     </div>
 
@@ -357,8 +395,8 @@ export default function RiderJobsPage() {
                         <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-1.5 mt-2">📝 {job.delivery_instructions}</p>
                       )}
                       <div className="flex gap-2 mt-2">
-                        {navUrl && <a href={navUrl} target="_blank" rel="noopener noreferrer" className="flex-1 py-2 rounded-xl bg-blue-500 text-white text-xs font-bold text-center">🗺️ Navigate</a>}
-                        {job.delivery_phone && <button onClick={() => { window.location.href = `tel:${job.delivery_phone}`; }} className="flex-1 py-2 rounded-xl bg-white border border-blue-200 text-blue-700 text-xs font-semibold">📞 Call</button>}
+                        {navUrl && <a href={navUrl} target="_blank" rel="noopener noreferrer" className="flex-1 min-h-[44px] flex items-center justify-center rounded-xl bg-blue-500 text-white text-sm font-bold">🗺️ Navigate</a>}
+                        {job.delivery_phone && <button onClick={() => { window.location.href = `tel:${job.delivery_phone}`; }} className="flex-1 min-h-[44px] rounded-xl bg-white border border-blue-200 text-blue-700 text-sm font-semibold">📞 Call</button>}
                       </div>
                     </div>
 
@@ -375,8 +413,8 @@ export default function RiderJobsPage() {
                         <span className="text-xs text-gray-500">Total</span>
                         <span className="text-sm font-black text-gray-900">{fmt(job.final_amount)}</span>
                       </div>
-                      {!job.payment_verified && job.payment_mode !== 'online' && (
-                        <p className="text-xs text-red-600 font-bold mt-1">⚠️ Collect cash: {fmt(job.final_amount)}</p>
+                      {owesCash(job) && (
+                        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-2 py-1 font-bold mt-2">💵 Collect cash: {fmt(job.final_amount)}</p>
                       )}
                     </div>
 
@@ -384,9 +422,10 @@ export default function RiderJobsPage() {
                     <div className="p-3 flex gap-2">
                       {target ? (
                         <>
-                          <button onClick={() => advance(job)} disabled={updating === job.id}
-                            className="flex-1 py-3.5 rounded-2xl bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-bold text-sm transition-colors">
-                            {updating === job.id ? 'Saving…' : target.label}
+                          <button onClick={() => advance(job)}
+                            disabled={updating === job.id || (target.next === 'picked_up' && !kitchenReady(job))}
+                            className="flex-1 py-3.5 rounded-2xl bg-green-500 hover:bg-green-600 disabled:bg-gray-300 disabled:text-gray-600 text-white font-bold text-sm transition-colors">
+                            {updating === job.id ? 'Saving…' : target.next === 'picked_up' && !kitchenReady(job) ? 'Waiting for the kitchen…' : target.label}
                           </button>
                           <button onClick={() => { setFailModal(job); setFailReason('Customer unreachable'); }}
                             className="px-4 py-3.5 rounded-2xl border-2 border-red-200 text-red-600 font-bold text-sm flex-shrink-0">
@@ -525,7 +564,7 @@ export default function RiderJobsPage() {
             <div className="flex flex-wrap gap-2 mb-4">
               {['Customer unreachable', 'Wrong address', 'Customer refused delivery', 'Item damaged'].map((r) => (
                 <button key={r} type="button" onClick={() => setFailReason(r)}
-                  className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${failReason === r ? 'border-red-400 bg-red-50 text-red-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
+                  className={`text-sm min-h-[40px] px-3 rounded-full border font-medium transition-colors ${failReason === r ? 'border-red-400 bg-red-50 text-red-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
                   {r}
                 </button>
               ))}
@@ -541,12 +580,32 @@ export default function RiderJobsPage() {
         </div>
       )}
 
+      {/* ── Cash on delivery: confirm before closing ── */}
+      {cashFor && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end" onClick={() => setCashFor(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Collect cash" className="w-full max-w-lg mx-auto bg-white rounded-t-3xl p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4" />
+            <p className="text-sm text-gray-500">Order #{cashFor.order_number} · {cashFor.customer_name}</p>
+            <p className="text-lg font-bold text-gray-900 mt-1">Collect cash from the customer</p>
+            <p className="text-4xl font-black text-gray-900 my-3">{fmt(cashFor.final_amount)}</p>
+            <p className="text-xs text-gray-500 mb-4">Hand this cash in at the café. It is recorded as paid in cash when you confirm.</p>
+            <div className="flex gap-2">
+              <button onClick={() => setCashFor(null)} className="flex-1 min-h-[52px] rounded-2xl border border-gray-200 text-gray-700 font-semibold">Not yet</button>
+              <button onClick={() => advance(cashFor, { cashOk: true })} disabled={updating === cashFor.id}
+                className="flex-[2] min-h-[52px] rounded-2xl bg-green-600 text-white font-bold disabled:opacity-60">
+                {updating === cashFor.id ? 'Saving…' : 'Cash collected — Delivered'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Bottom nav */}
       <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 safe-area-bottom z-10">
         <div className="max-w-lg mx-auto flex">
           {[
             { key: 'active',  icon: '📋', label: 'Jobs',     badge: jobs.length   },
-            { key: 'nearby',  icon: '🔍', label: 'Nearby',   badge: null          },
+            ...(independent ? [{ key: 'nearby',  icon: '🔍', label: 'Nearby',   badge: null }] : []),
             { key: 'earnings',icon: '💰', label: 'Earnings', badge: null, path: '/rider/earnings' },
             { key: 'profile', icon: '👤', label: 'Profile',  badge: null, path: '/rider/profile'  },
           ].map(({ key, icon, label, badge, path }) => (

@@ -55,7 +55,11 @@ test('café riders and self-registered riders can use the jobs API', async () =>
     const job = await api(srv.base, 'GET', `/rider/jobs/${jobs.body.jobs[0].id}`, { token });
     assert.equal(job.status, 200);
     assert.equal(job.body.job.customer_token, undefined);
-    assert.equal((await api(srv.base, 'PATCH', `/rider/jobs/${jobs.body.jobs[0].id}/status`, { token, body: { status: 'picked_up' } })).status, 200);
+    const jobId = jobs.body.jobs[0].id;
+    // The kitchen hasn't finished it: the rider can't take it yet
+    assert.equal((await api(srv.base, 'PATCH', `/rider/jobs/${jobId}/status`, { token, body: { status: 'picked_up' } })).status, 409);
+    await srv.db.query(`UPDATE orders SET status = 'ready' WHERE id = $1`, [jobId]);
+    assert.equal((await api(srv.base, 'PATCH', `/rider/jobs/${jobId}/status`, { token, body: { status: 'picked_up' } })).status, 200);
     assert.equal((await api(srv.base, 'PATCH', '/rider/location', { token, body: { lat: 18.5, lng: 73.8 } })).status, 200);
   }
 });

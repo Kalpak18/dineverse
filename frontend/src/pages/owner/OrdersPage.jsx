@@ -753,7 +753,8 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
 
   const currentStep = DELIVERY_STATUS_STEPS.findIndex(s => s.key === order.delivery_status);
   const nextSelfStatus = DELIVERY_NEXT_STATUS[order.delivery_status];
-  const canAssign = !order.delivery_status || order.delivery_status === 'pending';
+  // A failed delivery can go to another rider (or the same one again)
+  const canAssign = !order.delivery_status || ['pending', 'failed'].includes(order.delivery_status);
   const isSelfManaged = order.delivery_partner === 'self' || (!order.delivery_partner && ['self', 'both'].includes(cafeDeliveryMode));
 
   const handleAssign = async () => {

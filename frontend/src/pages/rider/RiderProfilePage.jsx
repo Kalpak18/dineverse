@@ -173,8 +173,8 @@ export default function RiderProfilePage() {
 
       <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
 
-        {/* Availability card */}
-        <div className={`rounded-2xl border-2 p-4 flex items-center justify-between gap-3 transition-colors ${
+        {/* Availability card — independent riders only */}
+        {!authRider?.cafe_id && <div className={`rounded-2xl border-2 p-4 flex items-center justify-between gap-3 transition-colors ${
           profile?.is_online ? 'border-green-300 bg-green-50' : 'border-gray-200 bg-white'
         }`}>
           <div>
@@ -190,7 +190,7 @@ export default function RiderProfilePage() {
             }`}>
             {togglingOnline ? '…' : profile?.is_online ? 'Go Offline' : 'Go Online'}
           </button>
-        </div>
+        </div>}
 
         {/* Stats row */}
         <div className="grid grid-cols-3 gap-3">
@@ -271,8 +271,8 @@ export default function RiderProfilePage() {
           )}
         </div>
 
-        {/* Base location card */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+        {/* Base location card — independent riders only */}
+        {!authRider?.cafe_id && <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
           <h2 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Delivery Zone</h2>
 
           <button onClick={handleUseMyLocation} disabled={locating}
@@ -312,7 +312,7 @@ export default function RiderProfilePage() {
             className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-bold text-sm transition-colors">
             {savingLoc ? 'Saving…' : 'Save Location & Radius'}
           </button>
-        </div>
+        </div>}
 
         {/* Logout */}
         <button onClick={() => { logout(); navigate('/rider/login', { replace: true }); }}

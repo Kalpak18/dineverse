@@ -15,6 +15,7 @@ const db   = require('../config/database');
 const { ok, fail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
 const logger = require('../utils/logger');
+const { applyPayment } = require('./orderController');
 
 // Allowed delivery_status transitions a rider can drive
 const TRANSITIONS = {
@@ -36,7 +37,8 @@ exports.getMyJobs = asyncHandler(async (req, res) => {
             o.customer_name, o.delivery_phone, o.delivery_address, o.delivery_address2,
             o.delivery_city, o.delivery_zipcode, o.delivery_lat, o.delivery_lng,
             o.delivery_instructions, o.delivery_status, o.delivery_fee,
-            o.final_amount, o.payment_verified, o.payment_mode,
+            o.final_amount, o.payment_verified, o.payment_mode, o.amount_paid,
+            o.status AS order_status,
             o.notes, o.created_at, o.delivered_at,
             c.name        AS cafe_name,
             c.address     AS cafe_address,
@@ -96,7 +98,10 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
   }
 
   const cur = await db.query(
-    `SELECT id, delivery_status, cafe_id FROM orders
+    `SELECT id, delivery_status, cafe_id, status, payment_verified,
+            amount_paid >= COALESCE(final_amount, total_amount) - 0.004 AS paid_in_full,
+            COALESCE(final_amount, total_amount) AS due
+       FROM orders
      WHERE id = $1 AND rider_id = $2
        AND ($3::uuid IS NULL OR cafe_id = $3)`,
     [id, req.riderId, req.cafeId || null]
@@ -106,6 +111,13 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
   const currentStatus = cur.rows[0].delivery_status || 'assigned';
   if (!TRANSITIONS[currentStatus]?.includes(status)) {
     return fail(res, `Cannot move job from "${currentStatus}" to "${status}"`, 409);
+  }
+
+  const o = cur.rows[0];
+  if (o.status === 'cancelled') return fail(res, 'This order was cancelled — call the café', 409);
+  // Food leaves the café only once the kitchen has finished it
+  if (status === 'picked_up' && !['ready', 'served', 'paid'].includes(o.status)) {
+    return fail(res, 'The kitchen is still preparing this order — pick it up when it is ready', 409);
   }
 
   // Stamp delivered_at when terminal
@@ -121,6 +133,22 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
      WHERE id = $3`,
     [status, reason, id]
   );
+
+  // Delivered: the order is done. Cash on delivery is recorded as collected by
+  // the rider (they hand it in at the café), so it leaves the open orders and
+  // counts in the shift instead of sitting unpaid forever.
+  if (status === 'delivered') {
+    const prepaid = o.payment_verified || o.paid_in_full;
+    if (!prepaid) {
+      const r = await applyPayment({ io: req.io, id, cafeId: o.cafe_id, mode: 'cash', actorType: 'rider', actorId: req.riderId, note: 'collected on delivery' });
+      if (r.error && r.status !== 409) logger.warn('Delivery %s: payment not recorded: %s', id, r.error);
+    } else if (['ready', 'served'].includes(o.status)) {
+      await db.query(`UPDATE orders SET status = 'paid', updated_at = NOW() WHERE id = $1 AND status IN ('ready', 'served')`, [id]);
+      await db.query(`UPDATE order_items SET item_status = 'served', served_at = COALESCE(served_at, NOW())
+                       WHERE order_id = $1 AND item_status NOT IN ('cancelled', 'served')`, [id]);
+      req.io?.to(`cafe:${o.cafe_id}`).emit('order_updated', { id, status: 'paid' });
+    }
+  }
 
   // Broadcast to customer + cafe rooms
   const cafeId = cur.rows[0].cafe_id;
