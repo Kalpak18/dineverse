@@ -588,12 +588,12 @@ export default function CafeEntry() {
               </div>
             </div>
 
-            {/* Name + phone are optional here (asked at checkout anyway): kept
-                out of the way so the menu is one tap from the QR scan */}
+            {/* Name + phone are needed to order, but can wait until checkout
+                (the cart asks for them), so the menu is one tap from the QR scan */}
             {!showDetails ? (
               <button type="button" onClick={() => setShowDetails(true)}
                 className="w-full min-h-[44px] text-sm font-semibold text-gray-600 text-left underline decoration-dotted underline-offset-4">
-                + Add your name &amp; number (optional)
+                + Add your name &amp; number now (needed to order)
               </button>
             ) : (<>
             {/* Name */}
