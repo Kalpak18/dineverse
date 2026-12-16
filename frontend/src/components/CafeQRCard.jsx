@@ -58,14 +58,15 @@ export default function CafeQRCard({ url, cafeName }) {
   return (
     <div className="card">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div>
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="min-w-0">
           <h2 className="font-semibold text-gray-900">Customer Ordering Link</h2>
           <p className="text-xs text-gray-400 mt-0.5">Share so customers can scan &amp; order instantly</p>
         </div>
         <button
           onClick={() => setExpanded((v) => !v)}
-          className="text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition-colors"
+          aria-expanded={expanded}
+          className="whitespace-nowrap flex-shrink-0 text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition-colors"
         >
           {expanded ? '▲ Hide QR' : '▼ Show QR'}
         </button>

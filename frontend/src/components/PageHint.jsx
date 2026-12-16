@@ -1,9 +1,10 @@
 import { useState } from 'react';
 
 /**
- * Collapsible "how to use this page" hint banner.
- * Shows automatically on first visit; can be re-opened via the ? button
- * that the parent renders (by passing showButton={true}).
+ * "How to use this page" tips.
+ * First visit: one slim line (the page title stays in view on phones) with
+ * "Show tips" and ×. Expanded: the full list. Dismissed: a small
+ * "How it works" button that re-opens the list.
  *
  * Props:
  *   storageKey  – unique localStorage key e.g. "dv_hint_orders"
@@ -12,17 +13,19 @@ import { useState } from 'react';
  *   tip         – optional single pro-tip string shown at bottom
  */
 export default function PageHint({ storageKey, title, items = [], tip }) {
-  const [open, setOpen] = useState(() => !localStorage.getItem(storageKey));
+  const [dismissed, setDismissed] = useState(() => !!localStorage.getItem(storageKey));
+  const [expanded, setExpanded] = useState(false);
 
   const dismiss = () => {
     localStorage.setItem(storageKey, '1');
-    setOpen(false);
+    setDismissed(true);
+    setExpanded(false);
   };
 
-  if (!open) {
+  if (dismissed && !expanded) {
     return (
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => setExpanded(true)}
         className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-brand-600 border border-gray-200 hover:border-brand-300 px-2.5 py-1.5 rounded-lg transition-colors"
         title="How to use this page"
       >
@@ -31,13 +34,37 @@ export default function PageHint({ storageKey, title, items = [], tip }) {
     );
   }
 
+  if (!expanded) {
+    return (
+      <div className="bg-brand-50 border border-brand-200 rounded-xl pl-3 pr-1 py-1 mb-2 flex items-center gap-2">
+        <span className="w-5 h-5 rounded-full bg-brand-500 text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0" aria-hidden="true">?</span>
+        <p className="flex-1 min-w-0 text-sm text-brand-900 truncate">{title}</p>
+        <button
+          onClick={() => setExpanded(true)}
+          aria-expanded="false"
+          className="flex-shrink-0 px-2.5 py-2 rounded-lg text-xs font-semibold text-brand-700 hover:bg-brand-100 whitespace-nowrap"
+        >
+          Show tips
+        </button>
+        <button
+          onClick={dismiss}
+          aria-label="Close tips"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-brand-400 hover:text-brand-700 hover:bg-brand-100 text-xl leading-none flex-shrink-0"
+        >
+          ×
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-brand-50 border border-brand-200 rounded-2xl px-4 py-4 mb-2">
       <div className="flex items-start justify-between gap-3 mb-3">
         <p className="text-sm font-semibold text-brand-900">{title}</p>
         <button
-          onClick={dismiss}
-          className="text-brand-400 hover:text-brand-700 text-lg leading-none flex-shrink-0 -mt-0.5"
+          onClick={dismissed ? () => setExpanded(false) : dismiss}
+          aria-label="Close tips"
+          className="w-8 h-8 -mt-1.5 -mr-2 rounded-lg flex items-center justify-center text-brand-400 hover:text-brand-700 hover:bg-brand-100 text-xl leading-none flex-shrink-0"
         >
           ×
         </button>
@@ -55,12 +82,14 @@ export default function PageHint({ storageKey, title, items = [], tip }) {
           💡 {tip}
         </p>
       )}
-      <button
-        onClick={dismiss}
-        className="mt-3 text-xs text-brand-500 hover:text-brand-700 font-medium"
-      >
-        Got it, don't show again
-      </button>
+      {!dismissed && (
+        <button
+          onClick={dismiss}
+          className="mt-2 -ml-2 px-2 py-2 text-xs text-brand-600 hover:text-brand-800 font-semibold rounded-lg hover:bg-brand-100"
+        >
+          Got it, don't show again
+        </button>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../context/AdminAuthContext';
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
+import LoadingSpinner from './LoadingSpinner';
 import DineLogo from './DineLogo';
 
 const navItems = [
@@ -86,7 +87,9 @@ export default function AdminLayout() {
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
-          <Outlet />
+          <Suspense fallback={<LoadingSpinner />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

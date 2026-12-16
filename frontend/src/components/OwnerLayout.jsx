@@ -1,8 +1,9 @@
+import LoadingSpinner from './LoadingSpinner';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BadgeProvider, useBadges } from '../context/BadgeContext';
 import { getOutlets, switchOutlet, toggleCafeOpen } from '../services/api';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import toast from 'react-hot-toast';
 import NotificationCenter from './NotificationCenter';
 import NavIcon from './NavIcon';
@@ -283,6 +284,7 @@ function OwnerLayoutInner() {
                   disabled={togglingOpen}
                   role="switch"
                   aria-checked={isOpen}
+                  aria-label="Café open for orders"
                   title={isOpen ? 'Open — click to close' : 'Closed — click to open'}
                   style={{ width: 36, height: 20 }}
                   className={`relative rounded-full transition-colors duration-200 flex-shrink-0 focus:outline-none ${isOpen ? 'bg-green-500' : 'bg-gray-300'}`}
@@ -359,6 +361,7 @@ function OwnerLayoutInner() {
                     disabled={togglingOpen}
                     role="switch"
                     aria-checked={isOpen}
+                    aria-label="Café open for orders"
                     style={{ width: 36, height: 20 }}
                     className={`relative rounded-full transition-colors duration-200 flex-shrink-0 focus:outline-none ${isOpen ? 'bg-green-500' : 'bg-gray-300'}`}
                   >
@@ -594,6 +597,7 @@ function OwnerLayoutInner() {
 
           <button
             onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
             className="p-2 rounded-lg hover:bg-gray-100"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -650,7 +654,9 @@ function OwnerLayoutInner() {
         <main className={location.pathname.startsWith('/owner/kitchen')
           ? 'flex-1 min-h-0 overflow-hidden'
           : 'flex-1 overflow-y-auto p-4 md:p-6'}>
-          <Outlet />
+          <Suspense fallback={<LoadingSpinner />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

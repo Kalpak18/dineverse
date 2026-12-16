@@ -124,6 +124,9 @@ function ProgramTab({ c }) {
             <span className="text-sm text-gray-500">Active</span>
             <button
               onClick={() => set('is_active', !form.is_active)}
+              role="switch"
+              aria-checked={!!form.is_active}
+              aria-label="Loyalty program active"
               className={`relative w-9 h-5 rounded-full transition-colors ${form.is_active ? 'bg-green-500' : 'bg-gray-300'}`}
             >
               <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${form.is_active ? 'translate-x-4' : 'translate-x-0.5'}`} />

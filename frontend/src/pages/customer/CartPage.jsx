@@ -332,6 +332,25 @@ export default function CartPage() {
     setOfferPreview(null);
   };
 
+  // Every hook must run before the early returns below (empty cart, no session)
+  // Waiting to re-send on a "connected but nothing gets through" network: check
+  // the café every few seconds — the first answer marks the connection good
+  useEffect(() => {
+    if (!resendWhenOnline || net === 'offline') return undefined;
+    const id = setInterval(() => { getCafeBySlug(slug).catch(() => {}); }, 5000);
+    return () => clearInterval(id);
+  }, [resendWhenOnline, net, slug]);
+
+  // Connection back after a failed send: send it now (same order id → no duplicate)
+  const placeRef = useRef(null); // set to handlePlaceOrder further down
+
+  useEffect(() => {
+    if (!resendWhenOnline || net !== 'online' || loading || !items.length) return;
+    setResendWhenOnline(false);
+    toast('Connection is back — sending your order…', { icon: '📶' });
+    placeRef.current?.();
+  }, [net, resendWhenOnline, loading, items.length]);
+
   if (!session || !['dine-in', 'takeaway', 'delivery'].includes(session.order_type)) return <Navigate to={`/cafe/${slug}`} replace />;
 
   if (items.length === 0) {
@@ -538,23 +557,7 @@ export default function CartPage() {
     setOrderError(msg);
   };
 
-  // Waiting to re-send on a "connected but nothing gets through" network: check
-  // the café every few seconds — the first answer marks the connection good
-  useEffect(() => {
-    if (!resendWhenOnline || net === 'offline') return undefined;
-    const id = setInterval(() => { getCafeBySlug(slug).catch(() => {}); }, 5000);
-    return () => clearInterval(id);
-  }, [resendWhenOnline, net, slug]);
-
-  // Connection back after a failed send: send it now (same order id → no duplicate)
-  const placeRef = useRef(null);
   placeRef.current = handlePlaceOrder;
-  useEffect(() => {
-    if (!resendWhenOnline || net !== 'online' || loading || !items.length) return;
-    setResendWhenOnline(false);
-    toast('Connection is back — sending your order…', { icon: '📶' });
-    placeRef.current();
-  }, [net, resendWhenOnline, loading, items.length]);
 
   const offline = net === 'offline';
   const sendingText = submitAttempt > 1

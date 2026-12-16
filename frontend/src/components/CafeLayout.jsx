@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import { Outlet, useParams } from 'react-router-dom';
+import LoadingSpinner from './LoadingSpinner';
 import CustomerBottomNav from './CustomerBottomNav';
 import { MenuStyleProvider } from '../menuStyles/MenuStyleContext';
 
@@ -11,7 +13,9 @@ export default function CafeLayout() {
       <div className="flex flex-col min-h-screen">
         {/* padding keeps content above the fixed bottom nav (60px) + iPhone home indicator */}
         <div style={{ flex: 1, paddingBottom: 'calc(60px + env(safe-area-inset-bottom))' }}>
-          <Outlet />
+          <Suspense fallback={<LoadingSpinner />}>
+            <Outlet />
+          </Suspense>
         </div>
         <CustomerBottomNav />
       </div>

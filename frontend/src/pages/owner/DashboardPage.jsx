@@ -184,8 +184,8 @@ export default function DashboardPage() {
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-xl font-bold text-gray-900 truncate">{cafe?.name}</h1>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+              <h1 className="text-xl font-bold text-gray-900 break-words min-w-0">{cafe?.name}</h1>
               {updatedAt && (
                 <span className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-green-700" aria-live="polite"
                   title="Numbers update automatically as orders come in">
@@ -194,7 +194,7 @@ export default function DashboardPage() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-gray-400 mt-0.5">/{cafe?.slug}</p>
+            <p className="text-xs text-gray-400 mt-0.5 truncate">/{cafe?.slug}</p>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">
                 ✅ All Features Included
@@ -207,14 +207,14 @@ export default function DashboardPage() {
           <div className="flex flex-col items-end gap-2 flex-shrink-0">
             <Link
               to="/owner/profile"
-              className="text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition-colors"
+              className="whitespace-nowrap text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition-colors"
             >
               Edit Profile
             </Link>
             <button
               onClick={handleToggleOpen}
               disabled={togglingOpen}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors ${
+              className={`whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors ${
                 isOpen
                   ? 'bg-green-50 border-green-200 text-green-700 hover:bg-green-100'
                   : 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100'

@@ -69,7 +69,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <ThemeProvider>
     <HelmetProvider>
     <ErrorBoundary>
-      <BrowserRouter>
+      {/* startTransition: keep the current screen up while the next one loads (no blank flash) */}
+      <BrowserRouter future={{ v7_startTransition: true }}>
         <AdminAuthProvider>
           <RiderAuthProvider>
           <AuthProvider>

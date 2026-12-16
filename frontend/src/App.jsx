@@ -39,31 +39,53 @@ const LoginPage           = lazy(() => import('./pages/owner/LoginPage'));
 const RegisterPage        = lazy(() => import('./pages/owner/RegisterPage'));
 const ForgotPasswordPage  = lazy(() => import('./pages/owner/ForgotPasswordPage'));
 
+// Owner pages are code-split, but once someone is signed in we fetch them all
+// quietly in the background so tapping a sidebar tab never waits on a download.
+const ownerLoaders = [];
+function ownerPage(load) {
+  ownerLoaders.push(load);
+  return lazy(load);
+}
+
+function PrefetchOwnerPages() {
+  useEffect(() => {
+    if (navigator.connection?.saveData) return undefined;
+    const run = () => ownerLoaders.forEach((load) => load().catch(() => {}));
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(run, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(run, 2000);
+    return () => clearTimeout(t);
+  }, []);
+  return null;
+}
+
 // Owner dashboard — grouped because they're all behind ProtectedRoute anyway
-const DashboardPage       = lazy(() => import('./pages/owner/DashboardPage'));
-const MenuManagementPage  = lazy(() => import('./pages/owner/MenuManagementPage'));
-const MenuDesignPage      = lazy(() => import('./pages/owner/MenuDesignPage'));
-const OrdersPage          = lazy(() => import('./pages/owner/OrdersPage'));
-const AnalyticsPage       = lazy(() => import('./pages/owner/AnalyticsPage'));
-const BillingPage         = lazy(() => import('./pages/owner/BillingPage'));
-const HelpCenterPage      = lazy(() => import('./pages/owner/HelpCenterPage'));
-const TablesPage          = lazy(() => import('./pages/owner/TablesPage'));
-const KitchenPage         = lazy(() => import('./pages/owner/KitchenPage'));
-const OffersPage          = lazy(() => import('./pages/owner/OffersPage'));
-const ReservationsPage    = lazy(() => import('./pages/owner/ReservationsPage'));
-const RatingsPage         = lazy(() => import('./pages/owner/RatingsPage'));
-const StaffPage           = lazy(() => import('./pages/owner/StaffPage'));
-const InventoryPage       = lazy(() => import('./pages/owner/InventoryPage'));
-const CustomersPage       = lazy(() => import('./pages/owner/CustomersPage'));
-const WaitlistPage        = lazy(() => import('./pages/owner/WaitlistPage'));
-const SchedulePage        = lazy(() => import('./pages/owner/SchedulePage'));
-const MessagesPage        = lazy(() => import('./pages/owner/MessagesPage'));
-const ShiftPage           = lazy(() => import('./pages/owner/ShiftPage'));
-const LoyaltyPage         = lazy(() => import('./pages/owner/LoyaltyPage'));
-const ModifiersPage       = lazy(() => import('./pages/owner/ModifiersPage'));
-const WaiterPage          = lazy(() => import('./pages/owner/WaiterPage'));
-const ProfilePage         = lazy(() => import('./pages/owner/ProfilePage'));
-const AccessoriesPage     = lazy(() => import('./pages/owner/AccessoriesPage'));
+const DashboardPage       = ownerPage(() => import('./pages/owner/DashboardPage'));
+const MenuManagementPage  = ownerPage(() => import('./pages/owner/MenuManagementPage'));
+const MenuDesignPage      = ownerPage(() => import('./pages/owner/MenuDesignPage'));
+const OrdersPage          = ownerPage(() => import('./pages/owner/OrdersPage'));
+const AnalyticsPage       = ownerPage(() => import('./pages/owner/AnalyticsPage'));
+const BillingPage         = ownerPage(() => import('./pages/owner/BillingPage'));
+const HelpCenterPage      = ownerPage(() => import('./pages/owner/HelpCenterPage'));
+const TablesPage          = ownerPage(() => import('./pages/owner/TablesPage'));
+const KitchenPage         = ownerPage(() => import('./pages/owner/KitchenPage'));
+const OffersPage          = ownerPage(() => import('./pages/owner/OffersPage'));
+const ReservationsPage    = ownerPage(() => import('./pages/owner/ReservationsPage'));
+const RatingsPage         = ownerPage(() => import('./pages/owner/RatingsPage'));
+const StaffPage           = ownerPage(() => import('./pages/owner/StaffPage'));
+const InventoryPage       = ownerPage(() => import('./pages/owner/InventoryPage'));
+const CustomersPage       = ownerPage(() => import('./pages/owner/CustomersPage'));
+const WaitlistPage        = ownerPage(() => import('./pages/owner/WaitlistPage'));
+const SchedulePage        = ownerPage(() => import('./pages/owner/SchedulePage'));
+const MessagesPage        = ownerPage(() => import('./pages/owner/MessagesPage'));
+const ShiftPage           = ownerPage(() => import('./pages/owner/ShiftPage'));
+const LoyaltyPage         = ownerPage(() => import('./pages/owner/LoyaltyPage'));
+const ModifiersPage       = ownerPage(() => import('./pages/owner/ModifiersPage'));
+const WaiterPage          = ownerPage(() => import('./pages/owner/WaiterPage'));
+const ProfilePage         = ownerPage(() => import('./pages/owner/ProfilePage'));
+const AccessoriesPage     = ownerPage(() => import('./pages/owner/AccessoriesPage'));
 
 // Rider PWA
 const RiderLoginPage      = lazy(() => import('./pages/rider/RiderLoginPage'));
@@ -179,7 +201,8 @@ export default function App() {
       <NetworkBanner />
       {/* Bills / KOTs open here first: Print · WhatsApp · Share · Close */}
       <PrintPreview />
-      {/* Single Suspense boundary: shows a spinner while any lazy chunk loads */}
+      {/* Outer boundary for first load only — each layout (owner, admin, café)
+          has its own boundary so the sidebar / nav never disappears */}
       <Suspense fallback={<LoadingSpinner />}>
         <Routes>
           {/* Landing + public */}
@@ -224,6 +247,7 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <StaffGuard>
+                  <PrefetchOwnerPages />
                   <OwnerLayout />
                 </StaffGuard>
               </ProtectedRoute>

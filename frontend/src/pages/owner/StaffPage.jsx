@@ -137,12 +137,12 @@ export default function StaffPage() {
         tip="Never share the owner password. Create individual staff accounts so you can track and revoke access per person."
       />
 
-      <div className="flex items-center justify-between mb-6">
-        <div>
+      <div className="flex items-start justify-between gap-3 mb-6">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-gray-900">Staff</h1>
           <p className="text-sm text-gray-500 mt-0.5">Manage who can access your orders and kitchen view</p>
         </div>
-        <button onClick={() => setShowAdd(true)} className="btn-primary flex items-center gap-2">
+        <button onClick={() => setShowAdd(true)} className="btn-primary flex items-center gap-2 whitespace-nowrap flex-shrink-0">
           + Add Staff
         </button>
       </div>
