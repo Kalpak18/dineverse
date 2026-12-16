@@ -113,6 +113,28 @@ test('order lines are capped at 100 units', async () => {
   assert.equal((await place(101)).status, 400);
 });
 
+test('malformed order items get a clean 400, never a 500', async () => {
+  const cafe = await createCafe(srv.db);
+  const item = await createMenuItem(srv.db, cafe.id);
+  const place = (line) => api(srv.base, 'POST', `/orders/cafe/${cafe.slug}/orders`, {
+    body: { customer_name: 'X', table_number: '1', items: [line] },
+  });
+  for (const bad of [
+    { menu_item_id: { id: item.id }, quantity: 1 },          // object instead of id
+    { menu_item_id: 'not-a-uuid', quantity: 1 },
+    { menu_item_id: item.id, quantity: 1, variant_id: 'junk' },
+    { menu_item_id: item.id, quantity: 1, variant_id: { x: 1 } },
+    { menu_item_id: item.id, quantity: 1, selected_modifiers: 'cheese' },
+  ]) {
+    assert.equal((await place(bad)).status, 400, JSON.stringify(bad));
+  }
+  // Quantity sent as text still counts as a number
+  const ok = await place({ menu_item_id: item.id, quantity: '2' });
+  assert.equal(ok.status, 201);
+  const qty = await srv.db.query('SELECT quantity FROM order_items WHERE order_id = $1', [ok.body.order.id]);
+  assert.equal(Number(qty.rows[0].quantity), 2);
+});
+
 test('menu flags items with add-ons, and an add-on change shows up at once', async () => {
   const cafe = await createCafe(srv.db);
   const plain = await createMenuItem(srv.db, cafe.id, 'Chai', 30);

@@ -155,9 +155,13 @@ exports.validateOrder = [
   body('customer_phone').optional().trim().isLength({ max: 20 }),
   body('client_order_id').optional().trim().isLength({ max: 64 }),
   body('items').isArray({ min: 1, max: 50 }).withMessage('An order needs 1–50 different items'),
-  body('items.*.menu_item_id').notEmpty().withMessage('menu_item_id is required'),
-  // Upper bound stops prank orders (10,000 coffees) flooding the kitchen
-  body('items.*.quantity').isInt({ min: 1, max: 100 }).withMessage('Quantity must be between 1 and 100'),
+  // IDs are UUIDs: anything else (an object, junk text) would crash the DB query
+  body('items.*.menu_item_id').isUUID().withMessage('Invalid item in order'),
+  body('items.*.variant_id').optional({ values: 'falsy' }).isUUID().withMessage('Invalid variant selection'),
+  body('items.*.selected_modifiers').optional({ values: 'null' }).isArray().withMessage('Invalid add-on selection'),
+  // Upper bound stops prank orders (10,000 coffees) flooding the kitchen.
+  // toInt so "2" is added as a number, not glued on as text.
+  body('items.*.quantity').isInt({ min: 1, max: 100 }).withMessage('Quantity must be between 1 and 100').toInt(),
   body('delivery_address')
     .if(body('order_type').equals('delivery'))
     .trim().notEmpty().withMessage('Delivery address is required'),
