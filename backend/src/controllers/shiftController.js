@@ -8,10 +8,15 @@ const asyncHandler = require('../utils/asyncHandler');
 // the customer handed over (the platform charge is collected in cash too and
 // remitted later), or the cash share of a split payment. Revenue figures stay
 // as the café's share; this is only for counting the till.
+// Money taken for an order: what was recorded as paid (a counter order paid
+// up front keeps cooking with status "confirmed" — it still counts).
+const TAKEN = (o = '') => `COALESCE(NULLIF(${o}amount_paid, 0), ${o}final_amount, ${o}total_amount)`;
+// Paid during the shift: closed as paid, or paid up front and still in progress
+const PAID = (o = '') => `(${o}status = 'paid' OR (${o}status <> 'cancelled' AND ${o}amount_paid > 0))`;
 const CASH_IN = (o = '') => `CASE
-  WHEN ${o}payment_mode = 'cash' THEN COALESCE(${o}final_amount, ${o}total_amount)
+  WHEN ${o}payment_mode = 'cash' THEN ${TAKEN(o)}
   WHEN ${o}payment_mode = 'split' AND jsonb_typeof(${o}payment_splits) = 'array' THEN
-    COALESCE(${o}final_amount, ${o}total_amount) * COALESCE((
+    ${TAKEN(o)} * COALESCE((
       SELECT SUM((sp->>'amount')::numeric) FILTER (WHERE sp->>'mode' = 'cash') / NULLIF(SUM((sp->>'amount')::numeric), 0)
       FROM jsonb_array_elements(${o}payment_splits) sp), 0)
   ELSE 0 END`;
@@ -52,13 +57,13 @@ exports.closeShift = asyncHandler(async (req, res) => {
   // Aggregate order totals since shift opened
   const totals = await db.query(
     `SELECT
-       COUNT(*) FILTER (WHERE status = 'paid')                                      AS total_orders,
-       COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE status = 'paid'), 0) AS total_revenue,
-       ROUND(COALESCE(SUM(${CASH_IN()}) FILTER (WHERE status='paid'), 0), 2) AS cash_sales,
-       COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE status='paid' AND payment_mode='card'), 0) AS card_sales,
-       COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE status='paid' AND payment_mode='upi'), 0)  AS upi_sales,
-       COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE status='paid' AND payment_mode NOT IN ('cash','card','upi') AND payment_mode IS NOT NULL), 0) AS other_sales,
-       COALESCE(SUM(discount_amount) FILTER (WHERE status = 'paid'), 0)             AS total_discounts
+       COUNT(*) FILTER (WHERE ${PAID()})                                      AS total_orders,
+       COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE ${PAID()}), 0) AS total_revenue,
+       ROUND(COALESCE(SUM(${CASH_IN()}) FILTER (WHERE ${PAID()}), 0), 2) AS cash_sales,
+       COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE ${PAID()} AND payment_mode='card'), 0) AS card_sales,
+       COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE ${PAID()} AND payment_mode='upi'), 0)  AS upi_sales,
+       COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE ${PAID()} AND payment_mode NOT IN ('cash','card','upi') AND payment_mode IS NOT NULL), 0) AS other_sales,
+       COALESCE(SUM(discount_amount) FILTER (WHERE ${PAID()}), 0)             AS total_discounts
      FROM orders
      WHERE cafe_id = $1 AND COALESCE(paid_at, created_at) >= $2`,
     [req.cafeId, shift.opened_at]
@@ -100,9 +105,9 @@ exports.getCurrentShift = asyncHandler(async (req, res) => {
   const { rows } = await db.query(
     `SELECT s.*,
             -- Live order counts since this shift opened
-            COUNT(o.id) FILTER (WHERE o.status = 'paid')                         AS live_orders,
-            COALESCE(SUM(o.final_amount - COALESCE(o.platform_fee,0) + COALESCE(o.platform_discount_amount,0)) FILTER (WHERE o.status = 'paid'), 0)    AS live_revenue,
-            ROUND(COALESCE(SUM(${CASH_IN('o.')}) FILTER (WHERE o.status='paid'), 0), 2) AS live_cash
+            COUNT(o.id) FILTER (WHERE ${PAID('o.')})                         AS live_orders,
+            COALESCE(SUM(o.final_amount - COALESCE(o.platform_fee,0) + COALESCE(o.platform_discount_amount,0)) FILTER (WHERE ${PAID('o.')}), 0)    AS live_revenue,
+            ROUND(COALESCE(SUM(${CASH_IN('o.')}) FILTER (WHERE ${PAID('o.')}), 0), 2) AS live_cash
      FROM shifts s
      LEFT JOIN orders o ON o.cafe_id = s.cafe_id AND COALESCE(o.paid_at, o.created_at) >= s.opened_at
      WHERE s.cafe_id = $1 AND s.status = 'open'
@@ -150,7 +155,7 @@ exports.getShiftSummary = asyncHandler(async (req, res) => {
   const topItems = await db.query(
     `SELECT oi.item_name, SUM(oi.quantity) AS qty, SUM(oi.subtotal) AS revenue
      FROM orders o JOIN order_items oi ON oi.order_id = o.id
-     WHERE o.cafe_id = $1 AND o.status = 'paid'
+     WHERE o.cafe_id = $1 AND ${PAID('o.')}
        AND o.created_at BETWEEN $2 AND COALESCE($3, NOW())
      GROUP BY oi.item_name ORDER BY qty DESC LIMIT 5`,
     [req.cafeId, shift.opened_at, shift.closed_at]

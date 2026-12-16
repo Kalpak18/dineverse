@@ -18,6 +18,7 @@ export default function ShiftPage() {
   const [notes, setNotes]       = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [selectedShift, setSelectedShift] = useState(null);
+  const [justClosed, setJustClosed] = useState(null); // result card after closing
 
   const load = async () => {
     setLoading(true);
@@ -42,6 +43,7 @@ export default function ShiftPage() {
     try {
       const { data } = await openShift({ opening_balance: parseFloat(openBal) || 0, notes });
       setShift(data.shift);
+      setJustClosed(null);
       setOpenBal(''); setNotes('');
       toast.success('Shift opened');
     } catch (e) { toast.error(e.response?.data?.message || e.message); }
@@ -54,6 +56,7 @@ export default function ShiftPage() {
     try {
       const { data } = await closeShift({ closing_balance: parseFloat(closeBal) || 0, notes });
       setShift(null);
+      setJustClosed(data.shift);
       setHistory((prev) => [data.shift, ...prev]);
       setCloseBal(''); setNotes('');
       toast.success('Shift closed');
@@ -129,7 +132,8 @@ export default function ShiftPage() {
             </button>
           </div>
         </div>
-      ) : (
+      ) : (<>
+        {justClosed && <ClosedSummary s={justClosed} c={c} onDismiss={() => setJustClosed(null)} />}
         <div className="card space-y-4">
           <div className="text-center py-4">
             <p className="text-4xl mb-2">💰</p>
@@ -137,8 +141,8 @@ export default function ShiftPage() {
             <p className="text-xs text-gray-400 mt-1">Open a shift to start tracking today's sales</p>
           </div>
           <div>
-            <label className="label">Opening Cash Balance (₹)</label>
-            <input type="number" min="0" step="1" placeholder="e.g. 500" value={openBal}
+            <label className="label" htmlFor="shift-open-cash">Opening Cash Balance (₹)</label>
+            <input id="shift-open-cash" type="number" min="0" step="1" placeholder="e.g. 500" value={openBal}
               onChange={(e) => setOpenBal(e.target.value)} className="input" />
           </div>
           <textarea placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)}
@@ -148,7 +152,7 @@ export default function ShiftPage() {
             {opening ? 'Opening…' : '🟢 Open Shift'}
           </button>
         </div>
-      )}
+      </>)}
 
       {/* Shift history */}
       <div className="card">
@@ -208,5 +212,41 @@ export default function ShiftPage() {
         )}
       </div>
     </div>
+  );
+}
+
+// Shown right after closing: did the drawer match?
+function ClosedSummary({ s, c, onDismiss }) {
+  const diff = Math.round((parseFloat(s.closing_balance) - parseFloat(s.expected_cash || 0)) * 100) / 100;
+  const tone = Math.abs(diff) < 0.5 ? 'green' : diff > 0 ? 'amber' : 'red';
+  const cls = { green: 'bg-green-50 border-green-300 text-green-800', amber: 'bg-amber-50 border-amber-300 text-amber-800', red: 'bg-red-50 border-red-300 text-red-800' }[tone];
+  const rows = [
+    ['Orders', s.total_orders || 0],
+    ['Sales', c(s.total_revenue || 0)],
+    ['Cash', c(s.cash_sales || 0)],
+    ['UPI', c(s.upi_sales || 0)],
+    ['Card', c(s.card_sales || 0)],
+  ];
+  return (
+    <section aria-label="Shift closed" className={`rounded-2xl border-2 p-4 space-y-3 ${cls}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide">Shift closed</p>
+          <p className="text-2xl font-black leading-tight">
+            {tone === 'green' ? 'Drawer matches ✓' : diff > 0 ? `Over by ${c(diff)}` : `Short by ${c(-diff)}`}
+          </p>
+        </div>
+        <button type="button" onClick={onDismiss} aria-label="Dismiss" className="min-w-[40px] min-h-[40px] text-xl opacity-60">×</button>
+      </div>
+      <p className="text-sm">Counted <strong>{c(s.closing_balance)}</strong> · expected <strong>{c(s.expected_cash || 0)}</strong> (opening {c(s.opening_balance)} + cash {c(s.cash_sales || 0)})</p>
+      <dl className="grid grid-cols-5 gap-1 text-center">
+        {rows.map(([k, v]) => (
+          <div key={k} className="rounded-lg bg-white/70 py-1.5">
+            <dt className="text-[10px] uppercase text-gray-500">{k}</dt>
+            <dd className="text-xs font-bold text-gray-900">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

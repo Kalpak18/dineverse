@@ -140,13 +140,28 @@ export default function OrdersPage() {
   // shows the latest state instead of an error
   const { send, saving, retrying } = useReliableAction({ applyOrder, refetch: loadOrders });
 
+  const padRef = useRef(null);
+  const placedAtRef = useRef(0);
+  const newBurst = useRef({ n: 0, t: null });
+  useEffect(() => () => clearTimeout(newBurst.current.t), []);
   const { connected } = useSocketIO(
     cafe?.id,
     (order) => {
       // A catch-up refetch may already have brought this order in
       setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev]));
       const token = fmtToken(order.daily_order_number, order.order_type);
-      toast.success(`New order ${token} from ${order.customer_name}!`);
+      // The pad here just placed it — "Order placed" already said so
+      const mine = order.source === 'staff' && (padRef.current || Date.now() - placedAtRef.current < 4000);
+      if (!mine) {
+        // One note for a rush, at the bottom: a stack of these used to cover
+        // the header and the top of the payment window
+        const b = newBurst.current;
+        b.n += 1;
+        clearTimeout(b.t);
+        b.t = setTimeout(() => { b.n = 0; }, 5000);
+        toast.success(b.n > 1 ? `${b.n} new orders` : `New order ${token} from ${order.customer_name}!`,
+          { id: 'orders-new', position: 'bottom-center', duration: 4000 });
+      }
       announceNewOrder(order);
       // Native OS notification when running as Electron desktop app
       window.electronAPI?.notifyNewOrder(
@@ -159,6 +174,7 @@ export default function OrdersPage() {
     // catch up on anything missed while not connected; demo orders cleared → refetch
     { onReconnect: loadOrders, events: { orders_refresh: loadOrders } }
   );
+  useEffect(() => { padRef.current = pad; }, [pad]);
   const { showOffline } = useLiveStatus(connected, loadOrders);
 
   // Opens BillingModal — builds bill object at click-time so the modal opens
@@ -504,9 +520,11 @@ export default function OrdersPage() {
       </div>
 
       {/* ── Orders Tab ── */}
+      {/* Table requests and "paid by UPI" claims: on Bills too — the cashier lives there */}
+      {activeTab !== TABS.HISTORY && <div className="mb-4 empty:hidden"><ServiceRequestsPanel /></div>}
+
       {activeTab === TABS.ORDERS && (
         <div className="space-y-4">
-          <ServiceRequestsPanel />
           <SearchInput
             value={search}
             onChange={setSearch}
@@ -662,6 +680,7 @@ export default function OrdersPage() {
           addTo={pad.addTo || null}
           onClose={() => setPad(null)}
           onPlaced={(order, { pay }) => {
+            placedAtRef.current = Date.now();
             setPad(null);
             applyOrder(order);
             if (pay) openOrderBilling(order);
@@ -1093,9 +1112,9 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
       {!['paid', 'cancelled', 'served'].includes(order.status) && (
         <div className="px-4 pb-2 flex items-center justify-between gap-2">
           <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wide shrink-0">Kitchen</span>
-          <div className="flex rounded-lg border border-gray-200 overflow-hidden text-[10px] font-medium">
-            <button onClick={() => onKitchenModeToggle(order.id, 'combined')} className={`px-2.5 py-1 transition-colors ${!isIndividual ? 'bg-gray-700 text-white' : 'bg-white text-gray-500 hover:bg-gray-50'}`}>Combined</button>
-            <button onClick={() => onKitchenModeToggle(order.id, 'individual')} className={`px-2.5 py-1 transition-colors ${isIndividual ? 'bg-purple-600 text-white' : 'bg-white text-gray-500 hover:bg-gray-50'}`}>Individual</button>
+          <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs font-medium">
+            <button onClick={() => onKitchenModeToggle(order.id, 'combined')} className={`min-h-[32px] px-3 transition-colors ${!isIndividual ? 'bg-gray-700 text-white' : 'bg-white text-gray-500 hover:bg-gray-50'}`}>Combined</button>
+            <button onClick={() => onKitchenModeToggle(order.id, 'individual')} className={`min-h-[32px] px-3 transition-colors ${isIndividual ? 'bg-purple-600 text-white' : 'bg-white text-gray-500 hover:bg-gray-50'}`}>Individual</button>
           </div>
         </div>
       )}
@@ -1472,7 +1491,7 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
                               setReminding(null);
                             }}
                             disabled={reminding === bill.table_number}
-                            className="py-1.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 disabled:opacity-60 text-amber-700 font-semibold text-xs transition-colors"
+                            className="min-h-[44px] px-3 rounded-xl bg-amber-100 hover:bg-amber-200 disabled:opacity-60 text-amber-700 font-semibold text-sm transition-colors"
                           >
                             {reminding === bill.table_number ? 'Sending…' : '🔔 Remind'}
                           </button>
@@ -1481,7 +1500,7 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
                           <button
                             onClick={() => onOpenBilling(bill, (cashReceived, paymentMode, splits) => handleCollect(bill, cashReceived, paymentMode, splits))}
                             disabled={collecting === bill.table_number}
-                            className="py-1.5 px-4 rounded-xl bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-bold text-xs transition-colors"
+                            className="min-h-[44px] px-4 rounded-xl bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-bold text-sm transition-colors"
                           >
                             {collecting === bill.table_number ? 'Processing…' : '💵 Collect Payment'}
                           </button>
@@ -1873,8 +1892,9 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
       {/* Cash received */}
       {isCash && (
         <div>
-          <label className="label">Cash Received</label>
+          <label className="label" htmlFor="cash-received">Cash Received</label>
           <input
+            id="cash-received"
             type="number"
             min={grandTotal}
             step="0.50"
@@ -1884,6 +1904,16 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
             onChange={(e) => setCashInput(e.target.value)}
             autoFocus
           />
+          {/* Common notes handed over: exact, then the next round amounts */}
+          <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label="Quick cash amounts">
+            {quickCash(grandTotal).map((v, i) => (
+              <button key={v} type="button" onClick={() => setCashInput(String(v))}
+                className={`min-h-[40px] px-3 rounded-xl border text-sm font-semibold touch-manipulation ${
+                  parseFloat(cashInput) === v ? 'bg-brand-500 border-brand-500 text-white' : 'border-gray-300 text-gray-700 bg-white'}`}>
+                {i === 0 ? `Exact ${c(v)}` : c(v).replace(/\.00$/, '')}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -2532,4 +2562,11 @@ function TablesView({ tables, orders, onOpenDetail, onOpenBilling, c }) {
       </div>
     </div>
   );
+}
+
+// Exact amount, then the next amounts a customer is likely to hand over
+function quickCash(total) {
+  const t = Math.round(total * 100) / 100;
+  const ups = [10, 50, 100, 500, 2000].map((step) => Math.ceil(t / step) * step);
+  return [t, ...[...new Set(ups)].filter((v) => v > t)].slice(0, 5);
 }

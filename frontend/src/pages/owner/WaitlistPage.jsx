@@ -113,7 +113,7 @@ export default function WaitlistPage() {
             {waitingCount} group{waitingCount !== 1 ? 's' : ''} waiting
           </p>
         </div>
-        <button onClick={load} className="text-sm text-brand-600 hover:text-brand-800 font-medium">
+        <button onClick={load} className="min-h-[40px] px-3 rounded-lg text-sm text-brand-600 hover:text-brand-800 hover:bg-brand-50 font-medium">
           ↻ Refresh
         </button>
       </div>
