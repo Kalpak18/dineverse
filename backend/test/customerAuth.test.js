@@ -1,0 +1,71 @@
+// Customer accounts: sign up, log in, forgot password by email code,
+// orders follow the account, other phones are signed out on reset.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startServer, api, createCafe, createMenuItem, placeOrder } = require('./helpers');
+
+let srv, cafe, item;
+before(async () => {
+  srv = await startServer();
+  cafe = await createCafe(srv.db);
+  item = await createMenuItem(srv.db, cafe.id);
+});
+after(async () => { await srv.stop(); });
+
+const email = `cust-${Date.now()}@t.com`;
+const ca = (method, path, opts) => api(srv.base, method, `/customer-auth${path}`, opts);
+const as = (token) => ({ 'x-customer-token': token });
+
+test('sign up, duplicate refused, log in with wrong / right password', async () => {
+  const bad = await ca('POST', '/register', { body: { name: 'Priya', email, phone: '98222', password: 'secret123' } });
+  assert.equal(bad.status, 400);
+  const r = await ca('POST', '/register', { body: { name: 'Priya', email: email.toUpperCase(), phone: '9822222222', password: 'secret123' } });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.customer.phone, '+91 9822222222');
+  assert.equal(r.body.customer.email, email);
+  const dup = await ca('POST', '/register', { body: { name: 'X', email, phone: '9822222222', password: 'secret123' } });
+  assert.equal(dup.status, 409);
+  assert.equal((await ca('POST', '/login', { body: { email, password: 'wrongpass' } })).status, 401);
+  const ok = await ca('POST', '/login', { body: { email, password: 'secret123' } });
+  assert.equal(ok.status, 200);
+  const me = await ca('GET', '/me', { headers: as(ok.body.token) });
+  assert.equal(me.body.customer.name, 'Priya');
+});
+
+test('orders join the account: new ones directly, older ones by claim', async () => {
+  const { body: { token } } = await ca('POST', '/login', { body: { email, password: 'secret123' } });
+  const guest = await placeOrder(srv.base, cafe.slug, item.id);
+  const { body } = await api(srv.base, 'POST', `/orders/cafe/${cafe.slug}/orders`, {
+    headers: as(token),
+    body: { customer_name: 'Priya', table_number: '3', items: [{ menu_item_id: item.id, quantity: 1 }] },
+  });
+  let list = await ca('GET', '/orders', { headers: as(token) });
+  assert.deepEqual(list.body.orders.map((o) => o.id), [body.order.id]);
+  assert.equal(list.body.orders[0].cafe_slug, cafe.slug);
+
+  // A wrong secret claims nothing; the right one claims the guest order
+  assert.equal((await ca('POST', '/claim-orders', { headers: as(token), body: { orders: [{ id: guest.id, customer_token: 'nope' }] } })).body.claimed, 0);
+  assert.equal((await ca('POST', '/claim-orders', { headers: as(token), body: { orders: [{ id: guest.id, customer_token: guest.customer_token }] } })).body.claimed, 1);
+  list = await ca('GET', '/orders', { headers: as(token) });
+  assert.equal(list.body.orders.length, 2);
+  assert.equal((await ca('GET', '/orders')).status, 401);
+});
+
+test('forgot password: same answer for unknown email, code resets and signs out other phones', async () => {
+  const { body: { token: old } } = await ca('POST', '/login', { body: { email, password: 'secret123' } });
+  const unknown = await ca('POST', '/forgot-password', { body: { email: 'nobody@t.com' } });
+  const known = await ca('POST', '/forgot-password', { body: { email } });
+  assert.equal(unknown.status, 200);
+  assert.equal(known.body.message, unknown.body.message);
+  const { rows: [{ otp }] } = await srv.db.query(`SELECT otp FROM otp_codes WHERE key = $1`, [`customer_reset:${email}`]);
+
+  assert.equal((await ca('POST', '/reset-password', { body: { email, code: '000000', password: 'newpass123' } })).status, 400);
+  const r = await ca('POST', '/reset-password', { body: { email, code: otp, password: 'newpass123' } });
+  assert.equal(r.status, 200);
+  assert.ok(r.body.token);
+  assert.equal((await ca('GET', '/me', { headers: as(old) })).status, 401);         // old phone signed out
+  assert.equal((await ca('POST', '/login', { body: { email, password: 'secret123' } })).status, 401);
+  assert.equal((await ca('POST', '/login', { body: { email, password: 'newpass123' } })).status, 200);
+  // code is single-use
+  assert.equal((await ca('POST', '/reset-password', { body: { email, code: otp, password: 'another123' } })).status, 400);
+});

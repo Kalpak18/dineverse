@@ -33,6 +33,7 @@ import NetworkBanner from './components/NetworkBanner';
 // Public / landing
 const LandingPage  = lazy(() => import('./pages/LandingPage'));
 const ExplorePage  = lazy(() => import('./pages/customer/ExplorePage'));
+const AccountPage  = lazy(() => import('./pages/customer/AccountPage'));
 const MapPage      = lazy(() => import('./pages/customer/MapPage'));
 const TermsPage    = lazy(() => import('./pages/TermsPage'));
 const PrivacyPage  = lazy(() => import('./pages/PrivacyPage'));
@@ -245,6 +246,7 @@ export default function App() {
           {/* Landing + public */}
           <Route path="/"        element={<LandingPage />} />
           <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="/map"     element={<MapPage />} />
           <Route path="/scan"    element={<ScanPage />} />
           <Route path="/terms"   element={<TermsPage />} />

@@ -40,6 +40,7 @@ const offerRoutes = require('./routes/offers');
 const reservationRoutes = require('./routes/reservations');
 const waitlistRoutes    = require('./routes/waitlist');
 const customerRoutes    = require('./routes/customers');
+const customerAuthRoutes = require('./routes/customerAuth');
 const initReportScheduler = require('./services/reportScheduler');
 
 const app = express();
@@ -276,6 +277,7 @@ app.use('/api/offers', offerRoutes);
 app.use('/api/reservations', reservationRoutes);
 app.use('/api/waitlist',       waitlistRoutes);
 app.use('/api/customers',      customerRoutes);
+app.use('/api/customer-auth',  customerAuthRoutes);
 app.use('/api/notifications',  require('./routes/notifications'));
 app.use('/api/delivery',       require('./routes/delivery'));
 app.use('/api/rider',          require('./routes/rider'));

@@ -8,6 +8,7 @@ import { getApiError } from '../../utils/apiError';
 import { upsertOrder, loadOrders } from '../../utils/cafeOrderStorage';
 import { fmtCurrency } from '../../utils/formatters';
 import PhoneInput from '../../components/PhoneInput';
+import { getCustomer } from '../../utils/customerAccount';
 import toast from 'react-hot-toast';
 import QuantityControl from '../../components/QuantityControl';
 import { useT, localized } from '../../i18n';
@@ -93,9 +94,10 @@ export default function CartPage() {
   const draftKey = `cartdraft_${slug}`;
   const draft = (() => { try { return JSON.parse(sessionStorage.getItem(draftKey) || '{}'); } catch { return {}; } })();
   const savedAddr = (() => { try { return JSON.parse(localStorage.getItem('dineverse_delivery_addr') || '{}'); } catch { return {}; } })();
+  const account = getCustomer();
   const [details, setDetails] = useState(() => ({
-    customer_name:  session?.customer_name || draft.customer_name || '',
-    customer_phone: session?.customer_phone || draft.customer_phone || '',
+    customer_name:  session?.customer_name || draft.customer_name || account?.name || '',
+    customer_phone: session?.customer_phone || draft.customer_phone || account?.phone || '',
   }));
   const [showDetails] = useState(() => !session?.customer_name || !session?.customer_phone);
 
@@ -765,6 +767,13 @@ export default function CartPage() {
               onChange={(v) => { setDetailErr((x) => ({ ...x, phone: undefined })); setDetails((d) => ({ ...d, customer_phone: v })); }} />
             {!detailErr.phone && <p className="text-xs text-gray-400 mt-1">{t('cart.phoneHint')}</p>}
           </div>
+          {!account && (
+            <p className="text-sm text-gray-500">
+              Have an account?{' '}
+              <button type="button" onClick={() => navigate(`/account?from=${slug}`)} className="min-h-[40px] font-semibold text-brand-600">Log in</button>
+              {' '}to keep your orders on any phone.
+            </p>
+          )}
         </div>
       )}
 

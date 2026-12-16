@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { loadOrders } from '../utils/cafeOrderStorage';
+import { getCustomerToken } from '../utils/customerAccount';
 import { reportRequest } from '../utils/networkHealth';
 
 // Dev: Vite proxy sends /api → localhost:5000 (no env var needed)
@@ -59,7 +60,8 @@ export function refreshSession() {
   return refreshPromise;
 }
 
-const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/register', '/auth/create-account'];
+// /customer-auth: a customer's 401 must never touch a staff login on the same phone
+const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/register', '/auth/create-account', '/customer-auth'];
 
 // On 401 → try the refresh token once, then retry the request. Log out only
 // if the refresh token itself is rejected.
@@ -226,7 +228,11 @@ const orderAuth = (slug, id) => {
   const token = loadOrders(slug).find((o) => o.id === id)?.customer_token;
   return token ? { headers: { 'X-Order-Token': token } } : undefined;
 };
-export const placeOrder = (slug, data, config) => api.post(`/orders/cafe/${slug}/orders`, data, config);
+// A logged-in customer's order joins their account (X-Customer-Token)
+export const placeOrder = (slug, data, config = {}) => {
+  const ct = getCustomerToken();
+  return api.post(`/orders/cafe/${slug}/orders`, data, ct ? { ...config, headers: { ...(config.headers || {}), 'X-Customer-Token': ct } } : config);
+};
 export const getDeliveryQuote = (slug, data) => api.post(`/orders/cafe/${slug}/delivery-quote`, data);
 // Call waiter / request bill — customer (needs the order secret) and staff sides
 export const requestService     = (slug, id, type) => api.post(`/orders/cafe/${slug}/orders/${id}/service-request`, { type }, orderAuth(slug, id));
@@ -478,3 +484,14 @@ export const updateReviewLink = (google_review_url) => api.patch('/cafes/review-
 export const updateMenuStyle = (style) => api.patch('/cafes/menu-style', style);
 
 export default api;
+
+// ─── Customer accounts ────────────────────────────────────────
+const custHdr = () => ({ headers: { 'X-Customer-Token': getCustomerToken() || '' } });
+export const customerRegister = (data)  => api.post('/customer-auth/register', data);
+export const customerLogin    = (data)  => api.post('/customer-auth/login', data);
+export const customerForgot   = (email) => api.post('/customer-auth/forgot-password', { email });
+export const customerReset    = (data)  => api.post('/customer-auth/reset-password', data);
+export const customerMe       = ()      => api.get('/customer-auth/me', custHdr());
+export const customerUpdate   = (data)  => api.patch('/customer-auth/me', data, custHdr());
+export const customerOrders   = ()      => api.get('/customer-auth/orders', custHdr());
+export const customerClaim    = (orders) => api.post('/customer-auth/claim-orders', { orders }, custHdr());

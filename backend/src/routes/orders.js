@@ -1,3 +1,4 @@
+const { optionalCustomer } = require('../middleware/customerAuth');
 const router = require('express').Router();
 const { authenticate } = require('../middleware/auth');
 const checkSubscription = require('../middleware/checkSubscription');
@@ -30,7 +31,7 @@ const {
 router.get('/cafe/:slug/table-bill/:tableNumber', getTableBill);
 
 // Public: customer places order
-router.post('/cafe/:slug/orders', orderLimiter, validateOrder, createOrder);
+router.post('/cafe/:slug/orders', orderLimiter, optionalCustomer, validateOrder, createOrder);
 router.post('/cafe/:slug/delivery-quote', publicLimiter, getDeliveryQuote);
 router.post('/cafe/:slug/move-table', publicLimiter, customerMoveTable);
 router.post('/cafe/:slug/orders/:id/service-request', publicLimiter, svc.createServiceRequest);

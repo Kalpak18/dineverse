@@ -642,6 +642,10 @@ exports.createOrder = asyncHandler(async (req, res) => {
       throw insertErr;
     }
     const order = orderResult.rows[0];
+    // Logged-in customer: the order joins their account (history on any phone)
+    if (req.customer && !staff) {
+      await client.query('UPDATE orders SET customer_account_id = $1 WHERE id = $2', [req.customer.id, order.id]);
+    }
 
     // Bulk insert order items
     const valuePlaceholders = orderItems

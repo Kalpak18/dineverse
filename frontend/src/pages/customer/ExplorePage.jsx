@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getNearbyCafes, getAvailableTables } from '../../services/api';
+import { getCustomer } from '../../utils/customerAccount';
 
 // Fallback coords (Mumbai) used only if geolocation is denied
 const FALLBACK_LAT = 19.076;
@@ -333,6 +334,15 @@ export default function ExplorePage() {
               <rect x="14" y="18" width="2" height="2" rx="0.5" fill="currentColor" stroke="none" /><rect x="18" y="18" width="2" height="2" rx="0.5" fill="currentColor" stroke="none" />
             </svg>
             <span className="hidden sm:inline">Scan</span>
+          </Link>
+          <Link
+            to="/account"
+            aria-label={getCustomer() ? 'My account' : 'Log in'}
+            className="flex items-center justify-center w-11 h-11 rounded-xl border border-gray-200 bg-white text-gray-700 font-bold flex-shrink-0"
+          >
+            {getCustomer()?.name?.[0]?.toUpperCase() || (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" strokeLinecap="round" /></svg>
+            )}
           </Link>
           <button
             type="button"

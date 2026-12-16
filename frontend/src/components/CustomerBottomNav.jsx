@@ -5,6 +5,7 @@ import { loadReservations } from '../utils/cafeReservationStorage';
 import { loadVisited } from '../utils/visitedCafes';
 import { getNotifications, getUnreadCount, markAllRead, clearNotifications } from '../utils/customerNotifications';
 import { useT } from '../i18n';
+import { getCustomer } from '../utils/customerAccount';
 
 // Count paid orders for a café from localStorage, grouping same-day orders as one visit.
 // Multiple orders placed in one sitting (same day) count as a single visit — matches the
@@ -39,6 +40,14 @@ function BookingsIcon() {
       <line x1="16" y1="2" x2="16" y2="6" strokeLinecap="round" />
       <line x1="8" y1="2" x2="8" y2="6" strokeLinecap="round" />
       <line x1="3" y1="10" x2="21" y2="10" strokeLinecap="round" />
+    </svg>
+  );
+}
+function AccountIcon() {
+  return (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+      <circle cx="12" cy="8" r="4" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 21a8 8 0 0116 0" />
     </svg>
   );
 }
@@ -215,6 +224,7 @@ export default function CustomerBottomNav() {
         <Tab active={isBookings} onClick={() => navigate(`/cafe/${slug}/my-orders?tab=reservations`)} icon={<BookingsIcon />} label={t('nav.bookings')} badge={activeBkCount} />
         <Tab active={isAlerts}   onClick={alertsOpen ? closeAlerts : openAlerts}  icon={<BellIcon />} label={t('nav.alerts')}  badge={unreadCount} />
         <Tab active={visitedOpen} onClick={visitedOpen ? closeVisited : openVisited} icon={<VisitedIcon />} label={t('nav.visited')} />
+        <Tab active={false} onClick={() => navigate(`/account?from=${slug}`)} icon={<AccountIcon />} label={getCustomer() ? 'Account' : 'Log in'} />
       </nav>
 
       {/* ── Alerts — full screen page ── */}

@@ -17,6 +17,7 @@ import toast from 'react-hot-toast';
 import { pushNotification } from '../../utils/customerNotifications';
 import { useT } from '../../i18n';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
+import { getCustomer } from '../../utils/customerAccount';
 
 const RESERVATION_STATUS = {
   pending:   { label: 'Pending Confirmation', color: 'bg-yellow-100 text-yellow-800', icon: '⏳' },
@@ -183,6 +184,12 @@ export default function CafeEntry() {
       // QR table param always wins over stale session value. A table token
       // is only trusted from a fresh scan (≤ 4 h); the server re-checks it.
       if (tableFromUrl) base.table_number = tableFromUrl;
+      // Logged-in customers never retype their name and number
+      const acct = getCustomer();
+      if (acct) {
+        base.customer_name  = base.customer_name  || acct.name  || '';
+        base.customer_phone = base.customer_phone || acct.phone || '';
+      }
       if (tableFromUrl || !base.table_scanned_at || Date.now() - base.table_scanned_at > 4 * 3600 * 1000) {
         delete base.table_token;
         delete base.table_scanned_at;
@@ -814,7 +821,7 @@ export default function CafeEntry() {
 function ReservationModal({ slug, cafeName, onClose, onBooked }) {
   const todayISO = new Date().toLocaleDateString('en-CA');
   const [form, setForm] = useState({
-    customer_name: '', customer_phone: '', party_size: 2,
+    customer_name: getCustomer()?.name || '', customer_phone: getCustomer()?.phone || '', party_size: 2,
     reserved_date: todayISO, reserved_time: '',
     area_id: '', table_id: '', notes: '',
   });
@@ -1014,7 +1021,7 @@ function ReservationModal({ slug, cafeName, onClose, onBooked }) {
 
 // ─── Waitlist Join Modal ──────────────────────────────────────
 function WaitlistModal({ slug, cafeName, onClose }) {
-  const [form, setForm] = useState({ customer_name: '', customer_phone: '', party_size: 2, notes: '' });
+  const [form, setForm] = useState({ customer_name: getCustomer()?.name || '', customer_phone: getCustomer()?.phone || '', party_size: 2, notes: '' });
   const [saving, setSaving] = useState(false);
   const [joined, setJoined] = useState(null); // { id, position, ... }
   const [called, setCalled] = useState(false); // true when café seats this customer
