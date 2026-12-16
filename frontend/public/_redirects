@@ -3,4 +3,4 @@
 # host-based routing — see frontend/vercel.json.
 # Every customer route is handled by the React router.
 # (dine-verse.com → www is a Cloudflare "Redirect Rule", not set here.)
-/*    /index.html   200
+/*    /customer.html   200

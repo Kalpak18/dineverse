@@ -329,7 +329,7 @@
     },
     {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/customer.html"
     }
   ],
   "headers": [

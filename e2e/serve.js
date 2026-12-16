@@ -79,7 +79,7 @@ const rewriteFor = (pathname, host) => {
     const dest = match(r, pathname, host);
     if (dest) return dest;
   }
-  return '/index.html';
+  return '/customer.html';
 };
 
 http.createServer((req, res) => {
