@@ -45,7 +45,7 @@ const initReportScheduler = require('./services/reportScheduler');
 
 const app = express();
 app.disable('x-powered-by'); // helmet also strips it, but CORS rejections run before helmet
-// 🔥 REQUIRED for Render / Vercel / proxies
+// REQUIRED for Render / Vercel / proxies
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 
@@ -439,7 +439,7 @@ const gracefulShutdown = (signal) => {
     try {
       await db.pool.end();
 
-     // 🔥 Close Redis connections if exist
+     // Close Redis connections if exist
      if (redisClients.pub) await redisClients.pub.quit();
      if (redisClients.sub) await redisClients.sub.quit();
       logger.info('Database pool closed. Goodbye.');

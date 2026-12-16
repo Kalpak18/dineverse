@@ -72,7 +72,7 @@ async function sendAlertEmail(to, title, body) {
   const html = `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#fff">
       <div style="background:#f97316;padding:16px 24px;border-radius:12px 12px 0 0">
-        <h2 style="color:#fff;margin:0;font-size:18px">⚡ DineVerse Alert</h2>
+        <h2 style="color:#fff;margin:0;font-size:18px">DineVerse Alert</h2>
       </div>
       <div style="border:1px solid #fde8d8;border-top:none;border-radius:0 0 12px 12px;padding:20px 24px">
         <h3 style="color:#0f1535;margin:0 0 8px">${escHtml(title)}</h3>

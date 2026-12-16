@@ -830,7 +830,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
 
     // Web Push to owner devices (fire-and-forget, outside transaction)
     sendToOwners(cafeId, {
-      title: `🔔 New Order — ${orderLabel}`,
+      title: `New Order — ${orderLabel}`,
       body:  `${customer_name} · ${itemCount} item${itemCount !== 1 ? 's' : ''} · ₹${fullOrder.final_amount}`,
       url:   '/owner/orders',
     }).catch(() => {});

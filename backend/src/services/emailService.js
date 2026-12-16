@@ -104,7 +104,7 @@ exports.sendRiderWelcomeEmail = async (toEmail, riderName) => {
   const html = `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;background:#ffffff">
       <div style="text-align:center;margin-bottom:28px">
-        <div style="display:inline-block;background:#f97316;border-radius:16px;padding:14px 20px;font-size:32px">🛵</div>
+        <div style="display:inline-block;background:#f97316;border-radius:16px;padding:12px 18px;font-size:22px;font-weight:800;color:#fff;letter-spacing:1px;font-family:Arial,sans-serif">DV</div>
         <h1 style="margin:16px 0 4px;font-size:22px;font-weight:800;color:#111827">Welcome to DineVerse Rider!</h1>
         <p style="color:#6b7280;font-size:14px;margin:0">Hey ${riderName}, you're all set to start delivering.</p>
       </div>
@@ -139,7 +139,7 @@ exports.sendRiderWelcomeEmail = async (toEmail, riderName) => {
       </p>
     </div>`;
   try {
-    await resendSend(toEmail, 'Welcome to DineVerse Rider 🛵', html);
+    await resendSend(toEmail, 'Welcome to DineVerse Rider', html);
     logger.info('Rider welcome email sent to %s', toEmail);
   } catch (err) {
     logger.error('Rider welcome email failed for %s: %s', toEmail, err.message);
@@ -152,7 +152,7 @@ exports.sendRiderInviteEmail = async (toEmail, riderName, cafeName, ownerName) =
   const html = `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;background:#ffffff">
       <div style="text-align:center;margin-bottom:28px">
-        <div style="display:inline-block;background:#f97316;border-radius:16px;padding:14px 20px;font-size:32px">🛵</div>
+        <div style="display:inline-block;background:#f97316;border-radius:16px;padding:12px 18px;font-size:22px;font-weight:800;color:#fff;letter-spacing:1px;font-family:Arial,sans-serif">DV</div>
         <h1 style="margin:16px 0 4px;font-size:22px;font-weight:800;color:#111827">You've been invited!</h1>
         <p style="color:#6b7280;font-size:14px;margin:0">
           ${ownerName ? `<strong>${ownerName}</strong> from` : ''} <strong>${cafeName}</strong> has added you as a delivery rider on DineVerse.

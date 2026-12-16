@@ -197,7 +197,7 @@ async function sendReportForCafe(cafe, dateStr) {
       <!-- Top Items -->
       <div style="background:white;border-radius:12px;padding:20px;border:1px solid #e5e7eb;margin-bottom:16px">
         <h2 style="margin:0 0 12px;font-size:14px;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:0.5px">
-          🍽️ Top Selling Items
+          Top Selling Items
         </h2>
         <table style="width:100%;border-collapse:collapse">
           ${topItemsHtml}
@@ -219,13 +219,11 @@ async function sendReportForCafe(cafe, dateStr) {
       <!-- Order type breakdown -->
       <div style="background:white;border-radius:12px;padding:16px 20px;border:1px solid #e5e7eb;margin-bottom:20px;display:flex;justify-content:space-around">
         <div style="text-align:center">
-          <p style="font-size:20px;margin:0">🍽️</p>
-          <p style="margin:4px 0 0;font-weight:700;font-size:16px;color:#111827">${stats.dine_in}</p>
+                    <p style="margin:4px 0 0;font-weight:700;font-size:16px;color:#111827">${stats.dine_in}</p>
           <p style="margin:2px 0 0;font-size:12px;color:#6b7280">Dine-in</p>
         </div>
         <div style="text-align:center">
-          <p style="font-size:20px;margin:0">🥡</p>
-          <p style="margin:4px 0 0;font-weight:700;font-size:16px;color:#111827">${stats.takeaway}</p>
+                    <p style="margin:4px 0 0;font-weight:700;font-size:16px;color:#111827">${stats.takeaway}</p>
           <p style="margin:2px 0 0;font-size:12px;color:#6b7280">Takeaway</p>
         </div>
       </div>
@@ -234,7 +232,7 @@ async function sendReportForCafe(cafe, dateStr) {
       <!-- Action Required -->
       <div style="background:#fff7ed;border:2px solid #fb923c;border-radius:12px;padding:20px;margin-bottom:20px">
         <h2 style="margin:0 0 12px;font-size:14px;font-weight:700;color:#c2410c;text-transform:uppercase;letter-spacing:0.5px">
-          ⚡ Action Required
+          Action Required
         </h2>
         ${pendingOrders > 0 ? `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #fed7aa">
@@ -287,7 +285,7 @@ async function sendReportForCafe(cafe, dateStr) {
     </div>
   </body></html>`;
 
-  await resendSend(cafe.email, `☀️ ${cafe.name} — Yesterday's Report (${formattedDate})`, html);
+  await resendSend(cafe.email, `${cafe.name} — Yesterday's Report (${formattedDate})`, html);
 
   logger.info('[Report] Sent to %s (%s) — Revenue: ₹%d, Orders: %s', cafe.name, cafe.email, revenue, stats.paid_orders);
 }
@@ -313,7 +311,7 @@ async function sendExpiryReminders() {
       <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f9fafb;margin:0;padding:24px">
         <div style="max-width:500px;margin:0 auto">
           <div style="background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:16px;padding:28px 32px;margin-bottom:20px;color:white;text-align:center">
-            <p style="font-size:40px;margin:0 0 8px">⚠️</p>
+            <div style="width:48px;height:48px;line-height:48px;margin:0 auto 10px;border-radius:50%;background:rgba(255,255,255,0.25);font-size:26px;font-weight:800">!</div>
             <h1 style="margin:0;font-size:22px;font-weight:800">Your subscription expires in 7 days</h1>
             <p style="margin:8px 0 0;font-size:14px;opacity:0.85">${cafe.name}</p>
           </div>
@@ -338,7 +336,7 @@ async function sendExpiryReminders() {
           </p>
         </div>
       </body></html>`;
-      await resendSend(cafe.email, `⚠️ Your DineVerse subscription expires in 7 days`, html);
+      await resendSend(cafe.email, `Your DineVerse subscription expires in 7 days`, html);
       logger.info('[Expiry] Reminder sent to %s (%s)', cafe.name, cafe.email);
     } catch (err) {
       logger.error('[Expiry] Failed for %s: %s', cafe.name, err.message);

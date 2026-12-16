@@ -158,7 +158,7 @@ exports.sendOtp = asyncHandler(async (req, res) => {
 
   // Dev fallback: if RESEND_API_KEY is not configured, log OTP to server console
   if (!process.env.RESEND_API_KEY) {
-    logger.warn('⚠  RESEND_API_KEY not set — OTP for %s: %s (dev only)', email, otp);
+    logger.warn('RESEND_API_KEY not set — OTP for %s: %s (dev only)', email, otp);
     return ok(res, { dev: true }, 'DEV: OTP printed to server console (RESEND_API_KEY not set)');
   }
 
