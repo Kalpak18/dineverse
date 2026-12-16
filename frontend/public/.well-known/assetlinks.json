@@ -1,0 +1,38 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dineverse.customer",
+      "sha256_cert_fingerprints": [
+        "46:E0:5A:13:B8:51:5A:95:DD:15:E8:5A:4A:2B:A5:21:AD:68:8A:77:6F:AE:14:2E:C9:1F:45:E0:2E:C2:DA:2C"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dineverse.business",
+      "sha256_cert_fingerprints": [
+        "46:E0:5A:13:B8:51:5A:95:DD:15:E8:5A:4A:2B:A5:21:AD:68:8A:77:6F:AE:14:2E:C9:1F:45:E0:2E:C2:DA:2C"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dineverse.rider",
+      "sha256_cert_fingerprints": [
+        "46:E0:5A:13:B8:51:5A:95:DD:15:E8:5A:4A:2B:A5:21:AD:68:8A:77:6F:AE:14:2E:C9:1F:45:E0:2E:C2:DA:2C"
+      ]
+    }
+  }
+]
