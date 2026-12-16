@@ -1,7 +1,7 @@
 // Every screen, phone and desktop: renders, no runtime errors or CSP
 // violations, and nothing wider than the screen (no sideways scrolling).
 const { test, expect } = require('../fixtures');
-const { seedCafe, signIn, placeOrder, watchPage, adminToken, q } = require('../support');
+const { seedCafe, signIn, placeOrder, watchPage, adminToken, q, openMenu } = require('../support');
 
 const OWNER_PAGES = ['dashboard', 'orders', 'waiter', 'messages', 'kitchen', 'reservations', 'tables', 'waitlist', 'shift',
   'menu', 'inventory', 'modifiers', 'schedule', 'offers', 'ratings', 'analytics', 'customers', 'loyalty',
@@ -64,13 +64,11 @@ test('public and customer screens', async ({ page }) => {
   }
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
   await check('entry');
-  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(page);
   await check('menu');
   await page.getByRole('button', { name: /^ADD / }).first().click();
   await page.getByRole('button', { name: /View Cart/ }).click();
   await check('cart');
-  await page.getByRole('textbox', { name: 'Your name *' }).fill('Asha');
-  await page.getByRole('textbox', { name: 'Mobile number *' }).fill('9876543210');
   await page.getByRole('button', { name: /^Place Order/ }).click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/confirmation/);

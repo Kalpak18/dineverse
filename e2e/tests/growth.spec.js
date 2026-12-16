@@ -2,12 +2,12 @@
 // signs up from the cart, gets it on the bill; paying earns credits; the next
 // visit spends them. Menu prices never change; dine-in has no app fee.
 const { test, expect } = require('../fixtures');
-const { seedCafe, login, q, api, advance } = require('../support');
+const { seedCafe, login, q, api, advance, openMenu } = require('../support');
 
 // Dine-in the real way: scan the table's QR code
-async function toCart(page, c, dish) {
+async function toCart(page, c, dish, name) {
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
-  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(page, name ? { name } : {});
   await page.getByRole('textbox', { name: /Search dishes/ }).fill(dish);
   await page.getByRole('button', { name: `ADD ${dish}` }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();
@@ -26,13 +26,12 @@ test('first-visit offer and credits on a dine-in order', async ({ page }, info) 
   await page.goto(`/cafe/${c.slug}`);
   await expect(page.getByText('15% off your first visit')).toBeVisible();
 
-  await toCart(page, c, 'Chicken Biryani');
+  await toCart(page, c, 'Chicken Biryani', 'Neha');
   await expect(page.getByText('Get 15% off your first visit here')).toBeVisible();
   await expect(page.getByText('App fee')).toHaveCount(0);          // dine-in: no fee
-  await page.getByRole('textbox', { name: 'Your name *' }).fill('Neha');
   await page.getByText('Get 15% off your first visit here').click();
 
-  // Name typed in the cart carries over to sign-up
+  // Name given on the entry screen carries over to sign-up
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await expect(page.getByLabel('Your name')).toHaveValue('Neha');
   await page.getByLabel('Email').fill(email);

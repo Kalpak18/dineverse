@@ -1,6 +1,6 @@
 // Customer orders delivery on a phone and follows it to the door.
 const { test, expect } = require('../fixtures');
-const { seedCafe, login, api, advance, q } = require('../support');
+const { seedCafe, login, api, advance, q, openMenu } = require('../support');
 
 test.describe('customer delivery', () => {
   test('order, track the rider, address remembered, out of range refused', async ({ page }, info) => {
@@ -18,14 +18,12 @@ test.describe('customer delivery', () => {
     // The café offers delivery on the entry screen
     await page.goto(`/cafe/${c.slug}`);
     await page.getByRole('button', { name: /Delivery/ }).first().click();
-    await page.getByRole('button', { name: /View Menu/ }).click();
+    await openMenu(page, { name: 'Priya', phone: '9822222222' });
 
     // Below the minimum: Place Order stays off
     await page.getByRole('textbox', { name: /Search dishes/ }).fill('Cold Coffee');
     await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
     await page.getByRole('button', { name: /View Cart/ }).click();
-    await page.getByRole('textbox', { name: 'Your name *' }).fill('Priya');
-    await page.getByRole('textbox', { name: 'Mobile number *' }).fill('9822222222');
     await expect(page.getByRole('button', { name: /^Place Order/ })).toBeDisabled();
 
     // Going back for more food keeps what was typed
@@ -33,7 +31,7 @@ test.describe('customer delivery', () => {
     await page.getByRole('textbox', { name: /Search dishes/ }).fill('Biryani');
     await page.getByRole('button', { name: 'ADD Chicken Biryani' }).click();
     await page.getByRole('button', { name: /View Cart/ }).click();
-    await expect(page.getByRole('textbox', { name: 'Your name *' })).toHaveValue('Priya');
+    await expect(page.getByText('Priya').first()).toBeVisible();
 
     // Empty address: pointed at the field, not just a toast
     await page.getByRole('button', { name: /^Place Order/ }).click();
@@ -75,7 +73,7 @@ test.describe('customer delivery', () => {
     await page.context().setGeolocation({ latitude: 19.07, longitude: 72.87 });
     await page.goto(`/cafe/${c.slug}`);
     await page.getByRole('button', { name: /Delivery/ }).first().click();
-    await page.getByRole('button', { name: /View Menu/ }).click();
+    await openMenu(page);
     await page.getByRole('textbox', { name: /Search dishes/ }).fill('Biryani');
     await page.getByRole('button', { name: 'ADD Chicken Biryani' }).click();
     await page.getByRole('button', { name: /View Cart/ }).click();

@@ -1,7 +1,7 @@
 // Menu design: the owner picks a look, customers get it on the entry screen
 // and the menu, ordering still works, and the Google Fonts it loads pass CSP.
 const { test, expect } = require('../fixtures');
-const { seedCafe, signIn, q, watchPage } = require('../support');
+const { seedCafe, signIn, q, watchPage, openMenu } = require('../support');
 
 test('owner saves Noir + Menu card; the customer menu follows and still orders', async ({ page, browser }) => {
   const c = await seedCafe({ extra: { name: 'Brew & Bloom' } });
@@ -22,7 +22,7 @@ test('owner saves Noir + Menu card; the customer menu follows and still orders',
   await customer.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
   const bg = () => customer.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--m-bg').trim());
   await expect.poll(bg).toBe('#0f0f10');
-  await customer.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(customer);
 
   // Menu card layout: name ···· price, round "+" to add
   await expect(customer.locator('.m-leader').first()).toBeVisible();
@@ -43,7 +43,7 @@ test('owner saves Noir + Menu card; the customer menu follows and still orders',
 test('a café that never chose a design gets the Classic look', async ({ page }) => {
   const c = await seedCafe();
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
-  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(page);
   await expect(page.getByRole('button', { name: 'ADD Cold Coffee' })).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--m-accent').trim())).toBe('#ea580c');
   await expect(page.locator('.m-leader')).toHaveCount(0); // photo list, not menu card

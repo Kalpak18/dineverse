@@ -1,7 +1,7 @@
 // Customer account on a phone: sign up from the café, order, see it on the
 // account, forget the password and get back in with the emailed code.
 const { test, expect } = require('../fixtures');
-const { seedCafe, q } = require('../support');
+const { seedCafe, q, openMenu } = require('../support');
 
 test('customer signs up, orders, resets a forgotten password', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone flow');
@@ -12,12 +12,10 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   // Guest order first — it should join the account after sign-up
   await page.goto(`/cafe/${c.slug}`);
   await page.getByRole('button', { name: /Takeaway/ }).first().click();
-  await page.getByRole('button', { name: /View Menu/ }).click();
+  await openMenu(page, { name: 'Priya', phone: '9822222222' });
   await page.getByRole('textbox', { name: /Search dishes/ }).fill('Cold Coffee');
   await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();
-  await page.getByRole('textbox', { name: 'Your name *' }).fill('Priya');
-  await page.getByRole('textbox', { name: 'Mobile number *' }).fill('9822222222');
   await page.getByRole('button', { name: /^Place Order/ }).click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);
@@ -62,7 +60,8 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   // Logged in: next order fills name + number by itself and joins the account
   await page.goto(`/cafe/${c.slug}`);
   await page.getByRole('button', { name: /Takeaway/ }).first().click();
-  await page.getByRole('button', { name: /View Menu/ }).click();
+  await expect(page.locator('#entry-name')).not.toHaveValue('');
+  await openMenu(page);
   await page.getByRole('textbox', { name: /Search dishes/ }).fill('Biryani');
   await page.getByRole('button', { name: 'ADD Chicken Biryani' }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();

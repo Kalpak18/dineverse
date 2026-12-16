@@ -45,6 +45,8 @@ test('pages become usable quickly on a throttled 4G phone', async ({ page, brows
     await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
     await expect(page.getByRole('button', { name: 'View Menu →' })).toBeVisible();
   });
+  await page.locator('#entry-name').fill('Asha');
+  await page.locator('#entry-phone').fill('9876543210');
   const menu = await timed(async () => {
     await page.getByRole('button', { name: 'View Menu →' }).click();
     await expect(page.getByRole('button', { name: /^ADD / }).first()).toBeVisible();

@@ -111,20 +111,29 @@ function watchPage(page) {
   return problems;
 }
 
+// Entry screen: name + number are required before the menu (prefilled for
+// returning customers / signed-in accounts, so only empty boxes are typed in)
+async function openMenu(page, { name = 'Asha', phone = '9876543210' } = {}) {
+  const n = page.locator('#entry-name');
+  await n.waitFor();
+  if (!(await n.inputValue())) await n.fill(name);
+  const p = page.locator('#entry-phone');
+  if (!(await p.inputValue())) await p.fill(phone);
+  await page.getByRole('button', { name: /View Menu/ }).click();
+}
+
 // Customer orders through the real UI (QR scan → menu → cart → confirm)
 async function orderViaUi(page, c, { items = ['Cold Coffee'], table = '1', qr = true, name = 'Asha', phone = '9876543210', type } = {}) {
   const qs = type ? '' : `?table=${table}${qr ? `&t=${c.tables[table].qr_token}` : ''}`;
   await page.goto(`/cafe/${c.slug}${qs}`);
   if (type === 'takeaway') await page.getByRole('button', { name: /Takeaway/ }).click();
-  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(page, { name, phone });
   const search = page.getByRole('textbox', { name: /Search dishes/ });
   for (const it of items) {
     await search.fill(it);
     await page.getByRole('button', { name: `ADD ${it}` }).click();
   }
   await page.getByRole('button', { name: /View Cart/ }).click();
-  await page.getByRole('textbox', { name: 'Your name *' }).fill(name);
-  await page.getByRole('textbox', { name: 'Mobile number *' }).fill(phone);
   await page.getByRole('button', { name: /^Place Order/ }).click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);
@@ -181,6 +190,6 @@ async function setOnlinePayments(enabled) {
 }
 
 module.exports = {
-  state, db, q, api, seedCafe, login, signIn, placeOrder, orderViaUi, advance, webhook, fakeRazorpay,
+  state, db, q, api, seedCafe, login, signIn, placeOrder, openMenu, orderViaUi, advance, webhook, fakeRazorpay,
   adminToken, setOnlinePayments, rzpCalls, sign, watchPage, PASSWORD,
 };

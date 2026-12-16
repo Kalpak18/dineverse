@@ -203,8 +203,6 @@ export default function CafeEntry() {
       return { customer_name: '', customer_phone: '', area_id: '', table_id: '', table_number: tableFromUrl, order_type: 'dine-in' };
     }
   });
-  // Optional details start folded unless remembered from an earlier visit
-  const [showDetails, setShowDetails] = useState(() => !!(form.customer_name || form.customer_phone));
   const [errors, setErrors] = useState({});
   const [reservationHint, setReservationHint] = useState(null);
 
@@ -401,12 +399,23 @@ export default function CafeEntry() {
 
   const validate = () => {
     const e = {};
-    // Name + phone are asked at checkout — let people see the menu first
+    // Name + phone before the menu: the café needs to know whose order it is.
+    // Same phone rule as the cart (10 digits in India, 6–12 elsewhere).
+    if (!form.customer_name.trim()) e.customer_name = t('cart.needName');
+    const local = form.customer_phone.replace(/^\+\d+\s/, '').replace(/\D/g, '');
+    const isIndia = !/^\+/.test(form.customer_phone) || form.customer_phone.startsWith('+91 ');
+    if (isIndia ? local.length !== 10 : (local.length < 6 || local.length > 12)) e.customer_phone = t('cart.needPhone');
     if (form.order_type === 'dine-in') {
       if (!form.table_number.trim()) e.table_number = 'Please enter your table number';
     }
     // delivery: address is collected at CartPage — no table needed here
     setErrors(e);
+    const first = e.customer_name ? 'entry-name' : e.customer_phone ? 'entry-phone' : null;
+    if (first) {
+      const el = document.getElementById(first);
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el?.focus({ preventScroll: true });
+    }
     return Object.keys(e).length === 0;
   };
 
@@ -588,24 +597,19 @@ export default function CafeEntry() {
               </div>
             </div>
 
-            {/* Name + phone are needed to order, but can wait until checkout
-                (the cart asks for them), so the menu is one tap from the QR scan */}
-            {!showDetails ? (
-              <button type="button" onClick={() => setShowDetails(true)}
-                className="w-full min-h-[44px] text-sm font-semibold text-gray-600 text-left underline decoration-dotted underline-offset-4">
-                + Add your name &amp; number now (needed to order)
-              </button>
-            ) : (<>
+            {/* Name + phone are required before the menu (prefilled for
+                returning customers and signed-in accounts) */}
             {/* Name */}
             <div>
               <label className="label" htmlFor="entry-name">
-                {t('entry.name')} <span className="text-gray-400 font-normal">{t('entry.optional')}</span>
+                {t('entry.name')} <span className="text-red-500">*</span>
               </label>
               <input
                 id="entry-name" autoComplete="name"
-                type="text" placeholder="e.g. Rahul" className="input"
+                type="text" placeholder="e.g. Rahul" className={`input ${errors.customer_name ? 'border-red-400' : ''}`}
+                aria-required="true" aria-invalid={!!errors.customer_name}
                 value={form.customer_name}
-                onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
+                onChange={(e) => { setErrors((er) => ({ ...er, customer_name: undefined })); setForm({ ...form, customer_name: e.target.value }); }}
               />
               {errors.customer_name && <p className="text-red-500 text-xs mt-1">{errors.customer_name}</p>}
             </div>
@@ -613,15 +617,15 @@ export default function CafeEntry() {
             {/* Phone */}
             <div>
               <label className="label" htmlFor="entry-phone">
-                {t('entry.phone')} <span className="text-gray-400 font-normal">{t('entry.optional')}</span>
+                {t('entry.phone')} <span className="text-red-500">*</span>
               </label>
               <PhoneInput
                 id="entry-phone"
                 value={form.customer_phone}
-                onChange={handlePhoneChange}
+                onChange={(v) => { setErrors((er) => ({ ...er, customer_phone: undefined })); handlePhoneChange(v); }}
                 placeholder="e.g. 9876543210"
+                error={errors.customer_phone}
               />
-              {errors.customer_phone && <p className="text-red-500 text-xs mt-1">{errors.customer_phone}</p>}
               {reservationHint && (
                 <div className="mt-2 flex items-start gap-2 bg-green-50 border border-green-200 rounded-xl px-3 py-2.5">
                   <Check className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
@@ -636,7 +640,6 @@ export default function CafeEntry() {
                 </div>
               )}
             </div>
-            </>)}
 
             {/* Table selection — dine-in only */}
             {form.order_type === 'dine-in' && form.table_token ? (

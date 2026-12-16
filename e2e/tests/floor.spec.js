@@ -2,14 +2,14 @@
 // the kitchen screen, DUPLICATE reprints + Google review QR, day summary on
 // WhatsApp, demo mode, voice alerts, printable table cards.
 const { test, expect } = require('../fixtures');
-const { seedCafe, signIn, login, placeOrder, advance, q, watchPage } = require('../support');
+const { seedCafe, signIn, login, placeOrder, advance, q, watchPage, openMenu } = require('../support');
 
 test('sold out: one tap on the Orders screen takes the dish off an open customer menu, and back', async ({ page, browser }) => {
   const problems = watchPage(page);
   const c = await seedCafe();
   // Customer is looking at the menu
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
-  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(page);
   await page.getByRole('textbox', { name: /Search dishes/ }).fill('Cold Coffee');
   const add = page.getByRole('button', { name: 'ADD Cold Coffee' });
   await expect(add).toBeVisible();

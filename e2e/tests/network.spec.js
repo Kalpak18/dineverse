@@ -2,18 +2,16 @@
 // sessions, dropped realtime connection.
 const crypto = require('node:crypto');
 const { test, expect } = require('../fixtures');
-const { seedCafe, signIn, placeOrder, state, q } = require('../support');
+const { seedCafe, signIn, placeOrder, state, q, openMenu } = require('../support');
 
 const orderCount = async (cafeId) => (await q('SELECT count(*)::int AS n FROM orders WHERE cafe_id = $1', [cafeId]))[0].n;
 
 async function toCart(page, c, item = 'Cold Coffee') {
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
-  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(page);
   await page.getByRole('textbox', { name: /Search dishes/ }).fill(item);
   await page.getByRole('button', { name: `ADD ${item}` }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();
-  await page.getByRole('textbox', { name: 'Your name *' }).fill('Asha');
-  await page.getByRole('textbox', { name: 'Mobile number *' }).fill('9876543210');
 }
 const submit = async (page) => {
   await page.getByRole('button', { name: /^Place Order/ }).click();
@@ -92,7 +90,7 @@ test('menu API down: retry screen, then recovers by itself', async ({ page }) =>
   let fail = true;
   await page.route(`**/api/cafes/${c.slug}/menu`, (r) => (fail ? r.fulfill({ status: 503, body: 'down' }) : r.continue()));
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
-  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(page);
   await expect(page.getByRole('heading', { name: 'Waking up the kitchen…' })).toBeVisible();
   fail = false;
   await expect(page.getByRole('button', { name: /ADD/ }).first()).toBeVisible({ timeout: 15_000 });
@@ -103,7 +101,7 @@ test('very slow API still renders the menu, with a loading state meanwhile', asy
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
   await page.route('**/api/**', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
   const t0 = Date.now();
-  await page.getByRole('button', { name: 'View Menu →' }).click();
+  await openMenu(page);
   await expect(page.getByRole('button', { name: /ADD/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /ADD/ }).first()).toBeVisible({ timeout: 20_000 });
   expect(Date.now() - t0).toBeGreaterThan(2500);
