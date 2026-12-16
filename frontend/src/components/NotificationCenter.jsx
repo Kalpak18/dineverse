@@ -33,10 +33,15 @@ const TYPE_CONFIG = {
   service_bill:    { icon: '🧾', bg: 'bg-emerald-600', border: 'border-emerald-700', label: 'Bill Requested', path: '/owner/orders'       },
 };
 
-// Which notification types to clear when arriving at a route
+// Pop-ups stay on screen this long, then live on in the bell panel only
+const TOAST_MS = { urgent: 12000, normal: 6000 };
+const MAX_TOASTS = 3;
+
+// Which notification types to clear when arriving at a route — and to skip
+// showing at all while already on that screen (it shows them itself)
 const ROUTE_CLEARS = {
   '/owner/orders':       ['new_order', 'order_ready'],
-  '/owner/kitchen':      ['order_ready'],
+  '/owner/kitchen':      ['new_order', 'order_ready'],
   '/owner/reservations': ['new_reservation'],
   '/owner/inventory':    ['item_sold_out'],
   '/owner/waitlist':     ['new_waitlist'],
@@ -61,6 +66,11 @@ export default function NotificationCenter({ cafeId }) {
   const navigate  = useNavigate();
   const location  = useLocation();
   const seenIds   = useRef(new Set());
+  const seenKeys  = useRef(new Map()); // "type:ref_id" → alert uid (same event arrives twice)
+  const pathRef   = useRef(location.pathname);
+  pathRef.current = location.pathname;
+  const mutedRef  = useRef(muted);
+  mutedRef.current = muted;
 
   const toggleMute = () => {
     setMuted((m) => {
@@ -106,14 +116,38 @@ export default function NotificationCenter({ cafeId }) {
       if (notif.id && seenIds.current.has(notif.id)) return;
       if (notif.id) seenIds.current.add(notif.id);
 
-      setAlerts((prev) => [dbToAlert(notif, true), ...prev].slice(0, 20));
+      // The server sends each order event twice (a stored notification and a
+      // plain live event). Show it once; attach the stored id when it arrives.
+      const key = notif.ref_id ? `${notif.type}:${notif.ref_id}` : null;
+      if (key && seenKeys.current.has(key)) {
+        if (notif.id) {
+          const uid = seenKeys.current.get(key);
+          setAlerts((prev) => prev.map((a) => (a.uid === uid && !a.dbId ? { ...a, dbId: notif.id } : a)));
+          if (uid === null) markOneRead(notif.id).catch(() => {});
+        }
+        return;
+      }
+
+      // Already on the screen that shows these (Orders / Kitchen): no pop-up,
+      // that screen has its own alert and chime
+      if ((ROUTE_CLEARS[pathRef.current] || []).includes(notif.type)) {
+        if (key) seenKeys.current.set(key, null);
+        if (notif.id) markOneRead(notif.id).catch(() => {});
+        return;
+      }
+
+      const alert = dbToAlert(notif, true);
+      if (key) seenKeys.current.set(key, alert.uid);
+      setAlerts((prev) => [alert, ...prev].slice(0, 20));
       setUnreadCount((c) => c + 1);
-      if (!muted) playNotificationSound();
+      const isUrgent = notif.type === 'new_order' || notif.type === 'item_sold_out';
+      setTimeout(() => {
+        setAlerts((prev) => prev.map((a) => (a.uid === alert.uid ? { ...a, fresh: false } : a)));
+      }, isUrgent ? TOAST_MS.urgent : TOAST_MS.normal);
+      if (!mutedRef.current) playNotificationSound();
       showBrowserNotif(notif.title, notif.body || '');
       // Vibrate on mobile for urgent events (new order / sold out)
-      if (notif.type === 'new_order' || notif.type === 'item_sold_out') {
-        navigator.vibrate?.([150, 80, 150]);
-      }
+      if (isUrgent) navigator.vibrate?.([150, 80, 150]);
 
       if (document.hidden) {
         const prev = document.title;
@@ -278,7 +312,7 @@ export default function NotificationCenter({ cafeId }) {
 
       {/* ── Toast banners (fresh live events only) ── */}
       <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] pointer-events-none">
-        {alerts.filter((a) => a.fresh).map((alert) => {
+        {alerts.filter((a) => a.fresh).slice(0, MAX_TOASTS).map((alert) => {
           const cfg = TYPE_CONFIG[alert.type] || TYPE_CONFIG.new_order;
           const isUrgent = alert.type === 'new_order' || alert.type === 'item_sold_out';
           return (
@@ -292,7 +326,7 @@ export default function NotificationCenter({ cafeId }) {
               <div className="h-1.5 bg-white/20 overflow-hidden">
                 <div
                   className="h-full bg-white/50"
-                  style={{ animation: `drainBar ${isUrgent ? 12 : 6}s linear forwards` }}
+                  style={{ animation: `drainBar ${(isUrgent ? TOAST_MS.urgent : TOAST_MS.normal) / 1000}s linear forwards` }}
                 />
               </div>
               <div className="px-4 py-3">

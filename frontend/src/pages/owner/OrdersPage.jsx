@@ -1006,8 +1006,9 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
               <button type="button" onClick={toggleRush} disabled={rushing} aria-pressed={!!order.rush_at}
                 aria-label={order.rush_at ? 'Remove rush' : 'Mark rush'}
                 className={`min-h-[36px] px-2.5 -my-1 rounded-lg text-[11px] font-black tracking-wide border ${
-                  order.rush_at ? 'bg-red-600 text-white border-red-600' : 'bg-white text-red-600 border-red-200 hover:bg-red-50'}`}>
-                ⚡ RUSH
+                  order.rush_at ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-400 border-gray-200 hover:text-red-600 hover:border-red-200'}`}
+                title={order.rush_at ? 'Rush — tap to remove' : 'Tap to mark this order as rush for the kitchen'}>
+                ⚡ {order.rush_at ? 'RUSH' : 'Rush'}
               </button>
             )}
             {isIndividual && (
@@ -1108,31 +1109,31 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
       {/* Action buttons */}
       <div className="px-3 pb-3 pt-1 flex gap-1.5 mt-auto flex-wrap">
         {showNextBtn && (
-          <button onClick={handleAdvance} disabled={advancing} className="flex-1 min-w-[80px] py-2 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white text-xs font-bold transition-colors">
+          <button onClick={handleAdvance} disabled={advancing} className="basis-full min-h-[44px] px-3 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:opacity-60 text-white text-sm font-bold transition-colors">
             {advancing ? '…' : actionLabel}
           </button>
         )}
-        <button onClick={handleKotPrint} disabled={kotPrinting} className="px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 transition-colors flex-shrink-0 flex items-center gap-1" title="Print KOT">
+        <button onClick={handleKotPrint} disabled={kotPrinting} className="flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 transition-colors flex items-center gap-1" title="Print KOT">
           📋 <span>KOT</span>
         </button>
         {order.status === 'paid' || isPaid ? (
           <span className="px-2.5 py-1.5 rounded-xl border border-green-200 text-green-600 text-xs font-medium flex-shrink-0 flex items-center gap-1">✓ Paid</span>
         ) : order.status !== 'cancelled' && (
-          <button onClick={() => onOpenBilling(order)} className="px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors flex-shrink-0 flex items-center gap-1">
+          <button onClick={() => onOpenBilling(order)} className="flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors flex items-center gap-1">
             💵 <span>Bill / Pay</span>
           </button>
         )}
         {!['cancelled', 'paid'].includes(order.status) && order.order_type !== 'delivery' && onAddItems && (
-          <button onClick={() => onAddItems(order)} className="px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition-colors flex-shrink-0 flex items-center gap-1">
+          <button onClick={() => onAddItems(order)} className="flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition-colors flex items-center gap-1">
             ＋ <span>Add items</span>
           </button>
         )}
-        <button onClick={() => onChatClick(order)} className={`relative px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors flex-shrink-0 flex items-center gap-1 ${chatOpen ? 'bg-blue-50 border-blue-300 text-blue-600' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+        <button onClick={() => onChatClick(order)} className={`relative flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors flex items-center gap-1 ${chatOpen ? 'bg-blue-50 border-blue-300 text-blue-600' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
           💬 <span>Chat</span>
           {chatUnread > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">{chatUnread}</span>}
         </button>
         {['pending', 'confirmed', 'preparing'].includes(order.status) && (
-          <button onClick={() => onCancelClick(order)} aria-label="Cancel order" className="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-500 text-xs font-medium hover:bg-red-50 transition-colors flex-shrink-0 flex items-center gap-1">
+          <button onClick={() => onCancelClick(order)} aria-label="Cancel order" className="min-h-[40px] min-w-[40px] justify-center px-2.5 py-1.5 rounded-xl border border-red-200 text-red-500 text-xs font-medium hover:bg-red-50 transition-colors flex-shrink-0 flex items-center gap-1">
             ✕
           </button>
         )}
@@ -1437,8 +1438,8 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
                       onClick={() => setExpandedTable(isExpanded ? null : bill.table_number)}
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-sm flex-shrink-0">
-                          {bill.table_number}
+                        <div title={tableName(bill.table_number)} className="min-w-[44px] max-w-[110px] h-11 px-2 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-sm flex-shrink-0 whitespace-nowrap truncate">
+                          {String(bill.table_number).replace(/^Table\s+/i, '')}
                         </div>
                         <div>
                           <p className="text-sm font-semibold text-gray-800">{bill.customer_name}</p>
@@ -1651,7 +1652,8 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
     const modeLabel = paidMode === 'split' ? '➗ Split' : PAYMENT_MODES.find((m) => m.value === paidMode)?.label ?? paidMode;
     const gstRate = parseInt(cafe?.gst_rate ?? 5);
     const hasGst = !!(cafe?.gst_number) && gstRate > 0 && bill.taxAmount > 0;
-    const hasBreakdownReceipt = hasGst || bill.discountAmount > 0 || bill.tipAmount > 0 || bill.deliveryFee > 0 || bill.platformFee > 0;
+    const hasPlainTax = !hasGst && bill.taxAmount > 0; // tax without a GSTIN: one "Tax" line, same as the bill
+    const hasBreakdownReceipt = hasGst || hasPlainTax || bill.discountAmount > 0 || bill.tipAmount > 0 || bill.deliveryFee > 0 || bill.platformFee > 0;
     return overlay(
       <div className="p-5 space-y-4">
         <div className="text-center py-2">
@@ -1686,6 +1688,11 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
                 <span>SGST @ {gstRate / 2}%</span><span>{c(bill.taxAmount / 2)}</span>
               </div>
             </>
+          )}
+          {hasPlainTax && (
+            <div className="flex justify-between text-gray-500 text-xs">
+              <span>Tax{bill.taxRate > 0 ? ` (${bill.taxRate}%)` : ''}</span><span>{c(bill.taxAmount)}</span>
+            </div>
           )}
           {bill.discountAmount > 0 && (
             <div className="flex justify-between text-green-600 text-xs">

@@ -276,6 +276,14 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
                 <div
                   key={item.id}
                   onClick={() => !isCancelled && nextIst && onItemUpdate(order.id, item.id, nextIst)}
+                role={!isCancelled && nextIst ? 'button' : undefined}
+                tabIndex={!isCancelled && nextIst ? 0 : undefined}
+                aria-label={!isCancelled && nextIst ? `${item.quantity} × ${item.item_name}: mark ${nextIst === 'preparing' ? 'cooking' : nextIst}` : undefined}
+                onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !isCancelled && nextIst) { e.preventDefault(); onItemUpdate(order.id, item.id, nextIst); } }}
+                  role={!isCancelled && nextIst ? 'button' : undefined}
+                  tabIndex={!isCancelled && nextIst ? 0 : undefined}
+                  aria-label={!isCancelled && nextIst ? `${item.quantity} × ${item.item_name}: mark ${nextIst === 'preparing' ? 'cooking' : nextIst}` : undefined}
+                  onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !isCancelled && nextIst) { e.preventDefault(); onItemUpdate(order.id, item.id, nextIst); } }}
                   className={`flex items-start gap-2 rounded-lg border-l-[3px] px-2 py-1.5 transition-all select-none
                     ${!isCancelled && nextIst ? 'cursor-pointer active:scale-[0.98]' : 'cursor-default'}
                     ${ITEM_ROW_STYLE[ist]}`}
@@ -973,11 +981,13 @@ export default function KitchenPage() {
     return () => { document.removeEventListener('visibilitychange', onVisible); lock?.release?.().catch(() => {}); };
   }, []);
 
-  // Browsers mute sound until the first tap — any tap on the screen turns it on
+  // Browsers mute sound until the first tap — any tap on the screen turns it on.
+  // On 'click' (after the tap lands), not 'pointerdown': hiding the reminder
+  // mid-tap used to shift the screen and swallow the cook's first button press.
   useEffect(() => {
     const unlock = () => unlockSound().then(() => setSoundLocked(soundIsLocked())).catch(() => {});
-    document.addEventListener('pointerdown', unlock);
-    return () => document.removeEventListener('pointerdown', unlock);
+    document.addEventListener('click', unlock);
+    return () => document.removeEventListener('click', unlock);
   }, []);
 
   const secsSinceSync = Math.max(0, Math.round((now - lastSync) / 1000));
@@ -991,7 +1001,8 @@ export default function KitchenPage() {
       )}
       {soundEnabled && soundLocked && (
         <button type="button" onClick={() => unlockSound().then(() => setSoundLocked(soundIsLocked()))}
-          className="flex-shrink-0 w-full bg-amber-500 text-gray-950 px-4 py-2 text-sm font-bold text-left">
+          className="fixed z-40 bottom-3 inset-x-3 sm:left-auto sm:right-4 sm:max-w-sm rounded-xl shadow-2xl bg-amber-500 text-gray-950 px-4 py-3 text-sm font-bold text-left"
+          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
           <span className="inline-flex items-center gap-2"><Icon name="volumeOff" className="w-4 h-4" /> Sound is off until you tap the screen. Tap here to hear new orders.</span>
         </button>
       )}

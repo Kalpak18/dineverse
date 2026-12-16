@@ -779,7 +779,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
     const fullOrder = await getOrderWithItems(order.id);
 
     // Notify owner — persists in DB so they see it even after reconnect
-    const orderLabel = order_type === 'delivery' ? 'Delivery' : order_type === 'takeaway' ? 'Takeaway' : `Table ${tableNum}`;
+    const orderLabel = order_type === 'delivery' ? 'Delivery' : order_type === 'takeaway' ? 'Takeaway' : (/^\d+$/.test(String(tableNum)) ? `Table ${tableNum}` : (tableNum || 'Table'));
     const itemCount  = items.reduce((s, i) => s + i.quantity, 0);
     // Real-time: push full order to kitchen display and orders page
     if (req.io) {
