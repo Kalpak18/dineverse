@@ -70,10 +70,21 @@ export default function PhoneInput({ id, value = '', onChange, placeholder = 'xx
     emit(code, local);
   };
 
+  // Pasted/autofilled numbers often carry the country code ("+91 98765 43210",
+  // "919876543210", "09876543210"): move it into the dropdown, keep the rest.
   const handleLocalChange = (e) => {
-    const num = e.target.value.replace(/[^\d\s\-]/g, '');
+    let raw = e.target.value;
+    let code = countryCode;
+    const compact = raw.replace(/[\s\-()]/g, '');
+    if (compact.startsWith('+')) {
+      const match = [...COUNTRIES].sort((a, b) => b.code.length - a.code.length).find((c) => compact.startsWith(c.code));
+      if (match) { code = match.code; raw = compact.slice(match.code.length); setCountryCode(code); }
+    } else if (code === '+91' && /^(91|0)\d{10}$/.test(compact)) {
+      raw = compact.slice(-10);
+    }
+    const num = raw.replace(/[^\d\s\-]/g, '');
     setLocal(num);
-    emit(countryCode, num);
+    emit(code, num);
   };
 
   const selected = COUNTRIES.find((c) => c.code === countryCode) || COUNTRIES[0];

@@ -39,11 +39,17 @@ const PrivacyPage  = lazy(() => import('./pages/PrivacyPage'));
 const RefundPage   = lazy(() => import('./pages/RefundPage'));
 const ContactPage  = lazy(() => import('./pages/ContactPage'));
 
-// Customer
+// Customer — after a QR scan the next screens (menu → cart → tracking) are
+// fetched in idle time, so on weak mobile data "View Menu" doesn't wait.
+const customerLoaders = [
+  () => import('./pages/customer/MenuPage'),
+  () => import('./pages/customer/CartPage'),
+  () => import('./pages/customer/OrderConfirmation'),
+];
 const CafeEntry         = lazy(() => import('./pages/customer/CafeEntry'));
-const MenuPage          = lazy(() => import('./pages/customer/MenuPage'));
-const CartPage          = lazy(() => import('./pages/customer/CartPage'));
-const OrderConfirmation = lazy(() => import('./pages/customer/OrderConfirmation'));
+const MenuPage          = lazy(customerLoaders[0]);
+const CartPage          = lazy(customerLoaders[1]);
+const OrderConfirmation = lazy(customerLoaders[2]);
 const MyOrdersPage      = lazy(() => import('./pages/customer/MyOrdersPage'));
 const ScanPage          = lazy(() => import('./pages/customer/ScanPage'));
 const DriverTracking    = lazy(() => import('./pages/driver/DriverTracking'));
@@ -61,17 +67,17 @@ function ownerPage(load) {
   return lazy(load);
 }
 
-function PrefetchOwnerPages() {
+function PrefetchPages({ loaders }) {
   useEffect(() => {
     if (navigator.connection?.saveData) return undefined;
-    const run = () => ownerLoaders.forEach((load) => load().catch(() => {}));
+    const run = () => loaders.forEach((load) => load().catch(() => {}));
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(run, { timeout: 4000 });
       return () => window.cancelIdleCallback(id);
     }
     const t = setTimeout(run, 2000);
     return () => clearTimeout(t);
-  }, []);
+  }, [loaders]);
   return null;
 }
 
@@ -247,7 +253,7 @@ export default function App() {
           <Route path="/contact" element={<ContactPage />} />
 
           {/* Customer */}
-          <Route path="/cafe/:slug" element={<CafeLayout />}>
+          <Route path="/cafe/:slug" element={<><PrefetchPages loaders={customerLoaders} /><CafeLayout /></>}>
             <Route index            element={<CafeEntry />} />
             <Route path="menu"         element={<MenuPage />} />
             <Route path="cart"         element={<CartPage />} />
@@ -278,7 +284,7 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <StaffGuard>
-                  <PrefetchOwnerPages />
+                  <PrefetchPages loaders={ownerLoaders} />
                   <OwnerLayout />
                 </StaffGuard>
               </ProtectedRoute>

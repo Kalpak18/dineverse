@@ -38,7 +38,7 @@ export default function CartPage() {
   const { t, lang } = useT();
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { items, total, itemCount, cafeCurrency, addItem, updateQty, clearCart } = useCart();
+  const { items, total, itemCount, cafeCurrency, addItem, updateQty, removeItem, clearCart } = useCart();
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const c = (n) => fmtCurrency(n, cafeCurrency);
@@ -58,6 +58,8 @@ export default function CartPage() {
   }
   const [notes, setNotes] = useState('');
   const [showConfirm, setShowConfirm] = useState(false);
+  const [detailErr, setDetailErr] = useState({});
+  const [soldOut, setSoldOut] = useState([]); // menu_item ids the server said are gone
   const [tip, setTip] = useState(0);
   const [orderError, setOrderError] = useState(null);
   // The order couldn't reach the café (no connection): send it again by
@@ -153,10 +155,14 @@ export default function CartPage() {
     // A dish in the cart just sold out — say so now, not after "Place order"
     socket.on('menu_availability', ({ items: changed } = {}) => {
       const gone = (changed || []).filter((c) => c.is_available === false).map((c) => String(c.id));
-      const names = itemsRef.current
-        .filter((i) => gone.includes(String(i.menu_item_id || i.id)))
-        .map((i) => i.name);
-      if (names.length) toast.error(`Sold out: ${[...new Set(names)].join(', ')} — please remove ${names.length > 1 ? 'them' : 'it'} from your cart`, { duration: 6000 });
+      const hit = itemsRef.current.filter((i) => gone.includes(String(i.menu_item_id || i.id)));
+      const names = [...new Set(hit.map((i) => i.name))];
+      if (!names.length) return;
+      const msg = `Sold out: ${names.join(', ')} — please remove ${names.length > 1 ? 'them' : 'it'} from your cart`;
+      toast.error(msg, { id: 'sold-out', duration: 6000 });
+      // Mark it in the cart and offer the one-tap remove right away
+      setSoldOut((prev) => [...new Set([...prev, ...hit.map((i) => i.menu_item_id || i.id)])]);
+      setOrderError(msg);
     });
     return () => socket.disconnect();
   }, [slug]);
@@ -402,11 +408,28 @@ export default function CartPage() {
   // Typed-address quotes go stale when the address changes; GPS quotes don't
   const clearAddressQuote = () => setDeliveryQuote((q) => (q?.source === 'address' ? null : q));
 
+  // Name + phone are checked before the confirm sheet opens, so mistakes
+  // show on the field itself instead of after "Yes, Place Order".
+  const checkDetails = () => {
+    const local = details.customer_phone.replace(/^\+\d+\s/, '').replace(/\D/g, '');
+    const isIndia = !/^\+/.test(details.customer_phone) || details.customer_phone.startsWith('+91 ');
+    const errs = {};
+    if (!details.customer_name.trim()) errs.name = t('cart.needName');
+    if (isIndia ? local.length !== 10 : (local.length < 6 || local.length > 12)) errs.phone = t('cart.needPhone');
+    setDetailErr(errs);
+    const first = errs.name ? 'cart-name' : errs.phone ? 'cart-phone' : null;
+    if (!first) return true;
+    toast.error(errs.name || errs.phone);
+    const el = document.getElementById(first);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el?.focus({ preventScroll: true });
+    return false;
+  };
+
   const handlePlaceOrder = async () => {
     if (submittingRef.current) return;
     setOrderError(null);
-    if (!details.customer_name.trim()) { toast.error(t('cart.needName')); return; }
-    if (details.customer_phone.replace(/\D/g, '').length < 10) { toast.error(t('cart.needPhone')); return; }
+    if (!checkDetails()) return;
     // Remember them for next time (and for the menu header)
     try {
       const sk = `session_${slug}`;
@@ -528,7 +551,8 @@ export default function CartPage() {
           setSubmitAttempt(0);
           setLoading(false);
           submittingRef.current = false;
-          navigate(`/cafe/${slug}/confirmation`, { state: { order: data.order } });
+          // replace: Back from tracking must not land on the now-empty cart
+          navigate(`/cafe/${slug}/confirmation`, { replace: true, state: { order: data.order } });
           return;
         }
         // Server returned 200 but no order body — treat as transient error
@@ -553,7 +577,8 @@ export default function CartPage() {
       ? 'We couldn\'t reach the café — your order is NOT confirmed yet. It will be sent automatically when your connection is back (never twice), or tap Try again.'
       : getApiError(lastErr);
     setResendWhenOnline(isNetworkErr);
-    toast.error(msg, { duration: isNetworkErr ? 7000 : 4000 });
+    setSoldOut(lastErr?.response?.data?.errorCode === 'SOLD_OUT' ? (lastErr.response.data.sold_out_ids || []) : []);
+    toast.error(msg, { id: lastErr?.response?.data?.errorCode === 'SOLD_OUT' ? 'sold-out' : undefined, duration: isNetworkErr ? 7000 : 4000 });
     setOrderError(msg);
   };
 
@@ -616,7 +641,7 @@ export default function CartPage() {
 
       <div className="px-4 py-4 space-y-3">
         {items.map((item) => (
-          <div key={item.id} className="flex items-center gap-3 border border-gray-100 rounded-xl p-3">
+          <div key={item.id} className={`flex items-center gap-3 border rounded-xl p-3 ${soldOut.includes(item.menu_item_id || item.id) ? 'border-red-300 bg-red-50' : 'border-gray-100'}`}>
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-gray-900 text-sm flex items-center gap-1.5">
                 {item.is_veg != null && (
@@ -626,6 +651,9 @@ export default function CartPage() {
                   </span>
                 )}
                 <span className="truncate">{localized(item, 'name', lang)}</span>
+                {soldOut.includes(item.menu_item_id || item.id) && (
+                  <span className="flex-shrink-0 text-[10px] font-bold uppercase text-red-700 bg-red-100 rounded px-1.5 py-0.5">Sold out</span>
+                )}
               </p>
               <div className="text-xs text-gray-400 mt-1 space-y-1">
                 <p>{c(parseFloat(item.price))} each</p>
@@ -699,15 +727,17 @@ export default function CartPage() {
           <p className="text-sm font-bold text-gray-800">{t('cart.details')}</p>
           <div>
             <label className="label" htmlFor="cart-name">{t('cart.name')}</label>
-            <input id="cart-name" className="input" autoComplete="name" placeholder="e.g. Rahul"
-              value={details.customer_name}
-              onChange={(e) => setDetails((d) => ({ ...d, customer_name: e.target.value }))} />
+            <input id="cart-name" className={`input ${detailErr.name ? 'border-red-400' : ''}`} autoComplete="name" placeholder="e.g. Rahul"
+              value={details.customer_name} aria-invalid={!!detailErr.name}
+              onChange={(e) => { setDetailErr((x) => ({ ...x, name: undefined })); setDetails((d) => ({ ...d, customer_name: e.target.value })); }} />
+            {detailErr.name && <p className="text-red-500 text-xs mt-1">{detailErr.name}</p>}
           </div>
           <div>
             <label className="label" htmlFor="cart-phone">{t('cart.phone')}</label>
             <PhoneInput id="cart-phone" value={details.customer_phone} placeholder="e.g. 9876543210"
-              onChange={(v) => setDetails((d) => ({ ...d, customer_phone: v }))} />
-            <p className="text-xs text-gray-400 mt-1">{t('cart.phoneHint')}</p>
+              error={detailErr.phone}
+              onChange={(v) => { setDetailErr((x) => ({ ...x, phone: undefined })); setDetails((d) => ({ ...d, customer_phone: v })); }} />
+            {!detailErr.phone && <p className="text-xs text-gray-400 mt-1">{t('cart.phoneHint')}</p>}
           </div>
         </div>
       )}
@@ -985,6 +1015,18 @@ export default function CartPage() {
             <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700 space-y-2">
               <p>⚠️ {orderError}</p>
               <div className="flex items-center gap-3">
+                {soldOut.length > 0 ? (
+                  <button
+                    onClick={() => {
+                      items.filter((i) => soldOut.includes(i.menu_item_id || i.id)).forEach((i) => removeItem(i.id));
+                      setSoldOut([]); setOrderError(null);
+                      toast.success('Removed — check your cart and place the order');
+                    }}
+                    className="font-semibold underline"
+                  >
+                    Remove sold-out {soldOut.length > 1 ? 'items' : 'item'}
+                  </button>
+                ) : (
                 <button
                   onClick={handlePlaceOrder}
                   disabled={loading}
@@ -992,6 +1034,7 @@ export default function CartPage() {
                 >
                   Try again
                 </button>
+                )}
                 <button
                   onClick={() => navigate(`/cafe/${slug}/my-orders`)}
                   className="font-semibold underline text-teal-700"
@@ -1008,6 +1051,7 @@ export default function CartPage() {
                 if (!deliveryForm.delivery_address.trim()) { toast.error('Please enter your delivery address'); return; }
                 if (!deliveryForm.delivery_phone.trim())   { toast.error('Please enter your phone number for delivery'); return; }
               }
+              if (!checkDetails()) return;
               setShowConfirm(true);
             }}
             disabled={loading || offline || !cafeOpen || (isDelivery && deliveryMinOrder > 0 && total < deliveryMinOrder)}

@@ -79,6 +79,7 @@ export default function OrderConfirmation() {
   const sessionCurrency = (() => { try { return JSON.parse(localStorage.getItem(`session_${slug}`) || '{}').currency || 'INR'; } catch { return 'INR'; } })();
   const [orders, setOrders] = useState([]);
   const [cancelling, setCancelling] = useState(null);
+  const [confirmCancel, setConfirmCancel] = useState(null); // order id awaiting a second tap
   const [paying, setPaying] = useState(null);          // order ID currently in payment flow
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -545,9 +546,19 @@ export default function OrderConfirmation() {
         <div className="text-center mb-2">
           {allDone ? (
             <>
-              <div className="text-5xl mb-2">🙏</div>
-              <h1 className="m-title text-2xl text-gray-900">Thank You!</h1>
-              <p className="text-gray-500 text-sm mt-1">All done! We hope you had a great experience.</p>
+              {orders.every((o) => o.status === 'cancelled') ? (
+                <>
+                  <div className="text-5xl mb-2">🧾</div>
+                  <h1 className="m-title text-2xl text-gray-900">Order cancelled</h1>
+                  <p className="text-gray-500 text-sm mt-1">Nothing to pay. Want to order something else?</p>
+                </>
+              ) : (
+                <>
+                  <div className="text-5xl mb-2">🙏</div>
+                  <h1 className="m-title text-2xl text-gray-900">Thank You!</h1>
+                  <p className="text-gray-500 text-sm mt-1">All done! We hope you had a great experience.</p>
+                </>
+              )}
               <button
                 onClick={startNewOrder}
                 className="mt-4 w-full py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-sm transition-colors"
@@ -828,10 +839,25 @@ export default function OrderConfirmation() {
 
               {/* Actions */}
               <div className="mt-3 flex gap-2 flex-col">
-                {/* Cancel — only for pending; disabled but visible when accepted */}
-                {(isPending || isAccepted) && (
+                {/* Cancel — only for pending; disabled but visible while the
+                    kitchen has it. Once it's ready/served there's nothing to say. */}
+                {isPending && confirmCancel === order.id && cancelling !== order.id ? (
+                  <div role="alertdialog" aria-label="Cancel this order?" className="rounded-xl border border-red-200 bg-red-50 p-3">
+                    <p className="text-sm font-semibold text-red-700 text-center">Cancel this order?</p>
+                    <div className="mt-2 flex gap-2">
+                      <button onClick={() => setConfirmCancel(null)}
+                        className="flex-1 min-h-[44px] rounded-xl bg-white border border-gray-200 text-gray-700 text-sm font-semibold">
+                        Keep order
+                      </button>
+                      <button onClick={() => { setConfirmCancel(null); handleCancel(order); }}
+                        className="flex-1 min-h-[44px] rounded-xl bg-red-600 text-white text-sm font-semibold">
+                        Yes, cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (isPending || ['confirmed', 'preparing'].includes(order.status)) && (
                   <button
-                    onClick={() => isPending && handleCancel(order)}
+                    onClick={() => isPending && setConfirmCancel(order.id)}
                     disabled={isAccepted || cancelling === order.id}
                     title={isAccepted ? 'Order already accepted — cannot cancel' : ''}
                     className={`w-full py-2 rounded-xl border text-xs font-medium transition-colors
@@ -843,7 +869,9 @@ export default function OrderConfirmation() {
                     {cancelling === order.id
                       ? 'Cancelling…'
                       : isAccepted
-                        ? '🔒 Cannot cancel — order is being prepared'
+                        ? (order.status === 'confirmed'
+                            ? '🔒 Cannot cancel — the café has accepted it'
+                            : '🔒 Cannot cancel — order is being prepared')
                         : 'Cancel Order'}
                   </button>
                 )}
@@ -945,13 +973,13 @@ export default function OrderConfirmation() {
           );
         })}
 
-        {/* Order more */}
-        <button
+        {/* Order more (the header has "+ New Order" once everything is done) */}
+        {!allDone && <button
           onClick={() => navigate(`/cafe/${slug}/menu`)}
           className="btn-primary w-full"
         >
           + Order More Items
-        </button>
+        </button>}
 
         <p className="text-center text-xs text-gray-400">
           Orders are saved on this device. Status updates in real time.
