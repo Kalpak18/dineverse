@@ -81,4 +81,12 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   await page.getByRole('button', { name: 'Track' }).first().click();
   await page.waitForURL(/\/confirmation/);
   await expect(page.getByText('Chicken Biryani × 1').first()).toBeVisible();
+
+  // Another phone (nothing stored on it): Track still shows what was ordered
+  await page.evaluate((slug) => localStorage.removeItem(`cafe_orders_${slug}`), c.slug);
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Track' }).first().click();
+  await page.waitForURL(/\/confirmation/);
+  await expect(page.getByText('Chicken Biryani × 1').first()).toBeVisible();
+  await expect(page.getByText('Cold Coffee × 1').first()).toBeVisible();
 });

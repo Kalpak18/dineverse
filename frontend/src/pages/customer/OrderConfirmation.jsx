@@ -306,7 +306,9 @@ export default function OrderConfirmation() {
       const current = loadOrders(slug);
       const live = current.filter((o) => !['paid', 'cancelled'].includes(o.status)
         // logged in: keep checking a just-paid order until its credits show
-        || (o.status === 'paid' && getCustomer() && !o._creditsFinal));
+        || (o.status === 'paid' && getCustomer() && !o._creditsFinal)
+        // opened from the account on another phone: fetch its items once
+        || !o.items?.length);
       // All orders reached terminal state — no more polling needed
       if (live.length === 0) {
         clearInterval(pollRef.current);

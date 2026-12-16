@@ -1497,6 +1497,14 @@ exports.getOrderStatus = asyncHandler(async (req, res) => {
   if (result.rows.length === 0) return fail(res, 'Order not found', 404);
   const { customer_token, ...order } = result.rows[0];
   if (!canAccessOrder(req, customer_token)) return fail(res, 'Order not found', 404);
+  // Items too: an order opened on another phone (from the customer's account) has none stored
+  const { rows: items } = await db.query(
+    `SELECT id, menu_item_id, item_name, quantity, unit_price, subtotal, variant_id, variant_name,
+            selected_modifiers, modifier_total, item_status, cancellation_reason
+     FROM order_items WHERE order_id = $1`,
+    [order.id]
+  );
+  order.items = items;
   ok(res, { order });
 });
 

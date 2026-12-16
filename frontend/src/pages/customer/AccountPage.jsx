@@ -224,7 +224,9 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
   };
 
   const track = (o) => {
-    upsertOrder(o.cafe_slug, { ...o, items: [] });
+    // Keep items this phone already has; the confirmation page fetches them otherwise
+    const { items_text, ...rest } = o;
+    upsertOrder(o.cafe_slug, rest);
     navigate(`/cafe/${o.cafe_slug}/confirmation`);
   };
 
