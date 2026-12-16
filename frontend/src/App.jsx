@@ -1,4 +1,18 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy as reactLazy, Suspense, useEffect, useRef } from 'react';
+
+// A screen left open across a deploy can ask for a page file that no longer
+// exists. Load the fresh version once instead of showing a broken screen.
+function lazy(load) {
+  return reactLazy(() => load().catch((err) => {
+    const last = Number(sessionStorage.getItem('dv_chunk_reload') || 0);
+    if (Date.now() - last > 30000) {
+      sessionStorage.setItem('dv_chunk_reload', String(Date.now()));
+      window.location.reload();
+      return new Promise(() => {}); // keep the loader up until the reload
+    }
+    throw err;
+  }));
+}
 import { Routes, Route, Navigate, useNavigate, useParams, useLocation, Link } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { useAdminAuth } from './context/AdminAuthContext';
@@ -163,6 +177,22 @@ function AdminRoute({ children }) {
   return children;
 }
 
+// A new version was installed while this screen was open: switch to it on the
+// next screen change (a normal-looking page load), never mid-tap or mid-form.
+function ApplyUpdateOnNavigate() {
+  const location = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    // Screens opened with in-memory data (e.g. the "Order placed" popup) wait for the next change
+    if (window.__dvUpdateReady && !location.state) {
+      window.__dvUpdateReady = false;
+      window.location.reload();
+    }
+  }, [location.pathname]);
+  return null;
+}
+
 function ElectronBridge() {
   const navigate = useNavigate();
   useEffect(() => {
@@ -197,6 +227,7 @@ export default function App() {
       {/* Always mounted (not a catch-all route) so Electron deep links work on
           every page and the real 404 route below can match */}
       <ElectronBridge />
+      <ApplyUpdateOnNavigate />
       {/* Offline / weak-connection bar for every screen */}
       <NetworkBanner />
       {/* Bills / KOTs open here first: Print · WhatsApp · Share · Close */}

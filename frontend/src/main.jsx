@@ -42,23 +42,20 @@ window.addEventListener('error', (e) => {
   console.error('[uncaught error]', e.error || e.message);
 });
 
-// Register service worker. sw.js calls skipWaiting() + clientsClaim() so the
-// new SW activates immediately on install. We reload when the controller changes
-// so all open tabs switch to the new version automatically.
+// Register service worker. sw.js calls skipWaiting() + clientsClaim() so a new
+// version takes over as soon as it is installed. We never reload while someone
+// is using the screen (that wiped half-filled forms right after a QR scan):
+// the update is applied on the next screen change instead — see
+// ApplyUpdateOnNavigate in App.jsx.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
-    let hasReloadedForUpdate = false;
-
     try {
       await navigator.serviceWorker.register('/sw.js', { scope: '/' });
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // Skip the first takeover on fresh install. Reload only when an existing
-        // service worker is being replaced, otherwise the first route click can
-        // be interrupted and the user gets bounced back to the landing page.
-        if (!hadController || hasReloadedForUpdate) return;
-        hasReloadedForUpdate = true;
-        window.location.replace(window.location.href);
+        // First install on this device: the page is already the latest version
+        if (!hadController) return;
+        window.__dvUpdateReady = true;
       });
     } catch { /* SW not supported or blocked */ }
   });
