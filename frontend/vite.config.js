@@ -2,12 +2,37 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Three apps from one codebase, each with its own HTML entry (see src/entries/):
+//   index.html → customer (www.dine-verse.com)
+//   business.html → owner/staff/admin (business.dine-verse.com)
+//   rider.html → riders (rider.dine-verse.com)
+// vercel.json picks the HTML by host in production; locally the same happens
+// on business.localhost:PORT and rider.localhost:PORT.
+const APP_HTML = { business: '/business.html', rider: '/rider.html' };
+
+function appHostRouting() {
+  const pick = (host = '') => APP_HTML[host.split('.')[0]];
+  const route = (req, _res, next) => {
+    const html = pick(req.headers.host);
+    const path = (req.url || '').split('?')[0];
+    const isPage = req.method === 'GET' && (req.headers.accept || '').includes('text/html') && !/\.[a-z0-9]+$/i.test(path);
+    if (html && isPage) req.url = html;
+    next();
+  };
+  return {
+    name: 'dineverse-app-hosts',
+    configureServer(server) { server.middlewares.use(route); },
+    configurePreviewServer(server) { server.middlewares.use(route); },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const backendUrl = env.VITE_BACKEND_URL || 'http://localhost:5000';
 
   return {
     plugins: [
+      appHostRouting(),
       react(),
       VitePWA({
         registerType: 'prompt',
@@ -17,6 +42,10 @@ export default defineConfig(({ mode }) => {
         filename: 'sw.js',
         injectManifest: {
           injectionPoint: 'self.__WB_MANIFEST',
+          // Only the tiny app manifests up front. Screens are cached the first
+          // time they are used, so a customer's phone never downloads the
+          // owner or rider screens (that was ~2 MB per install).
+          globPatterns: ['*.webmanifest'],
         },
         manifest: false, // we already have public/site.webmanifest
       }),
@@ -29,6 +58,11 @@ export default defineConfig(({ mode }) => {
       // Raise chunk-size warning threshold; our lazy-split chunks are intentionally larger
       chunkSizeWarningLimit: 600,
       rollupOptions: {
+        input: {
+          customer: 'index.html',
+          business: 'business.html',
+          rider: 'rider.html',
+        },
         external: ['@capacitor-community/barcode-scanner'],
         output: {
           // Vendor libraries are versioned by npm, so they can be cached forever.

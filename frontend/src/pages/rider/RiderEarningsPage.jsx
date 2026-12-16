@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { riderGetEarnings, riderGetHistory } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { getApiError } from '../../utils/apiError';
-import { Scooter, Star, PartyPopper, Wrench, CreditCard, Wallet, Package, User } from 'lucide-react';
+import { Star, PartyPopper, Wrench, CreditCard, Wallet, Package, User, Motorbike } from 'lucide-react';
 
 const fmt = (n) => `₹${Number(n || 0).toFixed(0)}`;
 const fmtDec = (n) => `₹${Number(n || 0).toFixed(2)}`;
@@ -22,7 +22,7 @@ function StatCard({ label, value, sub, accent = false }) {
 function EarningsLedgerRow({ entry }) {
   const sign = entry.amount >= 0 ? '+' : '';
   const isPositive = entry.amount >= 0;
-  const TypeIcon = entry.type === 'delivery_fee' ? Scooter :
+  const TypeIcon = entry.type === 'delivery_fee' ? Motorbike :
     entry.type === 'tip' ? Star :
     entry.type === 'bonus' ? PartyPopper :
     entry.type === 'adjustment' ? Wrench : CreditCard;

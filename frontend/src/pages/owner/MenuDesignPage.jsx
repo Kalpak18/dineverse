@@ -9,6 +9,7 @@ import { MENU_PRESETS, MENU_LAYOUTS, resolveMenuStyle, fontsHref, onColor } from
 import { ensureFontStylesheet } from '../../menuStyles/useMenuStyle';
 import { ITEM_VIEWS, ItemsBlock } from '../../components/menu/MenuItemViews';
 import { Check } from 'lucide-react';
+import { appUrl } from '../../utils/appOrigins';
 
 // Shown when the café has no dishes yet (no photos: the CSP only allows
 // images from the café's own bucket)
@@ -206,7 +207,7 @@ export default function MenuDesignPage() {
           <p className="text-sm text-gray-500 mt-1 max-w-xl">Choose how your menu looks when customers scan your QR. Your dishes, prices and orders stay the same.</p>
         </div>
         <div className="hidden lg:flex items-center gap-2">
-          {cafe?.slug && <a href={`/cafe/${cafe.slug}`} target="_blank" rel="noreferrer" className="btn-secondary text-sm">Open my menu ↗</a>}
+          {cafe?.slug && <a href={appUrl('customer', `/cafe/${cafe.slug}`)} target="_blank" rel="noreferrer" className="btn-secondary text-sm">Open my menu ↗</a>}
           <button type="button" onClick={save} disabled={!dirty || saving} className="btn-primary text-sm min-w-[140px]">
             {saving ? 'Saving…' : dirty ? 'Save design' : 'Saved'}
           </button>

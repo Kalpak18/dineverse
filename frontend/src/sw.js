@@ -6,19 +6,35 @@ import { ExpirationPlugin } from 'workbox-expiration';
 
 // A new version takes over at once instead of waiting for every tab and the
 // installed app to close (otherwise phones keep running an old build — e.g.
-// one still pointing at a server that has been switched off). main.jsx
-// reloads open pages when the new worker takes control.
+// one still pointing at a server that has been switched off). boot.jsx
+// marks the update; the app switches to it on the next screen change.
 self.skipWaiting();
 clientsClaim();
 
-// Workbox injects the precache manifest here at build time
+// One worker file serves all three apps; each address gets its own copy.
+const host = self.location.hostname;
+const APP = host.startsWith('business.') ? 'business' : host.startsWith('rider.') ? 'rider' : 'customer';
+const APP_ICON = {
+  customer: '/icons/header_logo_round_192x192.png',
+  business: '/icons/business-192.png',
+  rider:    '/icons/rider-192.png',
+}[APP];
+const APP_HOME = { customer: '/explore', business: '/owner/orders', rider: '/rider/jobs' }[APP];
+
+// Workbox injects the precache manifest here at build time (only the small
+// app manifests — see vite.config.js); screens are cached as they are used.
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-// Network-first for navigation (always get latest HTML)
+// Network-first for navigation (always get the latest HTML), but on a weak
+// connection fall back to the last copy after 4 s instead of a blank wait.
 registerRoute(
   ({ request }) => request.mode === 'navigate',
-  new NetworkFirst({ cacheName: 'pages' })
+  new NetworkFirst({
+    cacheName: 'pages',
+    networkTimeoutSeconds: 4,
+    plugins: [new ExpirationPlugin({ maxEntries: 30 })],
+  })
 );
 
 // Cache-first for hashed assets
@@ -26,7 +42,8 @@ registerRoute(
   ({ url }) => /\/assets\/.+\.(js|css|woff2?)$/.test(url.pathname),
   new CacheFirst({
     cacheName: 'assets',
-    plugins: [new ExpirationPlugin({ maxAgeSeconds: 60 * 60 * 24 * 365 })],
+    // Old builds' files drop out instead of piling up deploy after deploy
+    plugins: [new ExpirationPlugin({ maxEntries: 250, maxAgeSeconds: 60 * 60 * 24 * 365 })],
   })
 );
 
@@ -48,9 +65,9 @@ self.addEventListener('push', (event) => {
   const title   = data.title || 'DineVerse';
   const options = {
     body:    data.body || '',
-    icon:    '/icons/icon-192x192.png',
-    badge:   '/icons/icon-72x72.png',
-    data:    { url: data.url || '/owner/orders' },
+    icon:    APP_ICON,
+    badge:   '/icons/android-icon-96x96.png',
+    data:    { url: data.url || APP_HOME },
     vibrate: [200, 100, 200],
     tag:     data.tag || 'dineverse-notification',
     renotify: true,
@@ -61,7 +78,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || '/owner/orders';
+  const url = event.notification.data?.url || APP_HOME;
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {

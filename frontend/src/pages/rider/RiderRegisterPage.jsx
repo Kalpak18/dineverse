@@ -165,7 +165,7 @@ export default function RiderRegisterPage() {
 
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-orange-500 text-white mb-4 shadow-xl"><Scooter className="w-8 h-8" /></div>
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-orange-500 text-white mb-4 shadow-xl"><Motorbike className="w-8 h-8" /></div>
           <h1 className="text-2xl font-black text-gray-900">Join DineVerse Rider</h1>
           <p className="text-sm text-gray-500 mt-1">Deliver food. Earn on your schedule.</p>
         </div>

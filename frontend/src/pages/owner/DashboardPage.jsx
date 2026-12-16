@@ -8,6 +8,7 @@ import { STATUS_CONFIG } from '../../constants/statusConfig';
 import { fmtToken, fmtCurrency } from '../../utils/formatters';
 import toast from 'react-hot-toast';
 import { AlertTriangle, Armchair, BookOpen, Check, ChefHat, CircleCheck, ClipboardList, Hourglass, Info, MapPin, Palette, Power, Rocket, Star, Utensils, Wallet, X } from 'lucide-react';
+import { appUrl } from '../../utils/appOrigins';
 
 
 // Onboarding steps — shown inline on dashboard until dismissed
@@ -95,7 +96,7 @@ export default function DashboardPage() {
 
   if (loading) return <DashboardSkeleton />;
 
-  const cafeUrl = `${window.location.origin}/cafe/${cafe?.slug}`;
+  const cafeUrl = appUrl('customer', `/cafe/${cafe?.slug}`);
 
   return (
     <>

@@ -77,7 +77,7 @@ async function login(email) {
 // Put a logged-in session into a page's localStorage (like the app does)
 async function signIn(page, email) {
   const session = await login(email);
-  await page.goto('/');
+  await page.goto('/owner/login'); // the Business app's address keeps the staff login
   await page.evaluate((s) => {
     localStorage.setItem('dineverse_token', s.token);
     localStorage.setItem('dineverse_refresh_token', s.refreshToken);

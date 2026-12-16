@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import DineLogo from '../../components/DineLogo';
 import PasswordInput from '../../components/PasswordInput';
 import { ClipboardPen } from 'lucide-react';
+import { appUrl } from '../../utils/appOrigins';
 
 // Accepts email or phone (10-digit or +91 prefixed)
 function isValidIdentifier(val) {
@@ -82,9 +83,9 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-brand-50 to-orange-100 flex items-center justify-center px-4">
-      <Link to="/" className="fixed top-4 left-4 z-50">
+      <a href={appUrl('customer', '/')} className="fixed top-4 left-4 z-50" aria-label="DineVerse home">
         <img src="/icons/header_logo_round_192x192.png" alt="DineVerse" className="w-9 h-9 rounded-full shadow-sm" />
-      </Link>
+      </a>
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="flex justify-center mb-3">

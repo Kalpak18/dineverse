@@ -2,6 +2,27 @@
 // sound muted, a fake GPS position in Pune (near the seeded cafés).
 const base = require('@playwright/test');
 
+// Three apps on three addresses, as in production (see frontend/src/utils/appOrigins.js):
+//   customer → localhost:PORT, business → business.localhost:PORT, rider → rider.localhost:PORT
+// Tests keep writing page.goto('/owner/orders'); it opens on the right address.
+const PORT = Number(process.env.E2E_WEB_PORT || 4610);
+const ORIGIN = {
+  business: `http://business.localhost:${PORT}`,
+  rider: `http://rider.localhost:${PORT}`,
+};
+function appFor(path) {
+  if (/^\/(owner|admin)(\/|$|\?)/.test(path)) return 'business';
+  if (/^\/(rider|driver)(\/|$|\?)/.test(path)) return 'rider';
+  return null;
+}
+function routeGoto(page) {
+  const goto = page.goto.bind(page);
+  page.goto = (url, opts) => {
+    const app = typeof url === 'string' && url.startsWith('/') ? appFor(url) : null;
+    return goto(app ? `${ORIGIN[app]}${url}` : url, opts);
+  };
+}
+
 const test = base.test.extend({
   context: async ({ context }, use) => {
     await context.grantPermissions(['geolocation']);
@@ -13,8 +34,10 @@ const test = base.test.extend({
         localStorage.setItem('dv_sound', 'off');
       } catch { /* opaque origin */ }
     });
+    context.pages().forEach(routeGoto);
+    context.on('page', routeGoto);
     await use(context);
   },
 });
 
-module.exports = { test, expect: base.expect };
+module.exports = { test, expect: base.expect, ORIGIN };

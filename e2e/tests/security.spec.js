@@ -133,7 +133,7 @@ test('forged or tampered sessions are thrown out to the login page', async ({ pa
   };
   for (const [label, token] of Object.entries(forgeries)) {
     expect((await api('GET', '/orders', { token })).status, label).toBe(401);
-    await page.goto('/');
+    await page.goto('/owner/login');
     await page.evaluate(({ token, cafe }) => {
       localStorage.setItem('dineverse_token', token);
       localStorage.setItem('dineverse_refresh_token', 'forged-refresh');

@@ -53,10 +53,11 @@ const server = http.createServer(app);
 // Supports comma-separated CLIENT_URL for multiple origins
 // Allows localhost for development, Vercel for staging, and custom domains for production
 const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173,http://localhost:3000';
-const allowedOrigins = clientUrl
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean); // Remove empty strings
+const allowedOrigins = [...new Set([
+  ...clientUrl.split(',').map((o) => o.trim()).filter(Boolean),
+  // The customer, business and rider apps (www / business. / rider.)
+  ...require('./utils/appUrl').appOrigins(),
+])];
 
 // Vercel deployments of THIS project only — any stranger can deploy to
 // *.vercel.app. Preview URLs look like dineverse-<hash>-<team>.vercel.app;

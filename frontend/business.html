@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+  <head>
+    <meta charset="UTF-8" />
+
+    <!-- Viewport -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <!-- SEO -->
+    <title>DineVerse Business — Orders, Kitchen & Billing</title>
+    <meta name="description" content="Run your café: live orders, kitchen display, billing and staff." />
+    <meta name="robots" content="noindex, nofollow" />
+
+    <!-- Theme -->
+    <meta name="theme-color" content="#111827" />
+    <meta name="color-scheme" content="light" />
+
+    <!-- Performance -->
+    <link rel="dns-prefetch" href="//checkout.razorpay.com" />
+    <link rel="dns-prefetch" href="//fonts.googleapis.com" />
+    <link rel="dns-prefetch" href="//fonts.gstatic.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+    <!-- PWA / Mobile -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="DV Business" />
+    <meta name="application-name" content="DV Business" />
+
+    <!-- Favicons — ordered: ico fallback first, best quality last (browsers pick last best match) -->
+    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/business-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/business-192.png" />
+    <!-- <link rel="icon" type="image/svg+xml" href="/favicon.svg" /> -->
+
+    <!-- Apple -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/business-180.png" />
+
+    <!-- Windows -->
+    <meta name="msapplication-TileImage" content="/icons/business-192.png" />
+    <meta name="msapplication-TileColor" content="#111827" />
+
+    <!-- Manifest -->
+    <link rel="manifest" href="/business.webmanifest" />
+
+    <!-- Fonts: preconnect so the handshake is done before the CSS fires -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Only load Poppins for logo wordmark — tiny subset, non-render-blocking with display=swap -->
+    <!-- The stylesheet itself is added by src/boot.jsx (an inline onload swap
+         would be blocked by the CSP, which has no 'unsafe-inline' scripts) -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Poppins:wght@900&display=swap" />
+    <noscript>
+      <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@900&display=swap" rel="stylesheet" />
+    </noscript>
+
+    <!-- Misc -->
+    <meta name="format-detection" content="telephone=no" />
+  </head>
+
+  <body>
+    <div id="root"></div>
+
+    <!-- App -->
+    <script type="module" src="/src/entries/business.jsx"></script>
+  </body>
+</html>

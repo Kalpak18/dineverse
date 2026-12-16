@@ -166,7 +166,7 @@ test('admin adds an accessory and the owner sees it; kitchen staff cannot open t
     [`admin-${Date.now()}-${Math.random()}@t.com`]
   );
   const name = `E2E Printer ${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  await page.goto('/');
+  await page.goto('/admin/login');
   await page.evaluate((t) => localStorage.setItem('dineverse_admin_token', t), adminToken(dev.id));
   await page.goto('/admin/accessories');
   await page.getByRole('button', { name: '+ Add accessory' }).click();

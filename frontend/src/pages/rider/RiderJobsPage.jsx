@@ -11,22 +11,19 @@ import { getApiError } from '../../utils/apiError';
 import { fmtCurrency } from '../../utils/formatters';
 import DeliveryMap from '../../components/DeliveryMap';
 import { playNotificationSound } from '../../hooks/useSocketIO';
-import {
-  ClipboardList, Package, Scooter, CheckCircle2, XCircle, Check, ChefHat, Navigation, Phone,
-  Home, StickyNote, Banknote, AlertTriangle, Search, ShoppingBag, Wallet, User, MapPin,
-} from 'lucide-react';
+import { ClipboardList, Package, CheckCircle2, XCircle, Check, ChefHat, Navigation, Phone, Home, StickyNote, Banknote, AlertTriangle, Search, ShoppingBag, Wallet, User, MapPin, Motorbike } from 'lucide-react';
 
 const STATUS_LABELS = {
   assigned:        { label: 'Assigned',    color: 'bg-yellow-100 text-yellow-700', icon: ClipboardList },
   picked_up:       { label: 'Picked up',   color: 'bg-blue-100 text-blue-700',     icon: Package },
-  out_for_delivery:{ label: 'On the way',  color: 'bg-purple-100 text-purple-700', icon: Scooter },
+  out_for_delivery:{ label: 'On the way',  color: 'bg-purple-100 text-purple-700', icon: Motorbike },
   delivered:       { label: 'Delivered',   color: 'bg-green-100 text-green-700',   icon: CheckCircle2 },
   failed:          { label: 'Failed',      color: 'bg-red-100 text-red-700',       icon: XCircle },
 };
 
 const NEXT_STATUS = {
   assigned:         { next: 'picked_up',        label: 'Mark Picked Up',   icon: Check },
-  picked_up:        { next: 'out_for_delivery', label: 'Out for Delivery', icon: Scooter },
+  picked_up:        { next: 'out_for_delivery', label: 'Out for Delivery', icon: Motorbike },
   out_for_delivery: { next: 'delivered',        label: 'Mark Delivered',   icon: CheckCircle2 },
 };
 
@@ -309,7 +306,7 @@ export default function RiderJobsPage() {
           <>
             {jobs.length === 0 ? (
               <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center mt-4">
-                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center"><Scooter className="w-7 h-7" /></div>
+                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center"><Motorbike className="w-7 h-7" /></div>
                 <p className="font-bold text-gray-700">No active deliveries</p>
                 {independent ? (<>
                   <p className="text-xs text-gray-400 mt-1 mb-4">Browse nearby orders and accept one to get started</p>
@@ -526,7 +523,7 @@ export default function RiderJobsPage() {
                       </div>
                       {order.delivery_fee > 0 && (
                         <div className="flex items-center gap-1 text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
-                          <Scooter className="w-3.5 h-3.5" /><span>+{fmt(order.delivery_fee)}</span>
+                          <Motorbike className="w-3.5 h-3.5" /><span>+{fmt(order.delivery_fee)}</span>
                         </div>
                       )}
                       {order.payment_mode === 'cash' && (

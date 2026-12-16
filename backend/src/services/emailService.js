@@ -5,6 +5,7 @@
  */
 const https = require('https');
 const logger = require('../utils/logger');
+const { riderUrl } = require('../utils/appUrl');
 
 const SENDER_NAME  = 'DineVerse';
 const SENDER_EMAIL = process.env.RESEND_SENDER_EMAIL || 'noreply@dine-verse.com';
@@ -128,7 +129,7 @@ exports.sendRiderWelcomeEmail = async (toEmail, riderName) => {
       </div>
 
       <div style="text-align:center;margin-bottom:28px">
-        <a href="https://www.dine-verse.com/rider/jobs"
+        <a href="${riderUrl()}/rider/jobs"
            style="display:inline-block;background:#f97316;color:#ffffff;font-weight:700;font-size:14px;padding:14px 32px;border-radius:12px;text-decoration:none">
           Open Rider Dashboard →
         </a>
@@ -164,7 +165,7 @@ exports.sendRiderInviteEmail = async (toEmail, riderName, cafeName, ownerName) =
           To start accepting deliveries from <strong>${cafeName}</strong>:
         </p>
         <ol style="margin:0;padding-left:20px;font-size:13px;color:#374151;line-height:1.8">
-          <li>Open the DineVerse Rider app at <strong>dine-verse.com/rider/login</strong></li>
+          <li>Open the DineVerse Rider app at <strong>${riderUrl().replace(/^https?:\/\//, '')}/rider/login</strong></li>
           <li>Enter <strong>${toEmail}</strong></li>
           <li>Enter the 6-digit code sent to your email</li>
           <li>You're in — deliveries from ${cafeName} will appear in your dashboard</li>
@@ -172,7 +173,7 @@ exports.sendRiderInviteEmail = async (toEmail, riderName, cafeName, ownerName) =
       </div>
 
       <div style="text-align:center;margin-bottom:28px">
-        <a href="https://www.dine-verse.com/rider/login"
+        <a href="${riderUrl()}/rider/login"
            style="display:inline-block;background:#f97316;color:#ffffff;font-weight:700;font-size:14px;padding:14px 32px;border-radius:12px;text-decoration:none">
           Log in to Rider App →
         </a>

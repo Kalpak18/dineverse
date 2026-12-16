@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { updateDriverLocation, getDriverOrderInfo } from '../../services/api';
 import DeliveryMap from '../../components/DeliveryMap';
-import { Hourglass, ClipboardList, Package, Scooter, CheckCircle2, XCircle, Ban, StickyNote, Navigation, Phone, MapPin } from 'lucide-react';
+import { Hourglass, ClipboardList, Package, CheckCircle2, XCircle, Ban, StickyNote, Navigation, Phone, MapPin, Motorbike } from 'lucide-react';
 
 const PING_INTERVAL_MS = 10_000;
 
@@ -10,7 +10,7 @@ const STATUS_CONFIG = {
   pending:          { label: 'Pending',         color: 'bg-gray-100 text-gray-600',    icon: Hourglass },
   assigned:         { label: 'Assigned',         color: 'bg-yellow-100 text-yellow-700', icon: ClipboardList },
   picked_up:        { label: 'Picked Up',        color: 'bg-blue-100 text-blue-700',    icon: Package },
-  out_for_delivery: { label: 'Out for Delivery', color: 'bg-purple-100 text-purple-700', icon: Scooter },
+  out_for_delivery: { label: 'Out for Delivery', color: 'bg-purple-100 text-purple-700', icon: Motorbike },
   delivered:        { label: 'Delivered',        color: 'bg-green-100 text-green-700',  icon: CheckCircle2 },
   failed:           { label: 'Failed',           color: 'bg-red-100 text-red-700',      icon: XCircle },
 };

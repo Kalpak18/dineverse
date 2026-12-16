@@ -12,6 +12,7 @@ import MapPicker from '../../components/MapPicker';
 import toast from 'react-hot-toast';
 import { updateReviewLink } from '../../services/api';
 import { AlertTriangle, Bell, Bike, Check, KeyRound, Lock, Mail, Package, Phone, Shuffle, Smartphone, Volume2, X } from 'lucide-react';
+import { appUrl } from '../../utils/appOrigins';
 
 const toSlug = (str) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
 
@@ -357,7 +358,7 @@ export default function ProfilePage() {
           <div>
             <label className="label">Your Public URL</label>
             <div className="input bg-gray-50 text-gray-500 select-all text-sm">
-              {window.location.origin}/cafe/{cafe?.slug}
+              {appUrl('customer', `/cafe/${cafe?.slug}`)}
             </div>
           </div>
 

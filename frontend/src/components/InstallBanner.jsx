@@ -2,11 +2,16 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 
-// Only where people are browsing — never on top of ordering, paying or
-// staff screens (it was covering Place Order / Pay / menu items on phones).
-const SHOW_ON = [/^\/$/, /^\/explore\/?$/, /^\/cafe\/[^/]+\/?$/];
+// Customers: only where people are browsing — never on top of ordering,
+// paying or staff screens (it was covering Place Order / Pay on phones).
+const CUSTOMER_SHOW_ON = [/^\/$/, /^\/explore\/?$/, /^\/cafe\/[^/]+\/?$/];
 
-export default function InstallBanner() {
+export default function InstallBanner({
+  showOn = CUSTOMER_SHOW_ON,
+  appName = 'DineVerse',
+  icon = '/icons/header_logo_round_192x192.png',
+  hint = 'Add to home screen for the best experience',
+}) {
   const { pathname } = useLocation();
   const [prompt, setPrompt] = useState(null);
   const [dismissed, setDismissed] = useState(false);
@@ -29,7 +34,7 @@ export default function InstallBanner() {
 
   // Already installed or dismissed this session
   if (isInStandaloneMode || dismissed) return null;
-  if (!SHOW_ON.some((re) => re.test(pathname))) return null;
+  if (!showOn.some((re) => re.test(pathname))) return null;
   // Android: wait for the browser event
   if (!isIos && !prompt) return null;
 
@@ -46,13 +51,13 @@ export default function InstallBanner() {
   return (
     <div className="fixed z-50 bottom-20 right-3 md:bottom-6 md:right-6 w-72 max-w-[calc(100vw-1.5rem)]">
       <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 p-3 flex items-center gap-3">
-        <img src="/icons/header_logo_round_192x192.png" alt="DineVerse" className="w-10 h-10 rounded-xl shrink-0" />
+        <img src={icon} alt="" className="w-10 h-10 rounded-xl shrink-0" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900 leading-tight">Install DineVerse</p>
+          <p className="text-sm font-semibold text-gray-900 leading-tight">Install {appName}</p>
           {isIos ? (
             <p className="text-[11px] text-gray-500 mt-0.5 leading-tight">Tap Share → Add to Home Screen</p>
           ) : (
-            <p className="text-[11px] text-gray-500 mt-0.5 leading-tight">Add to home screen for the best experience</p>
+            <p className="text-[11px] text-gray-500 mt-0.5 leading-tight">{hint}</p>
           )}
         </div>
         {!isIos && (

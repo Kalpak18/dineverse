@@ -16,12 +16,13 @@ import SOCKET_URL from '../../utils/socketUrl';
 import { ownerSocketAuth } from '../../utils/socketAuth';
 import { fmtCurrency } from '../../utils/formatters';
 import { printTableCards } from '../../utils/printTableCards';
+import { appUrl } from '../../utils/appOrigins';
 
 
 // The QR carries the table's secret token (t=). Orders placed through it are
 // "verified" for this table; a typed table number is held for staff to confirm.
 const tableQrUrl = (slug, table) =>
-  `${window.location.origin}/cafe/${slug}?table=${encodeURIComponent(table.label)}&t=${table.qr_token}`;
+  appUrl('customer', `/cafe/${slug}?table=${encodeURIComponent(table.label)}&t=${table.qr_token}`);
 
 function QRModal({ table, slug, onClose, onRotated }) {
   const canvasRef = useRef(null);

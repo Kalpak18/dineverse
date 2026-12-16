@@ -4,12 +4,12 @@
 // Print → "Save as PDF" gives the PDF to send to a print shop.
 import { printNow } from './printWindow';
 import { qrSvg } from './upiPay';
+import { customerHostLabel } from './appOrigins';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export function tableCardsHtml({ cafe, tables, urlFor }) {
-  const host = window.location.host.replace(/^www\./, '');
-  const short = `${host}/cafe/${cafe?.slug || ''}`;
+  const short = `${customerHostLabel()}/cafe/${cafe?.slug || ''}`;
   const cards = tables.map((t) => `
     <section class="card">
       ${cafe?.logo_url ? `<img class="logo" src="${esc(cafe.logo_url)}" alt="" />` : ''}

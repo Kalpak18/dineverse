@@ -57,7 +57,7 @@ module.exports = async () => {
       PORT: String(apiPort),
       DATABASE_URL: dbUrl,
       JWT_SECRET: jwtSecret,
-      CLIENT_URL: `http://localhost:${webPort}`,
+      CLIENT_URL: [`http://localhost:${webPort}`, `http://business.localhost:${webPort}`, `http://rider.localhost:${webPort}`].join(','),
       RAZORPAY_KEY_ID: 'rzp_test_e2e',
       RAZORPAY_KEY_SECRET: 'rzp_e2e_secret',
       RAZORPAY_WEBHOOK_SECRET: 'rzp_e2e_webhook',

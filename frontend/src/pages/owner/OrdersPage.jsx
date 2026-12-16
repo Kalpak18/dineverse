@@ -16,11 +16,7 @@ import DeliveryMap from '../../components/DeliveryMap';
 import PageHint from '../../components/PageHint';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
-import {
-  Search, X, MessageCircle, ClipboardList, CreditCard, Receipt, UtensilsCrossed, Clock, Scooter, Package, Rocket,
-  CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell,
-  Smartphone, Divide, Truck, StickyNote,
-} from 'lucide-react';
+import { Search, X, MessageCircle, ClipboardList, CreditCard, Receipt, UtensilsCrossed, Clock, Package, Rocket, CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell, Smartphone, Divide, Truck, StickyNote, Motorbike } from 'lucide-react';
 import { STATUS_CONFIG, getNextStatus, getActionLabel } from '../../constants/statusConfig';
 import { fmtToken, fmtCurrency, fmtTime, fmtDateTime } from '../../utils/formatters';
 import { printBill, printReceiptCounted } from '../../utils/printBill';
@@ -33,6 +29,7 @@ import { announceNewOrder } from '../../utils/voiceAlerts';
 import UpiPayQR from '../../components/UpiPayQR';
 import { tableName } from '../../utils/tableName';
 import { feeLabel } from '../../utils/billDisplay';
+import { appUrl } from '../../utils/appOrigins';
 
 const QUICK_REASONS = [
   'Item(s) out of stock',
@@ -716,7 +713,7 @@ export default function OrdersPage() {
 
 const DELIVERY_STATUS_STEPS = [
   { key: 'pending',          label: 'Pending',         icon: Clock },
-  { key: 'assigned',         label: 'Rider Assigned',  icon: Scooter },
+  { key: 'assigned',         label: 'Rider Assigned',  icon: Motorbike },
   { key: 'picked_up',        label: 'Picked Up',       icon: Package },
   { key: 'out_for_delivery', label: 'On the Way',      icon: Rocket },
   { key: 'delivered',        label: 'Delivered',       icon: CircleCheck },
@@ -834,7 +831,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
       {/* Rider info */}
       {order.driver_name && (
         <div className="flex items-center gap-2 text-xs text-gray-600 bg-gray-50 rounded-lg px-3 py-2">
-          <Scooter className="w-4 h-4 flex-shrink-0 text-gray-500" />
+          <Motorbike className="w-4 h-4 flex-shrink-0 text-gray-500" />
           <span className="font-medium">{order.driver_name}</span>
           {order.driver_phone && <a href={`tel:${order.driver_phone}`} className="text-brand-500 underline">{order.driver_phone}</a>}
         </div>
@@ -871,7 +868,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
             {!showAssign ? (
               <button onClick={() => setShowAssign(true)}
                 className="w-full py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5">
-                <Scooter className="w-3.5 h-3.5" />Assign Rider
+                <Motorbike className="w-3.5 h-3.5" />Assign Rider
               </button>
             ) : (
               <div className="space-y-2 border border-gray-200 rounded-xl p-3">
@@ -936,7 +933,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
         {order.delivery_token && (
           <button
             onClick={() => {
-              const url = `${window.location.origin}/driver/${order.id}/${order.delivery_token}`;
+              const url = appUrl('rider', `/driver/${order.id}/${order.delivery_token}`);
               navigator.clipboard.writeText(url).then(() => toast.success('Driver link copied!'), () => toast.error('Copy failed'));
             }}
             className="w-full py-1.5 rounded-xl border border-gray-200 text-gray-500 text-xs font-medium hover:bg-gray-50 transition-colors inline-flex items-center justify-center gap-1.5"

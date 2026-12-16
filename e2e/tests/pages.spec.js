@@ -87,7 +87,7 @@ test('admin screens', async ({ page }) => {
     `INSERT INTO developers (name, email, password_hash) VALUES ('E2E Admin', $1, 'x') RETURNING id`,
     [`admin-${Date.now()}-${Math.random()}@t.com`]
   );
-  await page.goto('/');
+  await page.goto('/admin/login');
   await page.evaluate((t) => localStorage.setItem('dineverse_admin_token', t), adminToken(dev.id));
   const bad = [];
   for (const p of ['dashboard', 'cafes', 'revenue', 'tickets', 'analytics', 'offers', 'settings']) {

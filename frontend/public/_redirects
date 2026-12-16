@@ -1,3 +1,6 @@
-# Cloudflare Pages: every app route is handled by the React router.
+# Cloudflare Pages (backup host only): serves just the customer app.
+# The Business and Rider apps (business. / rider.) need vercel.json's
+# host-based routing — see frontend/vercel.json.
+# Every customer route is handled by the React router.
 # (dine-verse.com → www is a Cloudflare "Redirect Rule", not set here.)
 /*    /index.html   200

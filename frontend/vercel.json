@@ -10,12 +10,296 @@
       ],
       "destination": "https://www.dine-verse.com/:path*",
       "permanent": true
+    },
+    {
+      "source": "/owner/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.dine-verse.com"
+        }
+      ],
+      "destination": "https://business.dine-verse.com/owner/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.dine-verse.com"
+        }
+      ],
+      "destination": "https://business.dine-verse.com/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/rider/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.dine-verse.com"
+        }
+      ],
+      "destination": "https://rider.dine-verse.com/rider/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/driver/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.dine-verse.com"
+        }
+      ],
+      "destination": "https://rider.dine-verse.com/driver/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/business.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.dine-verse.com"
+        }
+      ],
+      "destination": "https://business.dine-verse.com/owner",
+      "permanent": false
+    },
+    {
+      "source": "/rider.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.dine-verse.com"
+        }
+      ],
+      "destination": "https://rider.dine-verse.com/rider/jobs",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "/owner",
+      "permanent": false
+    },
+    {
+      "source": "/cafe/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/cafe/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/restaurants/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/restaurants/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/explore/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/explore/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/account/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/account/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/map/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/map/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/scan/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/scan/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/rider/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "https://rider.dine-verse.com/rider/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/driver/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "https://rider.dine-verse.com/driver/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "/rider/jobs",
+      "permanent": false
+    },
+    {
+      "source": "/cafe/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/cafe/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/restaurants/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/restaurants/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/explore/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/explore/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/account/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/account/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/map/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/map/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/scan/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "https://www.dine-verse.com/scan/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/owner/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "https://business.dine-verse.com/owner/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "https://business.dine-verse.com/admin/:path*",
+      "permanent": false
     }
   ],
   "rewrites": [
     {
       "source": "/api/(.*)",
       "destination": "https://api.dine-verse.com/api/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "business.dine-verse.com"
+        }
+      ],
+      "destination": "/business.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.dine-verse.com"
+        }
+      ],
+      "destination": "/rider.html"
     },
     {
       "source": "/(.*)",

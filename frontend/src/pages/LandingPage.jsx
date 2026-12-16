@@ -1,6 +1,7 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import DineLogo from '../components/DineLogo';
+import { appUrl } from '../utils/appOrigins';
 import {
   Star, Lock, Receipt, Smartphone, Zap, Check, Flame, Bell, BellRing, CheckCircle2, ClipboardX,
   TrendingDown, User, Store, QrCode, UtensilsCrossed, Rocket, ClipboardList, Printer, TrendingUp,
@@ -186,6 +187,9 @@ function TestimonialsSection() {
   );
 }
 
+// Café owners sign up and sign in on the Business app
+const goBusiness = (path) => { window.location.href = appUrl('business', path); };
+
 export default function LandingPage() {
   const navigate = useNavigate();
 
@@ -202,10 +206,10 @@ export default function LandingPage() {
             <a href="#help"         className="hover:text-brand-600 transition-colors">Help</a>
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={() => navigate('/owner/login')} className="text-sm text-gray-600 hover:text-gray-900 font-medium">
+            <button onClick={() => goBusiness('/owner/login')} className="text-sm text-gray-600 hover:text-gray-900 font-medium">
               Login
             </button>
-            <button onClick={() => navigate('/owner/register')} className="text-sm bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+            <button onClick={() => goBusiness('/owner/register')} className="text-sm bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">
               Start Free
             </button>
           </div>
@@ -229,7 +233,7 @@ export default function LandingPage() {
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
               <button
-                onClick={() => navigate('/owner/register')}
+                onClick={() => goBusiness('/owner/register')}
                 className="px-7 py-3.5 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl text-base transition-colors shadow-lg shadow-brand-200"
               >
                 Start 30-Day Free Trial
@@ -568,7 +572,7 @@ export default function LandingPage() {
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button
-              onClick={() => navigate('/owner/register')}
+              onClick={() => goBusiness('/owner/register')}
               className="px-8 py-4 bg-white hover:bg-gray-50 text-brand-600 font-bold rounded-xl transition-colors shadow-lg"
             >
               Start Free Trial — No Card Needed
@@ -610,7 +614,7 @@ export default function LandingPage() {
               <p className="font-semibold text-white text-sm mb-3">Contact</p>
               <ul className="space-y-2 text-sm">
                 <li><a href="mailto:hello@dine-verse.com" className="hover:text-white transition-colors">hello@dine-verse.com</a></li>
-                <li><button onClick={() => navigate('/owner/login')} className="hover:text-white transition-colors">Owner Login</button></li>
+                <li><button onClick={() => goBusiness('/owner/login')} className="hover:text-white transition-colors">Owner Login</button></li>
               </ul>
             </div>
           </div>

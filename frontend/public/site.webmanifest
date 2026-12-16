@@ -1,8 +1,8 @@
 {
   "name": "DineVerse",
   "short_name": "DineVerse",
-  "description": "Order food, book tables, and track your orders.",
-  "start_url": "/",
+  "description": "Scan, order and track food at caf\u00e9s near you.",
+  "start_url": "/explore",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#f97316",
@@ -30,5 +30,11 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "id": "/",
+  "scope": "/",
+  "categories": [
+    "food",
+    "lifestyle"
   ]
 }
