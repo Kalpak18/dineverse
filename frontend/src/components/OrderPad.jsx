@@ -11,7 +11,9 @@ import { tableName } from '../utils/tableName';
 // Priced by the server exactly like a customer order.
 //   addTo: the order to add items to (omit for a new order)
 //   onPlaced(order, { pay }) — pay: staff chose "Place & take payment"
-export default function OrderPad({ addTo = null, onClose, onPlaced }) {
+// floor: the waiter screen — starts on dine-in and only sends to the kitchen
+// (payment stays at the till)
+export default function OrderPad({ addTo = null, onClose, onPlaced, floor = false }) {
   const { cafe } = useAuth();
   const c = (n) => fmtCurrency(n, cafe?.currency);
   const [menu, setMenu] = useState(null);
@@ -19,7 +21,7 @@ export default function OrderPad({ addTo = null, onClose, onPlaced }) {
   const [catId, setCatId] = useState('all');
   const [lines, setLines] = useState([]); // { key, item, variant, mods, unitPrice, qty }
   const [optionsFor, setOptionsFor] = useState(null); // { item, groups, variants }
-  const [orderType, setOrderType] = useState('takeaway');
+  const [orderType, setOrderType] = useState(floor ? 'dine-in' : 'takeaway');
   const [areas, setAreas] = useState(null);
   const [tableId, setTableId] = useState('');
   const [name, setName] = useState('');
@@ -97,7 +99,7 @@ export default function OrderPad({ addTo = null, onClose, onPlaced }) {
     for (let attempt = 0; ; attempt++) {
       try {
         const { data } = addTo ? await addItemsToOrder(addTo.id, body) : await createStaffOrder(body);
-        toast.success(addTo ? `Added to ${fmtToken(addTo.daily_order_number, addTo.order_type)} — sent to the kitchen` : 'Order placed — sent to the kitchen');
+        toast.success(addTo ? `Added to ${addTo.order_type === 'dine-in' ? tableName(addTo.table_number) : fmtToken(addTo.daily_order_number, addTo.order_type)} — sent to the kitchen` : 'Order placed — sent to the kitchen');
         onPlaced?.(data.order, { pay });
         return;
       } catch (err) {
@@ -115,7 +117,7 @@ export default function OrderPad({ addTo = null, onClose, onPlaced }) {
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true"
       aria-label={addTo ? 'Add items' : 'New order'}>
-      <div className="bg-white w-full sm:max-w-3xl h-[100dvh] sm:h-[90vh] sm:rounded-2xl flex flex-col overflow-hidden">
+      <div className="bg-white text-gray-900 w-full sm:max-w-3xl h-[100dvh] sm:h-[90vh] sm:rounded-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <div className="min-w-0">
@@ -217,15 +219,15 @@ export default function OrderPad({ addTo = null, onClose, onPlaced }) {
             <span className="text-gray-600">{count} item{count === 1 ? '' : 's'} · {c(total)}</span>
             <span className="text-[11px] text-gray-400">Tax &amp; charges are added on the bill</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid gap-2 ${floor ? 'grid-cols-1' : 'grid-cols-2'}`}>
             <button type="button" disabled={!lines.length || placing} onClick={() => place(false)}
               className="min-h-[48px] rounded-xl bg-gray-900 text-white font-bold disabled:opacity-40">
-              {placing ? 'Placing…' : addTo ? 'Send to kitchen' : 'Place order'}
+              {placing ? 'Placing…' : addTo || floor ? 'Send to kitchen' : 'Place order'}
             </button>
-            <button type="button" disabled={!lines.length || placing} onClick={() => place(true)}
+            {!floor && <button type="button" disabled={!lines.length || placing} onClick={() => place(true)}
               className="min-h-[48px] rounded-xl bg-green-600 text-white font-bold disabled:opacity-40">
               {addTo ? 'Send & take payment' : 'Place & take payment'}
-            </button>
+            </button>}
           </div>
         </div>
       </div>
@@ -262,7 +264,7 @@ function OptionSheet({ item, groups, variants, c, onClose, onAdd }) {
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={`${item.name} options`}>
-      <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl max-h-[85dvh] flex flex-col">
+      <div className="bg-white text-gray-900 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl max-h-[85dvh] flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <h3 className="font-bold">{item.name}</h3>
           <button type="button" onClick={onClose} aria-label="Close" className="min-w-[44px] min-h-[44px] text-2xl text-gray-500">×</button>

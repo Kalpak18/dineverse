@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import { TableStatusBadge, TableConfirmButton } from '../../components/TableConfirm';
 import ServiceRequestsPanel from '../../components/ServiceRequestsPanel';
 import { tableName } from '../../utils/tableName';
+import OrderPad from '../../components/OrderPad';
 
 const ACTIVE_STATUSES = ['pending', 'confirmed', 'preparing', 'ready'];
 const OVERDUE_MS = 25 * 60 * 1000;
@@ -39,6 +40,9 @@ export default function WaiterPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [serving, setServing] = useState({});
+  // Order pad: null | { addTo?: order } — the waiter takes an order at the table
+  const [pad, setPad] = useState(null);
+  const placedAt = useRef(0);
   const now = useTimer();
 
   const latest = useLatestRequest();
@@ -85,7 +89,7 @@ export default function WaiterPage() {
       setOrders((prev) => (prev.some((o) => o.id === order.id)
         ? prev.map((o) => o.id === order.id ? { ...o, ...order } : o)
         : [order, ...prev]));
-      if (!exists) {
+      if (!exists && Date.now() - placedAt.current > 4000) {
         // Quiet, merged note at the bottom: new orders go to the kitchen first,
         // and a rush used to stack a pop-up per order over the header
         burst.current.fresh += 1;
@@ -203,6 +207,9 @@ export default function WaiterPage() {
               {inKitchenOrders.length} in kitchen
             </span>
           )}
+          <button type="button" onClick={() => setPad({})} className="min-h-[40px] px-3 rounded-lg text-sm font-bold bg-brand-500 hover:bg-brand-600 text-white touch-manipulation">
+            ＋ Take order
+          </button>
           <button onClick={fetchOrders} aria-label="Refresh" className="w-10 h-10 rounded-lg text-base font-medium bg-gray-800 text-gray-300 hover:bg-gray-700 transition-colors touch-manipulation">
             ↻
           </button>
@@ -216,6 +223,7 @@ export default function WaiterPage() {
           <span className="text-6xl mb-4 opacity-20">🍽️</span>
           <p className="text-lg font-medium text-gray-500">All clear — no active orders</p>
           <p className="text-sm text-gray-600 mt-1">Orders appear here as soon as they come in.</p>
+          <button type="button" onClick={() => setPad({})} className="mt-5 min-h-[48px] px-6 rounded-xl bg-brand-500 text-white font-bold">＋ Take an order</button>
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-5">
@@ -246,10 +254,12 @@ export default function WaiterPage() {
                       <div className="flex items-center gap-2 mb-3">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-gray-300 truncate">
-                            {order.customer_name}{order.customer_name && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
+                            {order.added_to_order_id ? '＋ More items' : order.customer_name}{(order.added_to_order_id || order.customer_name) && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
                           </p>
                           <TableStatusBadge order={order} dark />
                         </div>
+                        <button type="button" onClick={() => setPad({ addTo: order })} aria-label={`Add items to ${placeOf(order)}`}
+                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation">＋ Items</button>
                         <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
                       </div>
 
@@ -309,10 +319,12 @@ export default function WaiterPage() {
                       <div className="flex items-center gap-2 mb-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-gray-300 truncate">
-                            {order.customer_name}{order.customer_name && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
+                            {order.added_to_order_id ? '＋ More items' : order.customer_name}{(order.added_to_order_id || order.customer_name) && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
                           </p>
                           <TableStatusBadge order={order} dark />
                         </div>
+                        <button type="button" onClick={() => setPad({ addTo: order })} aria-label={`Add items to ${placeOf(order)}`}
+                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation">＋ Items</button>
                         <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
                       </div>
 
@@ -379,10 +391,12 @@ export default function WaiterPage() {
                       <div className="flex items-center gap-2 mb-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-gray-400 truncate">
-                            {order.customer_name}{order.customer_name && ' · '}<span className="text-xs text-gray-600">{fmtTime(order.created_at)}</span>
+                            {order.added_to_order_id ? '＋ More items' : order.customer_name}{(order.added_to_order_id || order.customer_name) && ' · '}<span className="text-xs text-gray-600">{fmtTime(order.created_at)}</span>
                           </p>
                           <TableStatusBadge order={order} dark />
                         </div>
+                        <button type="button" onClick={() => setPad({ addTo: order })} aria-label={`Add items to ${placeOf(order)}`}
+                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation">＋ Items</button>
                         <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
                       </div>
                       <div className="space-y-1">
@@ -403,6 +417,20 @@ export default function WaiterPage() {
             </section>
           )}
         </div>
+      )}
+      {pad && (
+        <OrderPad
+          floor
+          addTo={pad.addTo || null}
+          onClose={() => setPad(null)}
+          onPlaced={(order) => {
+            setPad(null);
+            placedAt.current = Date.now();
+            if (pad.addTo) return; // the kitchen gets a new KOT; this card already shows the table
+            if (order && ACTIVE_STATUSES.includes(order.status))
+              setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev]));
+          }}
+        />
       )}
     </div>
   );

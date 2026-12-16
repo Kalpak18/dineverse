@@ -63,3 +63,52 @@ test('phone: a rush is one quiet note, food reaching the pass alerts the waiter,
   await serveDish.click();
   await expect.poll(async () => (await q('SELECT item_status FROM order_items WHERE id = $1', [coffee]))[0].item_status).toBe('served');
 });
+
+test('waiter takes an order at the table on the phone, then adds more — no till buttons', async ({ page }, info) => {
+  const c = await seedCafe({ staff: ['waiter'] });
+  await signIn(page, c.staff.waiter.email);
+  await page.goto('/owner/waiter');
+  await page.getByRole('button', { name: '＋ Take an order' }).click();
+  const pad = page.getByRole('dialog', { name: 'New order' });
+  await expect(pad.getByRole('button', { name: '🍽️ Dine-in' })).toHaveAttribute('aria-pressed', 'true');
+  await pad.getByRole('combobox', { name: 'Table' }).selectOption({ label: 'Table 2' });
+  await pad.getByRole('textbox', { name: 'Search menu' }).fill('Paneer');
+  await pad.getByRole('button', { name: 'Add Paneer Tikka' }).click();
+  await pad.getByRole('button', { name: 'One more Paneer Tikka' }).click();
+  await pad.getByRole('textbox', { name: 'Kitchen note' }).fill('Less spicy');
+  await expect(pad.getByRole('button', { name: /take payment/ })).toHaveCount(0);
+  // readable on the dark waiter screen (it used to inherit white text)
+  expect(await pad.getByRole('textbox', { name: 'Search menu' }).evaluate((el) => getComputedStyle(el).color)).not.toBe('rgb(255, 255, 255)');
+  if (info.project.name === 'phone') await page.screenshot({ path: test.info().outputPath('pad.png') });
+  await pad.getByRole('button', { name: 'Send to kitchen' }).click();
+  await expect(pad).toBeHidden();
+
+  const [o] = await q(`SELECT id, table_number, table_verified, source, notes, status FROM orders WHERE cafe_id = $1`, [c.cafe.id]);
+  expect(o).toMatchObject({ table_number: 'Table 2', table_verified: true, source: 'staff', notes: 'Less spicy' });
+  expect((await q('SELECT quantity FROM order_items WHERE order_id = $1', [o.id]))[0].quantity).toBe(2);
+  await expect(page.getByText('TABLE 2')).toBeVisible();
+  await expect(page.getByText(/new orders? sent to the kitchen/)).toHaveCount(0); // no echo of my own order
+
+  // The table asks for a drink
+  await page.getByRole('button', { name: 'Add items to Table 2' }).click();
+  const more = page.getByRole('dialog', { name: 'Add items' });
+  await more.getByRole('textbox', { name: 'Search menu' }).fill('Cold Coffee');
+  await more.getByRole('button', { name: 'Add Cold Coffee' }).click();
+  await more.getByRole('button', { name: 'Send to kitchen' }).click();
+  await expect.poll(async () => (await q('SELECT count(*)::int AS n FROM orders WHERE added_to_order_id = $1', [o.id]))[0].n).toBe(1);
+  await expect(page.getByText('Added to Table 2 — sent to the kitchen')).toBeVisible();
+  await expect(page.getByText(/＋ More items/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (info.project.name === 'phone') await page.screenshot({ path: test.info().outputPath('after.png') });
+});
+
+test('owner and manager can take an order from the waiter screen too', async ({ page }) => {
+  const c = await seedCafe({ staff: ['manager'] });
+  for (const who of [c.cafe.email, c.staff.manager.email]) {
+    await signIn(page, who);
+    await page.goto('/owner/waiter');
+    await page.getByRole('button', { name: '＋ Take order' }).click();
+    await expect(page.getByRole('dialog', { name: 'New order' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'New order' }).getByRole('button', { name: 'Close' }).click();
+  }
+});
