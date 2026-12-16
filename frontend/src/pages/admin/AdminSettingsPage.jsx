@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { adminGetSettings, adminUpdateSetting, adminBroadcast, adminGrowthStats } from '../../services/api';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import { X, Info, AlertTriangle, CheckCircle2, Users, CreditCard, Clock, Send, Gift, UtensilsCrossed, Megaphone, Mail } from 'lucide-react';
 
 // ─── Emoji Map Editor ─────────────────────────────────────────
 function EmojiMapEditor({ initial, onSave, saving }) {
@@ -66,13 +67,14 @@ function EmojiMapEditor({ initial, onSave, saving }) {
                 value={p.emoji}
                 onChange={(e) => update(p.id, 'emoji', e.target.value)}
                 className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-white text-center w-full focus:outline-none focus:border-brand-500"
-                placeholder="🍕"
+                placeholder="Emoji"
               />
               <button
                 onClick={() => remove(p.id)}
+                aria-label="Remove"
                 className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
           ))}
@@ -92,7 +94,7 @@ function EmojiMapEditor({ initial, onSave, saving }) {
           value={newEmoji}
           onChange={(e) => setNewEmoji(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && add()}
-          placeholder="🍣"
+          placeholder="Emoji"
           className="w-20 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white text-center focus:outline-none focus:border-brand-500"
         />
         <button
@@ -119,9 +121,9 @@ function AnnouncementEditor({ initial, onSave, saving }) {
   const handleSave = () => onSave({ text: text.trim(), active, type });
 
   const typeOptions = [
-    { value: 'info',    label: 'ℹ️ Info (blue)',    bg: 'bg-blue-900/30 border-blue-700' },
-    { value: 'warning', label: '⚠️ Warning (amber)', bg: 'bg-amber-900/30 border-amber-700' },
-    { value: 'success', label: '✅ Success (green)', bg: 'bg-green-900/30 border-green-700' },
+    { value: 'info',    label: 'Info (blue)',       icon: Info,    bg: 'bg-blue-900/30 border-blue-700' },
+    { value: 'warning', label: 'Warning (amber)', icon: AlertTriangle, bg: 'bg-amber-900/30 border-amber-700' },
+    { value: 'success', label: 'Success (green)', icon: CheckCircle2, bg: 'bg-green-900/30 border-green-700' },
   ];
 
   return (
@@ -158,11 +160,11 @@ function AnnouncementEditor({ initial, onSave, saving }) {
           <button
             key={t.value}
             onClick={() => setType(t.value)}
-            className={`flex-1 px-3 py-2 text-xs rounded-lg border transition-colors ${
+            className={`flex-1 px-3 py-2 text-xs rounded-lg border transition-colors inline-flex items-center justify-center gap-1.5 ${
               type === t.value ? t.bg + ' text-white' : 'border-gray-700 text-gray-400 hover:border-gray-500'
             }`}
           >
-            {t.label}
+            <t.icon className="w-3.5 h-3.5 flex-shrink-0" />{t.label}
           </button>
         ))}
       </div>
@@ -219,20 +221,20 @@ function BroadcastPanel() {
 
       <div className="flex gap-2">
         {[
-          { value: 'all',   label: '👥 All Cafés' },
-          { value: 'paid',  label: '💳 Paid Only' },
-          { value: 'trial', label: '🆓 Trial Only' },
+          { value: 'all',   label: 'All Cafés',  icon: Users },
+          { value: 'paid',  label: 'Paid Only',  icon: CreditCard },
+          { value: 'trial', label: 'Trial Only', icon: Clock },
         ].map((f) => (
           <button
             key={f.value}
             onClick={() => setPlanFilter(f.value)}
-            className={`flex-1 px-3 py-2 text-xs rounded-lg border transition-colors ${
+            className={`flex-1 px-3 py-2 text-xs rounded-lg border transition-colors inline-flex items-center justify-center gap-1.5 ${
               planFilter === f.value
                 ? 'bg-brand-600 border-brand-500 text-white'
                 : 'border-gray-700 text-gray-400 hover:border-gray-500'
             }`}
           >
-            {f.label}
+            <f.icon className="w-3.5 h-3.5 flex-shrink-0" />{f.label}
           </button>
         ))}
       </div>
@@ -253,9 +255,9 @@ function BroadcastPanel() {
       <button
         onClick={handleSend}
         disabled={sending || !subject || !message}
-        className="w-full py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-xl disabled:opacity-50 transition-colors"
+        className="w-full py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-xl disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-2"
       >
-        {sending ? 'Sending…' : `📨 Send Broadcast`}
+        {sending ? 'Sending…' : <><Send className="w-4 h-4" />Send Broadcast</>}
       </button>
     </div>
   );
@@ -457,11 +459,11 @@ export default function AdminSettingsPage() {
   if (loading) return <LoadingSpinner />;
 
   const tabs = [
-    { id: 'payments',     label: '💳 Payments' },
-    { id: 'growth',       label: '🎁 Growth' },
-    { id: 'emoji',        label: '🍽️ Category Emojis' },
-    { id: 'announcement', label: '📢 Announcement' },
-    { id: 'broadcast',    label: '📨 Broadcast Email' },
+    { id: 'payments',     label: 'Payments',         icon: CreditCard },
+    { id: 'growth',       label: 'Growth',           icon: Gift },
+    { id: 'emoji',        label: 'Category Emojis',  icon: UtensilsCrossed },
+    { id: 'announcement', label: 'Announcement',     icon: Megaphone },
+    { id: 'broadcast',    label: 'Broadcast Email',  icon: Mail },
   ];
 
   return (
@@ -479,13 +481,13 @@ export default function AdminSettingsPage() {
           <button
             key={t.id}
             onClick={() => setActiveTab(t.id)}
-            className={`flex-1 py-2 px-3 text-sm font-medium rounded-lg transition-colors ${
+            className={`flex-1 py-2 px-3 text-sm font-medium rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 ${
               activeTab === t.id
                 ? 'bg-brand-600 text-white'
                 : 'text-gray-400 hover:text-white'
             }`}
           >
-            {t.label}
+            <t.icon className="w-4 h-4 flex-shrink-0" />{t.label}
           </button>
         ))}
       </div>

@@ -12,7 +12,7 @@ test('dashboard checklist and Open/Closed badge reflect the real café', async (
   await signIn(page, c.cafe.email);
   await page.evaluate((id) => localStorage.removeItem(`dv_ob_done_${id}`), c.cafe.id);
   await page.goto('/owner/dashboard');
-  await expect(page.getByRole('button', { name: '🔴 Closed' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Closed' })).toBeVisible();
   await expect(page.getByText(/2 of 4 done/)).toBeVisible(); // menu + tables done; logo + open left
 });
 

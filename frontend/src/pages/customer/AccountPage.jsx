@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { User } from 'lucide-react';
 import PhoneInput from '../../components/PhoneInput';
 import {
   customerLogin, customerRegister, customerForgot, customerReset,
@@ -73,7 +74,7 @@ export default function AccountPage() {
         await signedIn(data, `Welcome back, ${data.customer.name.split(' ')[0]}!`);
       } else if (mode === 'signup') {
         const { data } = await customerRegister({ name: form.name, email: form.email, phone: form.phone, password: form.password });
-        await signedIn(data, 'Account created 🎉');
+        await signedIn(data, 'Account created');
       } else if (mode === 'forgot') {
         await customerForgot(form.email);
         toast.success('Check your email for a 6-digit code');
@@ -253,7 +254,7 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
           ) : (
             <div className="flex items-start gap-3">
               <div className="w-12 h-12 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xl font-black flex-shrink-0">
-                {customer.name?.[0]?.toUpperCase() || '🙂'}
+                {customer.name?.[0]?.toUpperCase() || <User className="w-6 h-6" />}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-gray-900 text-lg truncate">{customer.name}</p>

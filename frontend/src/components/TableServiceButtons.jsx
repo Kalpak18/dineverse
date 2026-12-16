@@ -3,10 +3,11 @@ import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import SOCKET_URL from '../utils/socketUrl';
 import { requestService } from '../services/api';
+import { Hand, Receipt, Check } from 'lucide-react';
 import { useT } from '../i18n';
 
 // Customer: "Call waiter" / "Request bill" for an open dine-in order.
-// Shows "On the way ✓" when staff acknowledge (live, via the order's room).
+// Shows "On the way" when staff acknowledge (live, via the order's room).
 export default function TableServiceButtons({ slug, order }) {
   const { t } = useT();
   const [state, setState] = useState({ waiter: 'idle', bill: 'idle' }); // idle | sending | sent | coming
@@ -19,7 +20,7 @@ export default function TableServiceButtons({ slug, order }) {
     socket.on('service_request_updated', (r) => {
       if (r.order_id === order.id && r.status === 'acknowledged') {
         setState((s) => ({ ...s, [r.type]: 'coming' }));
-        toast.success(r.type === 'bill' ? 'Your bill is on the way' : 'A waiter is on the way', { icon: '🙋' });
+        toast.success(r.type === 'bill' ? 'Your bill is on the way' : 'A waiter is on the way');
       }
     });
     return () => socket.disconnect();
@@ -56,12 +57,15 @@ export default function TableServiceButtons({ slug, order }) {
           onClick={() => ask(type)}
           disabled={state[type] === 'sending'}
           aria-live="polite"
-          className={`min-h-[48px] rounded-xl text-sm font-bold border-2 transition-colors touch-manipulation ${
+          className={`min-h-[48px] inline-flex items-center justify-center gap-1.5 px-2 rounded-xl text-sm font-bold border-2 transition-colors touch-manipulation ${
             state[type] === 'idle'
               ? 'border-brand-500 text-brand-600 bg-white active:bg-brand-50'
               : 'border-green-500 text-green-700 bg-green-50'
           }`}
         >
+          {(state[type] === 'sent' || state[type] === 'coming')
+            ? <Check className="w-4 h-4 flex-shrink-0" />
+            : state[type] === 'idle' && (type === 'bill' ? <Receipt className="w-4 h-4 flex-shrink-0" /> : <Hand className="w-4 h-4 flex-shrink-0" />)}
           {label(type)}
         </button>
       ))}

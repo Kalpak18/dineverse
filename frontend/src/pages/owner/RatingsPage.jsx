@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { getRatings } from '../../services/api';
 import { fmtToken, fmtTime } from '../../utils/formatters';
 import toast from 'react-hot-toast';
+import { ShoppingBag, Star, Truck, Utensils } from 'lucide-react';
 
 function Stars({ value, size = 'sm' }) {
-  const sizes = { sm: 'text-sm', lg: 'text-2xl' };
+  const sizes = { sm: 'w-3.5 h-3.5', lg: 'w-6 h-6' };
   return (
-    <span className={sizes[size]}>
+    <span className="inline-flex items-center gap-0.5" title={`${Math.round(value)} / 5`}>
       {[1, 2, 3, 4, 5].map((s) => (
-        <span key={s} className={s <= Math.round(value) ? 'text-yellow-400' : 'text-gray-200'}>★</span>
+        <Star key={s} className={`${sizes[size]} ${s <= Math.round(value) ? 'text-yellow-400' : 'text-gray-200'}`} fill="currentColor" />
       ))}
     </span>
   );
@@ -56,7 +57,7 @@ export default function RatingsPage() {
               return (
                 <div key={star} className="flex items-center gap-2">
                   <span className="text-xs w-5 text-right text-gray-500">{star}</span>
-                  <span className="text-yellow-400 text-xs">★</span>
+                  <Star className="w-3 h-3 text-yellow-400 flex-shrink-0" fill="currentColor" />
                   <div className="flex-1 bg-gray-100 rounded-full h-2 overflow-hidden">
                     <div className="bg-yellow-400 h-2 rounded-full transition-all" style={{ width: `${pct}%` }} />
                   </div>
@@ -68,7 +69,7 @@ export default function RatingsPage() {
         </div>
       ) : (
         <div className="card text-center py-16 text-gray-400">
-          <p className="text-4xl mb-3">⭐</p>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center"><Star className="w-6 h-6" fill="currentColor" /></div>
           <p className="font-medium text-gray-700">No ratings yet</p>
           <p className="text-sm mt-1">Ratings appear here after customers mark their orders as received and rate their experience</p>
         </div>
@@ -91,9 +92,9 @@ export default function RatingsPage() {
                   </div>
                   <p className="text-xs text-gray-400">{fmtTime(r.created_at)}</p>
                 </div>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1 flex-wrap">
                   Token {fmtToken(r.daily_order_number, r.order_type)} ·{' '}
-                  {r.order_type === 'takeaway' ? '🥡 Takeaway' : r.order_type === 'delivery' ? '🚚 Delivery' : `🍽️ ${r.table_number}`}
+                  <span className="inline-flex items-center gap-1">{r.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : r.order_type === 'delivery' ? <><Truck className="w-3.5 h-3.5" />Delivery</> : <><Utensils className="w-3.5 h-3.5" />{r.table_number}</>}</span>
                 </p>
                 {r.comment && (
                   <p className="text-sm text-gray-700 mt-2 leading-relaxed">"{r.comment}"</p>

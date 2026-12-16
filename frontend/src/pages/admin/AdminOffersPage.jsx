@@ -6,6 +6,7 @@ import {
   adminListOwnerOffers, adminToggleOwnerOffer,
 } from '../../services/api';
 import toast from 'react-hot-toast';
+import { Zap, Tag, BarChart3, X } from 'lucide-react';
 
 const TYPE_LABELS = { percentage: '% Off', fixed: '₹ Off', first_order: 'First Order' };
 const TARGET_LABELS = { all: 'All Cafes', specific: 'Specific Cafes' };
@@ -194,14 +195,14 @@ export default function AdminOffersPage() {
       {/* Tab switcher */}
       <div className="flex gap-1 bg-gray-900 border border-gray-800 rounded-xl p-1 w-fit">
         {[
-          { v: 'platform',   l: '⚡ DineVerse Offers',   c: offers.length },
-          { v: 'restaurant', l: '🏷️ Restaurant Offers', c: ownerOffers.length || '—' },
-        ].map(({ v, l, c }) => (
+          { v: 'platform',   l: 'DineVerse Offers',   c: offers.length, icon: Zap },
+          { v: 'restaurant', l: 'Restaurant Offers', c: ownerOffers.length || '—', icon: Tag },
+        ].map(({ v, l, c, icon: TabIcon }) => (
           <button key={v} onClick={() => setTab(v)}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
               tab === v ? 'bg-orange-500 text-white' : 'text-gray-400 hover:text-white'
             }`}>
-            {l} <span className="opacity-70 ml-1">({c})</span>
+            <TabIcon className="w-4 h-4" />{l} <span className="opacity-70 ml-1">({c})</span>
           </button>
         ))}
       </div>
@@ -316,8 +317,8 @@ export default function AdminOffersPage() {
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
                 <button onClick={() => viewStats(o.id)}
-                  className="px-3 py-1.5 text-xs rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700 transition-colors">
-                  📊 Stats
+                  className="px-3 py-1.5 text-xs rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700 transition-colors inline-flex items-center gap-1.5">
+                  <BarChart3 className="w-3.5 h-3.5" />Stats
                 </button>
                 <button onClick={() => toggleActive(o)}
                   className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${o.is_active ? 'bg-yellow-900 text-yellow-300 hover:bg-yellow-800' : 'bg-green-900 text-green-300 hover:bg-green-800'}`}>
@@ -362,7 +363,7 @@ export default function AdminOffersPage() {
           <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-2xl p-6 space-y-5 my-8">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">{editing ? 'Edit Campaign' : 'New Platform Campaign'}</h2>
-              <button onClick={() => setShowForm(false)} className="text-gray-500 hover:text-gray-300 text-xl">✕</button>
+              <button onClick={() => setShowForm(false)} aria-label="Close" className="text-gray-500 hover:text-gray-300 p-1"><X className="w-5 h-5" /></button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

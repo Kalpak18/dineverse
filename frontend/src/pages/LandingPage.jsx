@@ -1,6 +1,11 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import DineLogo from '../components/DineLogo';
+import {
+  Star, Lock, Receipt, Smartphone, Zap, Check, Flame, Bell, BellRing, CheckCircle2, ClipboardX,
+  TrendingDown, User, Store, QrCode, UtensilsCrossed, Rocket, ClipboardList, Printer, TrendingUp,
+  ChefHat, BarChart3, BookOpen, CreditCard, Wrench,
+} from 'lucide-react';
 
 
 function CheckIcon({ cls = 'text-green-500' }) {
@@ -75,10 +80,10 @@ function TestimonialsSection() {
   const avg  = parseFloat(stats?.avg_rating || 0);
   const total = parseInt(stats?.total || 0, 10);
   const bars  = [
-    { label: '5 ★', count: parseInt(stats?.five_star  || 0, 10), color: 'bg-green-500'  },
-    { label: '4 ★', count: parseInt(stats?.four_star  || 0, 10), color: 'bg-lime-400'   },
-    { label: '3 ★', count: parseInt(stats?.three_star || 0, 10), color: 'bg-yellow-400' },
-    { label: '1-2★', count: parseInt(stats?.low_star  || 0, 10), color: 'bg-red-400'    },
+    { label: '5',   count: parseInt(stats?.five_star  || 0, 10), color: 'bg-green-500'  },
+    { label: '4',   count: parseInt(stats?.four_star  || 0, 10), color: 'bg-lime-400'   },
+    { label: '3',   count: parseInt(stats?.three_star || 0, 10), color: 'bg-yellow-400' },
+    { label: '1-2', count: parseInt(stats?.low_star  || 0, 10), color: 'bg-red-400'    },
   ];
 
   return (
@@ -155,7 +160,7 @@ function TestimonialsSection() {
                 const pct = total > 0 ? Math.round((count / total) * 100) : 0;
                 return (
                   <div key={label} className="flex items-center gap-2 text-xs">
-                    <span className="w-8 text-gray-500 flex-shrink-0">{label}</span>
+                    <span className="w-10 text-gray-500 flex-shrink-0 inline-flex items-center gap-0.5">{label}<Star className="w-3 h-3 text-amber-400" fill="currentColor" /></span>
                     <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-amber-400 rounded-full transition-all duration-500"
@@ -249,13 +254,13 @@ export default function LandingPage() {
             </div>
             <div className="mt-5 flex flex-wrap justify-center md:justify-start gap-3">
               {[
-                { icon: '🔒', label: 'Secured by Razorpay' },
-                { icon: '🇮🇳', label: 'GST-ready billing' },
-                { icon: '📱', label: 'Works on any phone' },
-                { icon: '⚡', label: 'Live in one afternoon' },
-              ].map(({ icon, label }) => (
+                { icon: Lock,       label: 'Secured by Razorpay' },
+                { icon: Receipt,    label: 'GST-ready billing' },
+                { icon: Smartphone, label: 'Works on any phone' },
+                { icon: Zap,        label: 'Live in one afternoon' },
+              ].map(({ icon: BadgeIcon, label }) => (
                 <span key={label} className="inline-flex items-center gap-1.5 text-xs text-gray-500 bg-white border border-gray-200 px-3 py-1.5 rounded-full shadow-sm">
-                  <span>{icon}</span> {label}
+                  <BadgeIcon className="w-3.5 h-3.5 text-brand-500" />{label}
                 </span>
               ))}
             </div>
@@ -293,11 +298,11 @@ export default function LandingPage() {
                     <div className="mt-3 px-1">
                       <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Kitchen Status</p>
                       {[
-                        { name: 'Cappuccino', status: 'Ready ✅', cls: 'bg-green-50 text-green-700' },
-                        { name: 'Croissant',  status: 'Preparing 🔥', cls: 'bg-orange-50 text-orange-700' },
+                        { name: 'Cappuccino', status: 'Ready',     icon: Check, cls: 'bg-green-50 text-green-700' },
+                        { name: 'Croissant',  status: 'Preparing', icon: Flame, cls: 'bg-orange-50 text-orange-700' },
                       ].map(item => (
                         <div key={item.name} className={`flex justify-between text-[10px] font-medium rounded-lg px-2 py-1 mb-1 ${item.cls}`}>
-                          <span>{item.name}</span><span>{item.status}</span>
+                          <span>{item.name}</span><span className="inline-flex items-center gap-0.5"><item.icon className="w-2.5 h-2.5" />{item.status}</span>
                         </div>
                       ))}
                     </div>
@@ -309,11 +314,11 @@ export default function LandingPage() {
                 </div>
               </div>
               <div className="absolute -top-3 -right-6 bg-white border border-gray-200 shadow-lg rounded-2xl px-4 py-2.5">
-                <p className="text-xs font-bold text-gray-900">🔔 New Order!</p>
+                <p className="text-xs font-bold text-gray-900 flex items-center gap-1"><Bell className="w-3.5 h-3.5 text-brand-500" />New Order!</p>
                 <p className="text-xs text-gray-500">Table 5 · ₹520</p>
               </div>
               <div className="absolute -bottom-3 -left-6 bg-white border border-gray-200 shadow-lg rounded-2xl px-4 py-2.5">
-                <p className="text-xs font-bold text-green-700">✅ Bill Printed</p>
+                <p className="text-xs font-bold text-green-700 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />Bill Printed</p>
                 <p className="text-xs text-gray-500">GST invoice · ₹520</p>
               </div>
             </div>
@@ -350,12 +355,12 @@ export default function LandingPage() {
           </div>
           <div className="grid sm:grid-cols-3 gap-6 mb-12">
             {[
-              { icon: '😤', title: 'Orders get lost or wrong', desc: 'Waiters mishear, kitchen misreads handwriting. Customers complain. Food gets remade. Revenue walks out.' },
-              { icon: '🧾', title: 'Billing eats up your evening', desc: 'Calculating GST by hand, writing receipts, chasing UPI confirmations — your staff\'s time has a cost.' },
-              { icon: '📉', title: 'You\'re flying blind', desc: 'You don\'t know your bestseller, your peak hour, or which table drives the most revenue. Decisions are guesswork.' },
-            ].map(({ icon, title, desc }) => (
+              { icon: ClipboardX,   title: 'Orders get lost or wrong', desc: 'Waiters mishear, kitchen misreads handwriting. Customers complain. Food gets remade. Revenue walks out.' },
+              { icon: Receipt,      title: 'Billing eats up your evening', desc: 'Calculating GST by hand, writing receipts, chasing UPI confirmations — your staff\'s time has a cost.' },
+              { icon: TrendingDown, title: 'You\'re flying blind', desc: 'You don\'t know your bestseller, your peak hour, or which table drives the most revenue. Decisions are guesswork.' },
+            ].map(({ icon: ProblemIcon, title, desc }) => (
               <div key={title} className="bg-red-50 border border-red-100 rounded-2xl p-6">
-                <p className="text-3xl mb-3">{icon}</p>
+                <div className="w-11 h-11 rounded-xl bg-red-100 text-red-600 flex items-center justify-center mb-3"><ProblemIcon className="w-5 h-5" /></div>
                 <p className="font-bold text-gray-900 text-sm mb-1">{title}</p>
                 <p className="text-xs text-gray-500 leading-relaxed">{desc}</p>
               </div>
@@ -378,18 +383,18 @@ export default function LandingPage() {
           <div className="grid md:grid-cols-2 gap-12">
             <div className="bg-orange-50 rounded-3xl p-8">
               <h3 className="font-bold text-gray-900 text-lg mb-6 flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-orange-400 flex items-center justify-center text-white text-sm">👤</span>
+                <span className="w-8 h-8 rounded-xl bg-orange-400 flex items-center justify-center text-white"><User className="w-4 h-4" /></span>
                 Customer experience
               </h3>
               <ol className="space-y-5">
                 {[
-                  ['📱', 'Scan QR code at the table',   'No app download, no login, no friction'],
-                  ['🍽️', 'Browse & add to cart',        'Photos, veg/non-veg tags, dietary filters'],
-                  ['✅', 'Place order in seconds',       'Just their name — order fires to kitchen'],
-                  ['🔔', 'Watch it come to life',        'Pending → Preparing → Ready → Served'],
-                ].map(([icon, title, sub]) => (
+                  [QrCode, 'Scan QR code at the table',   'No app download, no login, no friction'],
+                  [UtensilsCrossed, 'Browse & add to cart',        'Photos, veg/non-veg tags, dietary filters'],
+                  [CheckCircle2, 'Place order in seconds',       'Just their name — order fires to kitchen'],
+                  [BellRing, 'Watch it come to life',        'Pending → Preparing → Ready → Served'],
+                ].map(([StepIcon, title, sub]) => (
                   <li key={title} className="flex items-start gap-4">
-                    <span className="w-10 h-10 rounded-xl bg-white shadow-sm flex items-center justify-center text-lg flex-shrink-0">{icon}</span>
+                    <span className="w-10 h-10 rounded-xl bg-white shadow-sm text-brand-600 flex items-center justify-center flex-shrink-0"><StepIcon className="w-5 h-5" /></span>
                     <div>
                       <p className="font-semibold text-gray-900 text-sm">{title}</p>
                       <p className="text-xs text-gray-500 mt-0.5">{sub}</p>
@@ -400,18 +405,18 @@ export default function LandingPage() {
             </div>
             <div className="bg-brand-50 rounded-3xl p-8">
               <h3 className="font-bold text-gray-900 text-lg mb-6 flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-brand-500 flex items-center justify-center text-white text-sm">🏪</span>
+                <span className="w-8 h-8 rounded-xl bg-brand-500 flex items-center justify-center text-white"><Store className="w-4 h-4" /></span>
                 Your team's experience
               </h3>
               <ol className="space-y-5">
                 {[
-                  ['🚀', 'Set up in one afternoon',      'Add menu, tables, QR codes — done'],
-                  ['📋', 'Orders arrive instantly',       'Kitchen display shows every new ticket live'],
-                  ['🖨️', 'Print GST bill in one tap',    'CGST + SGST breakdown, UPI QR on receipt'],
-                  ['📈', 'Revenue insights every day',   'Bestsellers, peak hours, daily totals'],
-                ].map(([icon, title, sub]) => (
+                  [Rocket, 'Set up in one afternoon',      'Add menu, tables, QR codes — done'],
+                  [ClipboardList, 'Orders arrive instantly',       'Kitchen display shows every new ticket live'],
+                  [Printer, 'Print GST bill in one tap',    'CGST + SGST breakdown, UPI QR on receipt'],
+                  [TrendingUp, 'Revenue insights every day',   'Bestsellers, peak hours, daily totals'],
+                ].map(([StepIcon, title, sub]) => (
                   <li key={title} className="flex items-start gap-4">
-                    <span className="w-10 h-10 rounded-xl bg-white shadow-sm flex items-center justify-center text-lg flex-shrink-0">{icon}</span>
+                    <span className="w-10 h-10 rounded-xl bg-white shadow-sm text-brand-600 flex items-center justify-center flex-shrink-0"><StepIcon className="w-5 h-5" /></span>
                     <div>
                       <p className="font-semibold text-gray-900 text-sm">{title}</p>
                       <p className="text-xs text-gray-500 mt-0.5">{sub}</p>
@@ -434,7 +439,7 @@ export default function LandingPage() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               {
-                icon: '⚡',
+                icon: Zap,
                 name: 'QR Ordering',
                 color: 'bg-yellow-50 border-yellow-200',
                 iconBg: 'bg-yellow-100 text-yellow-700',
@@ -442,7 +447,7 @@ export default function LandingPage() {
                 points: ['No app download for customers', 'Real-time kitchen notification', 'Multi-table, multi-order support'],
               },
               {
-                icon: '🧑‍🍳',
+                icon: ChefHat,
                 name: 'Kitchen Display',
                 color: 'bg-green-50 border-green-200',
                 iconBg: 'bg-green-100 text-green-700',
@@ -450,7 +455,7 @@ export default function LandingPage() {
                 points: ['Live order queue on any screen', 'KOT printing per ticket', 'Ready → Served workflow'],
               },
               {
-                icon: '📊',
+                icon: BarChart3,
                 name: 'Revenue Analytics',
                 color: 'bg-blue-50 border-blue-200',
                 iconBg: 'bg-blue-100 text-blue-700',
@@ -458,7 +463,7 @@ export default function LandingPage() {
                 points: ['Daily & weekly revenue totals', 'Bestseller & slowest-mover report', 'Email reports automatically'],
               },
               {
-                icon: '💰',
+                icon: Receipt,
                 name: 'GST Billing',
                 color: 'bg-purple-50 border-purple-200',
                 iconBg: 'bg-purple-100 text-purple-700',
@@ -467,7 +472,7 @@ export default function LandingPage() {
               },
             ].map((feat) => (
               <div key={feat.name} className={`rounded-2xl border p-6 ${feat.color}`}>
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl mb-4 ${feat.iconBg}`}>{feat.icon}</div>
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${feat.iconBg}`}><feat.icon className="w-6 h-6" /></div>
                 <h3 className="font-bold text-gray-900 mb-2">{feat.name}</h3>
                 <p className="text-sm text-gray-600 mb-4">{feat.desc}</p>
                 <ul className="space-y-1.5">
@@ -496,40 +501,40 @@ export default function LandingPage() {
           <div className="grid sm:grid-cols-2 gap-4 mb-8">
             {[
               {
-                icon: '📚',
+                icon: BookOpen,
                 title: 'Getting Started Guide',
                 desc: 'Set up your café in 10 minutes — tables, menu, tax, and your first QR code.',
                 action: 'Read guide →',
                 href: 'mailto:hello@dine-verse.com?subject=Getting Started Help',
               },
               {
-                icon: '🖨️',
+                icon: Printer,
                 title: 'Printer & KDS Setup',
                 desc: 'Connect a Bluetooth or network printer. Set up your Kitchen Display on any screen.',
                 action: 'Get setup help →',
                 href: 'mailto:hello@dine-verse.com?subject=Printer or KDS Setup',
               },
               {
-                icon: '💳',
+                icon: CreditCard,
                 title: 'Billing & Payments',
                 desc: 'Questions about Razorpay, GST invoices, or subscription billing? We\'ll sort it.',
                 action: 'Contact billing →',
                 href: 'mailto:hello@dine-verse.com?subject=Billing Question',
               },
               {
-                icon: '🔧',
+                icon: Wrench,
                 title: 'Something Not Working?',
                 desc: 'Report a bug or unexpected behaviour. We respond within 4 hours on business days.',
                 action: 'Report issue →',
                 href: 'mailto:hello@dine-verse.com?subject=Bug Report',
               },
-            ].map(({ icon, title, desc, action, href }) => (
+            ].map(({ icon: HelpIcon, title, desc, action, href }) => (
               <a
                 key={title}
                 href={href}
                 className="group flex gap-4 bg-gray-50 hover:bg-brand-50 border border-gray-200 hover:border-brand-300 rounded-2xl p-5 transition-colors"
               >
-                <span className="text-2xl flex-shrink-0">{icon}</span>
+                <span className="w-11 h-11 rounded-xl bg-white border border-gray-200 group-hover:border-brand-200 text-brand-600 flex items-center justify-center flex-shrink-0 transition-colors"><HelpIcon className="w-5 h-5" /></span>
                 <div>
                   <p className="font-semibold text-gray-900 text-sm mb-1">{title}</p>
                   <p className="text-xs text-gray-500 leading-relaxed mb-2">{desc}</p>

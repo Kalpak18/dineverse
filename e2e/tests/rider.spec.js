@@ -46,15 +46,15 @@ test('rider: job arrives quickly, waits for the kitchen, cash on delivery closes
   await expect(page.getByText(/New delivery — Order #/)).toBeVisible({ timeout: 15000 });
 
   // Food not ready yet: can't pick up (screen and server agree)
-  await expect(page.getByText('🍳 Kitchen is still preparing — wait at the café')).toBeVisible();
+  await expect(page.getByText('Kitchen is still preparing — wait at the café')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Waiting for the kitchen…' })).toBeDisabled();
 
   await advance(ks.token, o.id, 'ready');
-  await expect(page.getByText('✅ Food is ready — collect it at the counter')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Food is ready — collect it at the counter')).toBeVisible({ timeout: 15000 });
 
   // The main button is above the bottom menu, not under it
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const btn = page.getByRole('button', { name: '✓ Mark Picked Up' });
+  const btn = page.getByRole('button', { name: 'Mark Picked Up' });
   const nav = await page.locator('nav').last().boundingBox();
   const b = await btn.boundingBox();
   expect(b.y + b.height).toBeLessThanOrEqual(nav.y);
@@ -62,10 +62,10 @@ test('rider: job arrives quickly, waits for the kitchen, cash on delivery closes
 
   await page.getByRole('button', { name: 'Start' }).click(); // share location
   await expect.poll(async () => (await q('SELECT driver_lat::float AS lat FROM orders WHERE id = $1', [o.id]))[0].lat).toBeCloseTo(18.531, 3);
-  await page.getByRole('button', { name: '🛵 Out for Delivery' }).click();
-  await expect(page.getByText('🛵 On the way').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Out for Delivery' }).click();
+  await expect(page.getByText('On the way').first()).toBeVisible();
 
-  await page.getByRole('button', { name: '✅ Mark Delivered' }).click();
+  await page.getByRole('button', { name: 'Mark Delivered' }).click();
   const sheet = page.getByRole('dialog', { name: 'Collect cash' });
   await expect(sheet).toContainText(`₹${Number(o.final_amount).toFixed(2)}`);
   await sheet.getByRole('button', { name: 'Cash collected — Delivered' }).click();
@@ -98,6 +98,6 @@ test('rider: pick-up before the food is ready is refused by the server; a failed
   const op = await ctx.newPage();
   await signIn(op, c.cafe.email);
   await op.goto('/owner/orders');
-  await expect(op.getByRole('button', { name: '🛵 Assign Rider' })).toBeVisible();
+  await expect(op.getByRole('button', { name: 'Assign Rider' })).toBeVisible();
   await ctx.close();
 });

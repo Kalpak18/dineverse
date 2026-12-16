@@ -5,6 +5,7 @@ import {
   getModifierGroups, createModifierGroup, updateModifierGroup, deleteModifierGroup,
   createModifierOption, updateModifierOption, deleteModifierOption,
 } from '../../services/api';
+import { CircleCheck, Link, Plus, SlidersHorizontal, Smartphone, Wallet } from 'lucide-react';
 
 const BLANK_GROUP = { name: '', selection_type: 'single', is_required: false, min_selections: 0, max_selections: 1 };
 const BLANK_OPT   = { name: '', price: '0', is_available: true };
@@ -136,11 +137,11 @@ export default function ModifiersPage() {
         storageKey="dv_hint_modifiers"
         title="Add-ons — let customers customise orders with sizes, extras, and options"
         items={[
-          { icon: '➕', text: 'Create a Modifier Group first (e.g. "Size", "Add-ons", "Spice Level"), then add options inside it (e.g. Small / Medium / Large with prices).' },
-          { icon: '💰', text: 'Each option can have an extra charge. Leave it at ₹0 for free choices like spice preference.' },
-          { icon: '✅', text: '"Required" groups force the customer to choose before they can add to cart (e.g. must pick a size). Optional groups are shown but skippable.' },
-          { icon: '🔗', text: 'After creating groups here, go to Menu → edit a menu item → Modifier Groups to attach them to specific items.' },
-          { icon: '📱', text: 'Customers see the options when adding items to cart. Selected extras appear on the order card and KOT.' },
+          { icon: Plus, text: 'Create a Modifier Group first (e.g. "Size", "Add-ons", "Spice Level"), then add options inside it (e.g. Small / Medium / Large with prices).' },
+          { icon: Wallet, text: 'Each option can have an extra charge. Leave it at ₹0 for free choices like spice preference.' },
+          { icon: CircleCheck, text: '"Required" groups force the customer to choose before they can add to cart (e.g. must pick a size). Optional groups are shown but skippable.' },
+          { icon: Link, text: 'After creating groups here, go to Menu → edit a menu item → Modifier Groups to attach them to specific items.' },
+          { icon: Smartphone, text: 'Customers see the options when adding items to cart. Selected extras appear on the order card and KOT.' },
         ]}
         tip='Start simple: "Size" (Small +₹0 / Regular +₹20 / Large +₹40) and "Add-ons" (Extra Cheese +₹30, Extra Sauce +₹10). You can add more groups later.'
       />
@@ -160,7 +161,7 @@ export default function ModifiersPage() {
         <div className="md:col-span-1 space-y-2">
           {groups.length === 0 && (
             <div className="text-center py-12 text-gray-400 text-sm">
-              <p className="text-3xl mb-2">⚙️</p>
+              <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><SlidersHorizontal className="w-6 h-6" /></div>
               <p>No modifier groups yet</p>
               <p className="text-xs mt-1">Create groups like "Size", "Add-ons", "Spice level"</p>
             </div>

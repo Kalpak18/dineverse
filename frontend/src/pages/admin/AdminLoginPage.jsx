@@ -4,6 +4,7 @@ import { useAdminAuth } from '../../context/AdminAuthContext';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import PasswordInput from '../../components/PasswordInput';
+import { Zap } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const { login } = useAdminAuth();
@@ -29,7 +30,7 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-brand-600 flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <span className="text-3xl">⚡</span>
+            <Zap className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-white">Developer Console</h1>
           <p className="text-gray-400 text-sm mt-1">DineVerse Admin</p>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { getInventory, updateStock } from '../../services/api';
 import PageHint from '../../components/PageHint';
 import toast from 'react-hot-toast';
+import { AlertTriangle, Ban, EyeOff, Package, PackagePlus, Search } from 'lucide-react';
 
 const DEFAULT_LOW = 5;
 
@@ -85,7 +86,7 @@ export default function InventoryPage() {
 
   if (loadError) return (
     <div className="flex flex-col items-center justify-center py-24 text-center px-6">
-      <p className="text-4xl mb-3">⚠️</p>
+      <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><AlertTriangle className="w-6 h-6" /></div>
       <p className="font-semibold text-gray-700 mb-1">Could not load inventory</p>
       <p className="text-sm text-gray-400 mb-5">Check your connection and try again.</p>
       <button onClick={load} className="btn-primary px-6">Retry</button>
@@ -98,10 +99,10 @@ export default function InventoryPage() {
         storageKey="dv_hint_inventory"
         title="Inventory — track stock so items auto-hide when sold out"
         items={[
-          { icon: '📦', text: 'Enable stock tracking per item in Menu → Edit item → Stock tracking toggle' },
-          { icon: '🔴', text: 'When quantity hits 0, the item is hidden from your menu automatically and you get a notification' },
-          { icon: '↑', text: 'Click Restock on any item here to add quantity — it re-appears on the menu instantly' },
-          { icon: '🔎', text: 'Use filters: Out of Stock shows items to restock; Low Stock shows items with ≤5 units left' },
+          { icon: Package, text: 'Enable stock tracking per item in Menu → Edit item → Stock tracking toggle' },
+          { icon: EyeOff, text: 'When quantity hits 0, the item is hidden from your menu automatically and you get a notification' },
+          { icon: PackagePlus, text: 'Click Restock on any item here to add quantity — it re-appears on the menu instantly' },
+          { icon: Search, text: 'Use filters: Out of Stock shows items to restock; Low Stock shows items with ≤5 units left' },
         ]}
         tip="Check this page at the end of each day to restock items before the next service."
       />
@@ -118,12 +119,12 @@ export default function InventoryPage() {
         <div className="flex gap-3 flex-wrap">
           {counts.out > 0 && (
             <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-sm text-red-700 font-medium">
-              🚫 {counts.out} item{counts.out !== 1 ? 's' : ''} out of stock
+              <Ban className="w-4 h-4 flex-shrink-0" />{counts.out} item{counts.out !== 1 ? 's' : ''} out of stock
             </div>
           )}
           {counts.low > 0 && (
             <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-sm text-amber-700 font-medium">
-              ⚠️ {counts.low} item{counts.low !== 1 ? 's' : ''} running low
+              <AlertTriangle className="w-4 h-4 flex-shrink-0" />{counts.low} item{counts.low !== 1 ? 's' : ''} running low
             </div>
           )}
         </div>
@@ -159,13 +160,13 @@ export default function InventoryPage() {
       {/* Table */}
       {items.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
-          <div className="text-4xl mb-3">📦</div>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Package className="w-6 h-6" /></div>
           <p className="font-medium text-gray-500">No menu items yet</p>
           <p className="text-sm mt-1">Add items in the Menu page — they'll appear here for stock tracking.</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
-          <div className="text-4xl mb-2">🔍</div>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-gray-100 text-gray-500 flex items-center justify-center"><Search className="w-6 h-6" /></div>
           <p>No items match this filter.</p>
         </div>
       ) : (

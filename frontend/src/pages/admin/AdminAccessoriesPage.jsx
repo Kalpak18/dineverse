@@ -4,6 +4,7 @@ import {
   adminGetAccessories, adminCreateAccessory, adminUpdateAccessory, adminDeleteAccessory,
   CATEGORY_LABELS, CATEGORY_ICONS, CONNECTION_LABELS, imageAllowed,
 } from '../../services/accessoriesApi';
+import { Puzzle, Star } from 'lucide-react';
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS);
 const CONNECTIONS = Object.keys(CONNECTION_LABELS);
@@ -101,10 +102,12 @@ export default function AdminAccessoriesPage() {
         <p className="text-gray-400 text-sm">No accessories yet.</p>
       ) : (
         <ul className="space-y-2">
-          {items.map((it) => (
+          {items.map((it) => {
+            const CategoryIcon = CATEGORY_ICONS[it.category] || Puzzle;
+            return (
             <li key={it.id} className={`bg-gray-900 border border-gray-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-3 ${it.is_active ? '' : 'opacity-60'}`}>
               <div className="flex items-start gap-3 min-w-0 flex-1">
-                <span className="text-2xl" aria-hidden="true">{CATEGORY_ICONS[it.category] || '🧩'}</span>
+                <span className="w-10 h-10 rounded-xl bg-gray-800 text-gray-300 flex items-center justify-center flex-shrink-0" aria-hidden="true"><CategoryIcon className="w-5 h-5" /></span>
                 <div className="min-w-0">
                   <p className="text-white font-semibold break-words">{it.name}</p>
                   <p className="text-xs text-gray-400">
@@ -115,8 +118,8 @@ export default function AdminAccessoriesPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => toggle(it, 'is_featured')} aria-pressed={it.is_featured}
-                  className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border ${it.is_featured ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'text-gray-300 border-gray-700'}`}>
-                  {it.is_featured ? '★ Featured' : '☆ Feature'}
+                  className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 ${it.is_featured ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'text-gray-300 border-gray-700'}`}>
+                  <Star className="w-3.5 h-3.5" fill={it.is_featured ? 'currentColor' : 'none'} />{it.is_featured ? 'Featured' : 'Feature'}
                 </button>
                 <button type="button" onClick={() => toggle(it, 'is_active')} aria-pressed={it.is_active}
                   className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border ${it.is_active ? 'bg-green-500/20 text-green-300 border-green-500/40' : 'text-gray-300 border-gray-700'}`}>
@@ -126,7 +129,8 @@ export default function AdminAccessoriesPage() {
                 <button type="button" onClick={() => remove(it)} className="min-h-[44px] px-3 rounded-lg text-xs font-semibold border border-red-500/40 text-red-300">Delete</button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

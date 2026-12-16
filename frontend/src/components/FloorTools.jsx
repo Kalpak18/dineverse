@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Ban, Volume2, VolumeX, ChartColumn, Clapperboard } from 'lucide-react';
 import {
   getMenuItems, setItemAvailability, getDaySummary, clearDemoOrders,
 } from '../services/api';
@@ -12,7 +13,7 @@ import { voiceMode, nextVoiceMode, voiceSupported, VOICE_LABEL } from '../utils/
 import { demoOn, startDemo, stopDemo, resumeDemo, onDemoChange } from '../utils/demoMode';
 
 // One row of quick tools above the Orders / Kitchen screens:
-//   🚫 Sold out · 🔊 Voice · 📊 Today (owner/manager) · 🎬 Demo (owner/manager)
+//   Sold out · Voice · Today (owner/manager) · Demo (owner/manager)
 export default function FloorTools({ dark = false }) {
   const { cafe, staffRole } = useAuth();
   const isManager = !staffRole || staffRole === 'manager';
@@ -28,7 +29,7 @@ export default function FloorTools({ dark = false }) {
     return onDemoChange(setDemo);
   }, [isManager, demoError]);
 
-  const chip = `min-h-[44px] px-3 rounded-xl text-sm font-semibold border transition-colors whitespace-nowrap ${
+  const chip = `inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-semibold border transition-colors whitespace-nowrap ${
     dark ? 'border-gray-600 bg-gray-800 text-gray-100 hover:bg-gray-700' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`;
 
   const toggleDemo = async () => {
@@ -52,20 +53,20 @@ export default function FloorTools({ dark = false }) {
   return (
     <>
       <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1" role="toolbar" aria-label="Floor tools">
-        <button type="button" className={chip} onClick={() => setSoldOutOpen(true)}>🚫 Sold out</button>
+        <button type="button" className={chip} onClick={() => setSoldOutOpen(true)}><Ban className="w-4 h-4" />Sold out</button>
         {voiceSupported() && (
           <button type="button" className={chip} aria-pressed={voice !== 'off'}
             onClick={() => setVoice(nextVoiceMode())} title="Speak new orders and table requests">
-            {voice === 'off' ? '🔇' : '🔊'} {VOICE_LABEL[voice]}
+            {voice === 'off' ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}{VOICE_LABEL[voice]}
           </button>
         )}
         {isManager && (
-          <button type="button" className={chip} onClick={() => setSummaryOpen(true)}>📊 Today</button>
+          <button type="button" className={chip} onClick={() => setSummaryOpen(true)}><ChartColumn className="w-4 h-4" />Today</button>
         )}
         {isManager && (
           <button type="button" onClick={toggleDemo} disabled={clearing} aria-pressed={demo}
-            className={demo ? 'min-h-[44px] px-3 rounded-xl text-sm font-bold border border-purple-500 bg-purple-600 text-white whitespace-nowrap animate-pulse' : chip}>
-            {clearing ? 'Clearing…' : demo ? '🎬 Demo on · Stop' : '🎬 Demo'}
+            className={demo ? 'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-bold border border-purple-500 bg-purple-600 text-white whitespace-nowrap animate-pulse' : chip}>
+            {clearing ? 'Clearing…' : <><Clapperboard className="w-4 h-4" />{demo ? 'Demo on · Stop' : 'Demo'}</>}
           </button>
         )}
       </div>

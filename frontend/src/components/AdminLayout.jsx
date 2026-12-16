@@ -3,15 +3,16 @@ import { useAdminAuth } from '../context/AdminAuthContext';
 import { useState, Suspense } from 'react';
 import LoadingSpinner from './LoadingSpinner';
 import DineLogo from './DineLogo';
+import { LayoutDashboard, Store, Wallet, Ticket, TrendingUp, Printer, Settings, LogOut } from 'lucide-react';
 
 const navItems = [
-  { to: '/admin/dashboard',  label: 'Dashboard',  icon: '📊' },
-  { to: '/admin/cafes',      label: 'Cafes',       icon: '🏪' },
-  { to: '/admin/revenue',    label: 'Commission',  icon: '💰' },
-  { to: '/admin/tickets',    label: 'Support',     icon: '🎫' },
-  { to: '/admin/analytics',  label: 'Analytics',   icon: '📈' },
-  { to: '/admin/accessories', label: 'Accessories', icon: '🖨️' },
-  { to: '/admin/settings',   label: 'Settings',    icon: '⚙️' },
+  { to: '/admin/dashboard',  label: 'Dashboard',  icon: LayoutDashboard },
+  { to: '/admin/cafes',      label: 'Cafes',       icon: Store },
+  { to: '/admin/revenue',    label: 'Commission',  icon: Wallet },
+  { to: '/admin/tickets',    label: 'Support',     icon: Ticket },
+  { to: '/admin/analytics',  label: 'Analytics',   icon: TrendingUp },
+  { to: '/admin/accessories', label: 'Accessories', icon: Printer },
+  { to: '/admin/settings',   label: 'Settings',    icon: Settings },
 ];
 
 export default function AdminLayout() {
@@ -50,7 +51,7 @@ export default function AdminLayout() {
                 }`
               }
             >
-              <span>{item.icon}</span>
+              <item.icon className="w-4 h-4 flex-shrink-0" />
               {item.label}
             </NavLink>
           ))}
@@ -63,7 +64,7 @@ export default function AdminLayout() {
             onClick={handleLogout}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-red-900/30 transition-colors"
           >
-            <span>🚪</span> Logout
+            <LogOut className="w-4 h-4 flex-shrink-0" />Logout
           </button>
         </div>
       </aside>

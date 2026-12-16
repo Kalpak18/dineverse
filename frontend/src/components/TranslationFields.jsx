@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LANGS } from '../i18n';
+import { Globe } from 'lucide-react';
 
 // Owner-side: optional name/description per customer language. Customers who
 // pick that language see these; anything left blank shows the English text.
@@ -19,7 +20,7 @@ export default function TranslationFields({ value = {}, onChange, withDescriptio
         aria-expanded={open}
         className="w-full min-h-[44px] flex items-center justify-between px-3 text-sm font-semibold text-gray-700"
       >
-        <span>🌐 Translations {filled ? `(${filled}/${OTHER_LANGS.length})` : <span className="font-normal text-gray-400">— optional</span>}</span>
+        <span className="inline-flex items-center gap-1.5"><Globe className="w-4 h-4 text-gray-500 flex-shrink-0" />Translations {filled ? `(${filled}/${OTHER_LANGS.length})` : <span className="font-normal text-gray-400">— optional</span>}</span>
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
       {open && (

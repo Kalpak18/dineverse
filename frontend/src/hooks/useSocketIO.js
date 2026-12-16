@@ -143,37 +143,31 @@ export function useSocketIO(cafeId, onNewOrder, onOrderUpdated, onNewReservation
 export const SOUND_TUNES = {
   classic: {
     label: 'Classic Beep',
-    emoji: '🔔',
     gain: 0.3,
     notes: [[800, 0, 0.15], [600, 0.2, 0.35], [400, 0.4, 0.55]],
   },
   double_ping: {
     label: 'Double Ping',
-    emoji: '🏓',
     gain: 0.25,
     notes: [[1046, 0, 0.08], [1046, 0.18, 0.26]],
   },
   ascending: {
     label: 'Ascending Chime',
-    emoji: '📈',
     gain: 0.28,
     notes: [[400, 0, 0.14], [600, 0.16, 0.3], [800, 0.32, 0.5]],
   },
   bell: {
     label: 'Bell',
-    emoji: '🔕',
     gain: 0.35,
     notes: [[523, 0, 0.08, 'triangle'], [523, 0.02, 0.7, 'sine']],
   },
   ding: {
     label: 'Single Ding',
-    emoji: '🎵',
     gain: 0.3,
     notes: [[880, 0, 0.04, 'sine'], [880, 0.04, 0.5, 'triangle']],
   },
   triple_up: {
     label: 'Triple Up',
-    emoji: '⬆️',
     gain: 0.25,
     notes: [[500, 0, 0.1], [700, 0.15, 0.25], [900, 0.3, 0.42]],
   },

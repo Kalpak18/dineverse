@@ -2,6 +2,7 @@
 // menu-style tokens (.m-* classes, see index.css), so the same markup
 // renders as Classic, Paper, Noir, … The layout prop picks the shape.
 import { useState } from 'react';
+import { Star } from 'lucide-react';
 import { useT, localized } from '../../i18n';
 
 const BESTSELLER_TAGS = ['bestseller', 'best seller', 'popular', 'recommended', 'must try', "chef's special", 'chef special'];
@@ -72,7 +73,7 @@ function Badges({ item, categoryLabel }) {
   if (!best && !categoryLabel && !low) return null;
   return (
     <>
-      {best && <span className="text-[10px] font-bold m-accent px-1.5 py-0.5 rounded" style={tint(12)}>★ Bestseller</span>}
+      {best && <span className="inline-flex items-center gap-1 text-[10px] font-bold m-accent px-1.5 py-0.5 rounded" style={tint(12)}><Star className="w-2.5 h-2.5" fill="currentColor" />Bestseller</span>}
       {categoryLabel && <span className="text-[10px] font-semibold m-muted px-1.5 py-0.5 rounded border m-line">{categoryLabel}</span>}
       {low && <span className="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">Only {item.stock_quantity} left</span>}
     </>
@@ -137,7 +138,7 @@ export function GridItem({ item, qty, categoryLabel, onAdd, onUpdateQty, onOpen,
           </span>
         )}
         <span className="absolute top-2 left-2 rounded-md p-[3px] bg-white/90"><FoodDot isVeg={item.is_veg} size={12} /></span>
-        {best && <span className="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full m-accent-bg">★ Best</span>}
+        {best && <span className="absolute top-2 right-2 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full m-accent-bg"><Star className="w-2.5 h-2.5" fill="currentColor" />Best</span>}
       </button>
       <div className="p-3 flex flex-col gap-1 flex-1">
         {(categoryLabel || lowStock(item)) && <div className="flex flex-wrap gap-1"><Badges item={{ ...item, tags: [] }} categoryLabel={categoryLabel} /></div>}
@@ -169,7 +170,7 @@ export function CardItem({ item, qty, categoryLabel, onAdd, onUpdateQty, onOpen,
           <div className="flex items-baseline">
             <span className="self-center mr-2"><FoodDot isVeg={item.is_veg} size={11} /></span>
             <h4 className="m-display text-[18px] leading-snug m-text min-w-0" style={{ fontWeight: 'var(--m-item-weight, 600)' }}>
-              {name}{best && <span className="m-accent text-[13px] align-top ml-1" aria-label="Bestseller">★</span>}
+              {name}{best && <span className="m-accent inline-flex align-top mt-0.5 ml-1" aria-label="Bestseller"><Star className="w-3 h-3" fill="currentColor" /></span>}
             </h4>
             <span className="m-leader" aria-hidden="true" />
             <span className="text-[15px] font-semibold m-text tabular-nums whitespace-nowrap">{c(item.price)}</span>

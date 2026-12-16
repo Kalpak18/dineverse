@@ -13,7 +13,7 @@ test('cashier shift: pay-first cash counts in the drawer, UPI claim on Bills, cl
   await signIn(page, c.staff.cashier.email);
   await page.goto('/owner/shift');
   await page.getByLabel('Opening Cash Balance (₹)').fill('1000');
-  await page.getByRole('button', { name: '🟢 Open Shift' }).click();
+  await page.getByRole('button', { name: 'Open Shift' }).click();
   await expect(page.getByText('Shift Open', { exact: true })).toBeVisible();
 
   // Walk-in takeaway, paid up front with a ₹500 note, still cooking

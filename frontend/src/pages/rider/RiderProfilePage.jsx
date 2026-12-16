@@ -5,12 +5,13 @@ import { riderGetProfile, riderUpdateProfile, riderUpdateBaseLocation, riderTogg
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { useGoogleMaps } from '../../hooks/useGoogleMaps';
 import { getApiError } from '../../utils/apiError';
+import { Motorbike, Scooter, Bike, Car, Check, MapPin } from 'lucide-react';
 
 const VEHICLE_OPTIONS = [
-  { value: 'bike',    label: 'Bike',    icon: '🏍️' },
-  { value: 'scooter', label: 'Scooter', icon: '🛵' },
-  { value: 'bicycle', label: 'Bicycle', icon: '🚲' },
-  { value: 'car',     label: 'Car',     icon: '🚗' },
+  { value: 'bike',    label: 'Bike',    icon: Motorbike },
+  { value: 'scooter', label: 'Scooter', icon: Scooter },
+  { value: 'bicycle', label: 'Bicycle', icon: Bike },
+  { value: 'car',     label: 'Car',     icon: Car },
 ];
 
 export default function RiderProfilePage() {
@@ -142,7 +143,7 @@ export default function RiderProfilePage() {
     try {
       const { data } = await riderToggleAvailability(!profile.is_online);
       setProfile((p) => ({ ...p, is_online: data.is_online }));
-      toast.success(data.is_online ? 'You are now online 🟢' : 'You are now offline');
+      toast.success(data.is_online ? 'You are now online' : 'You are now offline');
     } catch (err) { toast.error(getApiError(err)); }
     finally { setTogglingOnline(false); }
   };
@@ -232,7 +233,7 @@ export default function RiderProfilePage() {
                       className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border-2 transition-all ${
                         form.vehicle_type === v.value ? 'border-orange-500 bg-orange-50' : 'border-gray-200'
                       }`}>
-                      <span className="text-lg">{v.icon}</span>
+                      <v.icon className="w-5 h-5" />
                       <span className="text-[9px] font-bold text-gray-500">{v.label}</span>
                     </button>
                   ))}
@@ -258,7 +259,7 @@ export default function RiderProfilePage() {
                 { label: 'Name',    value: profile?.name },
                 { label: 'Email',   value: profile?.email },
                 { label: 'Phone',   value: profile?.phone || '—' },
-                { label: 'Vehicle', value: `${VEHICLE_OPTIONS.find(v => v.value === profile?.vehicle_type)?.icon || '🛵'} ${VEHICLE_OPTIONS.find(v => v.value === profile?.vehicle_type)?.label || profile?.vehicle_type || '—'}` },
+                { label: 'Vehicle', value: (() => { const v = VEHICLE_OPTIONS.find(o => o.value === profile?.vehicle_type); const VIcon = v?.icon || Scooter; return <span className="inline-flex items-center gap-1.5"><VIcon className="w-4 h-4 text-gray-500" />{v?.label || profile?.vehicle_type || '—'}</span>; })() },
                 { label: 'Plate',   value: profile?.vehicle_number || '—' },
                 { label: 'Café',    value: profile?.cafe_name || (profile?.is_self_registered ? 'Independent rider' : '—') },
               ].map(({ label, value }) => (
@@ -279,7 +280,7 @@ export default function RiderProfilePage() {
             className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-orange-300 text-orange-600 font-semibold text-sm hover:bg-orange-50 transition-colors disabled:opacity-60">
             {locating
               ? <><span className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />Locating…</>
-              : <><span>📍</span> Use current location</>
+              : <><MapPin className="w-4 h-4" />Use current location</>
             }
           </button>
 
@@ -292,7 +293,7 @@ export default function RiderProfilePage() {
 
           {location.address && (
             <div className="flex items-start gap-2 bg-green-50 border border-green-200 rounded-xl px-3 py-2">
-              <span className="text-green-600 text-xs flex-shrink-0 mt-0.5">✓</span>
+              <Check className="w-3.5 h-3.5 text-green-600 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-green-800 font-medium leading-relaxed">{location.address}</p>
             </div>
           )}

@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { Star } from 'lucide-react';
 
 const UPGRADE_URL = '/owner/billing';
 
@@ -7,7 +8,7 @@ export function premiumToast(featureName = 'This feature') {
   toast(
     (t) => (
       <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span>⭐</span>
+        <Star size={16} color="#d97706" fill="#fbbf24" style={{ flexShrink: 0 }} />
         <span>
           <strong>{featureName}</strong> is a Kitchen Pro feature.{' '}
           <a

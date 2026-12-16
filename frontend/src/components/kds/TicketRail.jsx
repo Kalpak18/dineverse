@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import { KitchenBadges, KitchenNote } from './KitchenFlags';
 import { rushFirst } from '../../utils/kitchenFlags';
 import { fmtToken } from '../../utils/formatters';
@@ -109,7 +110,7 @@ function Ticket({ order, lane, now, station, compact, selected, dimmed, getNext,
         <div className="mt-1 empty:hidden"><TableStatusBadge order={order} dark /></div>
         <div className="mt-1 empty:hidden"><KitchenBadges order={order} compact={compact} /></div>
         {hint && <div className="mt-1 text-[11px] font-bold uppercase tracking-wider opacity-80">{hint} →</div>}
-        {station && lane === 'ready' && <div className="mt-1 text-[11px] font-bold uppercase tracking-wider opacity-80">Done here ✓</div>}
+        {station && lane === 'ready' && <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider opacity-80">Done here <Check className="w-3 h-3" strokeWidth={3} /></div>}
       </button>
 
       {/* Items — tap a line to tick it done (tap again to undo) */}
@@ -129,7 +130,7 @@ function Ticket({ order, lane, now, station, compact, selected, dimmed, getNext,
               >
                 <span className={`mt-0.5 ${compact ? 'w-5 h-5 text-xs' : 'w-6 h-6 text-sm'} flex-shrink-0 rounded-md border-2 flex items-center justify-center font-black ${
                   done ? 'bg-emerald-500 border-emerald-500 text-gray-950' : 'border-gray-600 text-transparent'
-                }`}>✓</span>
+                }`}><Check className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} strokeWidth={3.5} /></span>
                 <span className={`${compact ? 'text-base w-6' : 'text-lg w-7'} font-black text-white tabular-nums flex-shrink-0`}>{item.quantity}×</span>
                 <span className="min-w-0 flex-1">
                   <span className={`block ${compact ? 'text-sm' : 'text-base'} font-semibold leading-snug ${done ? 'text-gray-500 line-through' : 'text-gray-100'}`}>

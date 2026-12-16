@@ -1,3 +1,5 @@
+import { Gift, Coins } from 'lucide-react';
+
 // Discount lines on a customer bill: the café's own offer, then what
 // DineVerse paid for (first-visit offer, credits) — named, so customers see
 // exactly where their savings came from.
@@ -11,8 +13,8 @@ export default function DiscountLines({ order, c, small = false }) {
   return (
     <>
       {cafe > 0 && <div className={cls}><span>Discount</span><span>−{c(cafe)}</span></div>}
-      {fv > 0 && <div className={cls}><span>🎁 First visit offer · DineVerse</span><span>−{c(fv)}</span></div>}
-      {cr > 0 && <div className={cls}><span>💰 DineVerse credits</span><span>−{c(cr)}</span></div>}
+      {fv > 0 && <div className={cls}><span className="inline-flex items-center gap-1.5"><Gift className={small ? 'w-3.5 h-3.5' : 'w-4 h-4'} />First visit offer · DineVerse</span><span>−{c(fv)}</span></div>}
+      {cr > 0 && <div className={cls}><span className="inline-flex items-center gap-1.5"><Coins className={small ? 'w-3.5 h-3.5' : 'w-4 h-4'} />DineVerse credits</span><span>−{c(cr)}</span></div>}
     </>
   );
 }

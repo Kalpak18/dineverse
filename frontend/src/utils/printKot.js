@@ -19,7 +19,7 @@ export function printKot({ cafe, item, orderToken, tableNumber, orderType }) {
   const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
   const tableLabel = orderType === 'takeaway'
-    ? '🥡 TAKEAWAY'
+    ? 'TAKEAWAY'
     : `TABLE: ${escHtml(String(tableNumber || ''))}`;
 
   const details = itemDetails(item);
@@ -179,7 +179,7 @@ export function printFullKot(kot, cafeName, order = null) {
   <div class="order-id">${isTakeaway ? 'TAKEAWAY' : escHtml(tableName(kot.table_number).toUpperCase())}</div>
   ${kot.customer_name ? `<div class="order-type">${escHtml(kot.customer_name)}</div>` : ''}
   <div class="info-row"><span>${dateStr}</span><span>${timeStr}</span></div>
-  ${flags.length ? `<div class="flags">⚠ ${escHtml(flags.join(' · '))}</div>` : ''}
+  ${flags.length ? `<div class="flags">${escHtml(flags.join(' · '))}</div>` : ''}
   <hr class="sep"/>
   <table><tbody>${itemRows}</tbody></table>
   <hr class="sep"/>

@@ -9,6 +9,7 @@ import PhoneInput from '../../components/PhoneInput';
 import OtpInput from '../../components/OtpInput';
 import MapPicker from '../../components/MapPicker';
 import { getApiError } from '../../utils/apiError';
+import { Ban, Check, Lock, X, Zap } from 'lucide-react';
 
 // ── Password strength indicator ───────────────────────────────
 function PasswordStrength({ password }) {
@@ -328,7 +329,7 @@ export default function RegisterPage() {
       setOtpSent(true);
       setResendCooldown(60);
       if (res.data?.dev) {
-        toast('DEV: OTP is in the server logs (BREVO_API_KEY not set)', { icon: '⚠️', duration: 8000 });
+        toast('DEV: OTP is in the server logs (BREVO_API_KEY not set)', { duration: 8000 });
       } else {
         toast.success('Verification code sent — check your inbox (and spam folder)');
       }
@@ -378,7 +379,7 @@ export default function RegisterPage() {
         setOtpSent(true);
         setResendCooldown(60);
         if (res.data?.dev) {
-          toast('DEV: OTP printed to server logs (BREVO_API_KEY not set)', { icon: '⚠️', duration: 8000 });
+          toast('DEV: OTP printed to server logs (BREVO_API_KEY not set)', { duration: 8000 });
         } else {
           toast.success('Verification code sent — check your inbox');
         }
@@ -465,8 +466,8 @@ export default function RegisterPage() {
   const slugIndicator = () => {
     if (!form.slug) return null;
     if (slugStatus === 'checking') return <span className="text-xs text-gray-400">Checking...</span>;
-    if (slugStatus === 'available') return <span className="text-xs text-green-600 font-medium">✓ Available</span>;
-    if (slugStatus === 'taken') return <span className="text-xs text-red-600 font-medium">✗ Already taken — please change it</span>;
+    if (slugStatus === 'available') return <span className="text-xs text-green-600 font-medium inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" />Available</span>;
+    if (slugStatus === 'taken') return <span className="text-xs text-red-600 font-medium inline-flex items-center gap-1"><X className="w-3.5 h-3.5 flex-shrink-0" />Already taken — please change it</span>;
     return null;
   };
 
@@ -494,7 +495,7 @@ export default function RegisterPage() {
                 step > s ? 'bg-green-500 text-white' :
                 'bg-gray-200 text-gray-500'
               }`}>
-                {step > s ? '✓' : s}
+                {step > s ? <Check className="w-4 h-4" strokeWidth={3} /> : s}
               </div>
               <span className={`text-xs font-medium ${step === s ? 'text-gray-800' : 'text-gray-400'}`}>
                 {s === 1 ? 'Your Account' : 'Your Café'}
@@ -520,7 +521,7 @@ export default function RegisterPage() {
                   {otpSent ? (
                     <div className="flex items-center gap-2">
                       <div className="input flex-1 bg-green-50 border-green-400 flex items-center gap-2 cursor-default select-none">
-                        <span className="text-green-600 text-sm">✓</span>
+                        <Check className="w-4 h-4 text-green-600 flex-shrink-0" />
                         <span className="truncate text-sm text-gray-700">{verifiedEmail}</span>
                       </div>
                       <button type="button" onClick={handleChangeEmail}
@@ -602,7 +603,7 @@ export default function RegisterPage() {
               </div>
 
               <p className="text-center text-xs text-gray-400 flex items-center justify-center gap-1">
-                <span>🔒</span> Your email is verified before the account is created
+                <Lock className="w-3.5 h-3.5" /> Your email is verified before the account is created
               </p>
 
               <p className="text-center text-sm text-gray-500">
@@ -618,7 +619,7 @@ export default function RegisterPage() {
 
               {/* Verified email pill */}
               <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-xl px-3 py-2">
-                <span className="text-green-600 text-sm">✓</span>
+                <Check className="w-4 h-4 text-green-600 flex-shrink-0" />
                 <span className="text-sm text-green-800 font-medium">{verifiedEmail}</span>
                 <button
                   type="button"
@@ -786,9 +787,9 @@ export default function RegisterPage() {
 
               {/* Trust signals */}
               <div className="flex items-center justify-center gap-4 text-xs text-gray-400 py-1">
-                <span className="flex items-center gap-1">🔒 Secure &amp; encrypted</span>
-                <span className="flex items-center gap-1">🚫 No spam, ever</span>
-                <span className="flex items-center gap-1">⚡ Instant setup</span>
+                <span className="flex items-center gap-1"><Lock className="w-3.5 h-3.5" />Secure &amp; encrypted</span>
+                <span className="flex items-center gap-1"><Ban className="w-3.5 h-3.5" />No spam, ever</span>
+                <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5" />Instant setup</span>
               </div>
 
               {/* T&C */}

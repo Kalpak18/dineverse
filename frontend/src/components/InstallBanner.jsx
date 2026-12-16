@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { X } from 'lucide-react';
 
 // Only where people are browsing — never on top of ordering, paying or
 // staff screens (it was covering Place Order / Pay / menu items on phones).
@@ -60,7 +61,7 @@ export default function InstallBanner() {
           </button>
         )}
         <button onClick={() => setDismissed(true)} className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 transition-colors" aria-label="Dismiss">
-          ✕
+          <X className="w-4 h-4" />
         </button>
       </div>
     </div>

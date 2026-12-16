@@ -21,12 +21,12 @@ test('pays by UPI once served; the phone keeps showing it was paid', async ({ pa
   await fakeRazorpay(page);
   const { order, pay } = await servedOrder(page);
   await pay.click();
-  await expect(page.getByText('Payment successful! 🎉')).toBeVisible();
-  await expect(page.getByText(/Paid ✓/)).toBeVisible();
+  await expect(page.getByText('Payment successful!')).toBeVisible();
+  await expect(page.getByText('Paid — nothing more to pay')).toBeVisible();
   await expect(pay).toBeHidden();
   const opened = await page.evaluate(() => window.__rzpOpened);
   await page.reload(); // still says so after the toast is gone
-  await expect(page.getByText(/Paid ✓/)).toBeVisible();
+  await expect(page.getByText('Paid — nothing more to pay')).toBeVisible();
 
   expect(opened).toMatchObject({ amount: 34000, key: 'rzp_test_e2e', method: 'upi' });
   expect(await row(order.id)).toMatchObject({ status: 'served', payment_verified: true });
@@ -54,7 +54,7 @@ test('signal lost after paying: the webhook settles it and the phone catches up'
   const hook = await webhook({ event: 'payment.captured', payload: { payment: { entity: {
     id: order_id.replace('order_', 'pay_'), order_id, amount, notes: {} } } } });
   expect(hook.status).toBe(200);
-  await expect(page.getByText('Payment successful! 🎉')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Payment successful!')).toBeVisible({ timeout: 15_000 });
   expect(await row(order.id)).toMatchObject({ payment_verified: true });
 });
 

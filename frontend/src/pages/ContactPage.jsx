@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import LegalLayout from '../components/LegalLayout';
+import { Mail, Scale, CreditCard, Globe } from 'lucide-react';
 
 export default function ContactPage() {
   return (
@@ -20,7 +21,7 @@ export default function ContactPage() {
         <div className="grid gap-4 sm:grid-cols-2">
 
           <div className="bg-gray-50 rounded-2xl p-5">
-            <div className="text-2xl mb-2">📧</div>
+            <div className="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mb-3"><Mail className="w-5 h-5" /></div>
             <h3 className="font-bold text-gray-900 mb-1">General Support</h3>
             <p className="text-xs text-gray-500 mb-2">Account, billing, technical issues</p>
             <a href="mailto:support@dine-verse.com" className="text-brand-600 font-medium hover:underline text-sm">
@@ -29,7 +30,7 @@ export default function ContactPage() {
           </div>
 
           <div className="bg-gray-50 rounded-2xl p-5">
-            <div className="text-2xl mb-2">⚖️</div>
+            <div className="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mb-3"><Scale className="w-5 h-5" /></div>
             <h3 className="font-bold text-gray-900 mb-1">Legal & Privacy</h3>
             <p className="text-xs text-gray-500 mb-2">Privacy requests, legal matters</p>
             <a href="mailto:legal@dine-verse.com" className="text-brand-600 font-medium hover:underline text-sm">
@@ -38,7 +39,7 @@ export default function ContactPage() {
           </div>
 
           <div className="bg-gray-50 rounded-2xl p-5">
-            <div className="text-2xl mb-2">💳</div>
+            <div className="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mb-3"><CreditCard className="w-5 h-5" /></div>
             <h3 className="font-bold text-gray-900 mb-1">Refund Requests</h3>
             <p className="text-xs text-gray-500 mb-2">Payment issues, refund queries</p>
             <a href="mailto:support@dine-verse.com" className="text-brand-600 font-medium hover:underline text-sm">
@@ -47,7 +48,7 @@ export default function ContactPage() {
           </div>
 
           <div className="bg-gray-50 rounded-2xl p-5">
-            <div className="text-2xl mb-2">🌐</div>
+            <div className="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mb-3"><Globe className="w-5 h-5" /></div>
             <h3 className="font-bold text-gray-900 mb-1">Website</h3>
             <p className="text-xs text-gray-500 mb-2">Visit our platform</p>
             <a href="https://dine-verse.com" className="text-brand-600 font-medium hover:underline text-sm">

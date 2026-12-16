@@ -5,6 +5,7 @@ import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import DineLogo from '../../components/DineLogo';
 import PasswordInput from '../../components/PasswordInput';
+import { ClipboardPen } from 'lucide-react';
 
 // Accepts email or phone (10-digit or +91 prefixed)
 function isValidIdentifier(val) {
@@ -69,7 +70,7 @@ export default function LoginPage() {
               </button>
             </span>
           ),
-          { duration: 10000, icon: '📝' }
+          { duration: 10000 }
         );
       } else {
         toast.error(getApiError(err));
@@ -95,7 +96,7 @@ export default function LoginPage() {
         {/* Incomplete registration banner */}
         {registerDraft && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 mb-4 flex items-start gap-3">
-            <span className="text-xl shrink-0">📝</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><ClipboardPen className="w-5 h-5" /></span>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-amber-800">You have an unfinished registration</p>
               <p className="text-xs text-amber-700 mt-0.5 truncate">Email verified: {registerDraft.verifiedEmail}</p>

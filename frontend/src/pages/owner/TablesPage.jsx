@@ -8,6 +8,7 @@ import { getApiError } from '../../utils/apiError';
 import { useAuth } from '../../context/AuthContext';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import toast from 'react-hot-toast';
+import { Download, CircleDot, Settings, Printer, Pencil, Trash, Armchair, X, Check, Users } from 'lucide-react';
 import QRCode from 'qrcode';
 import JSZip from 'jszip';
 import { io } from 'socket.io-client';
@@ -67,7 +68,7 @@ function QRModal({ table, slug, onClose, onRotated }) {
           <canvas ref={canvasRef} className="rounded-xl" />
         </div>
         <div className="flex gap-2">
-          <button onClick={handleDownload} className="btn-primary flex-1 text-sm min-h-[44px]">⬇ Download</button>
+          <button onClick={handleDownload} className="btn-primary flex-1 text-sm min-h-[44px] inline-flex items-center justify-center gap-1.5"><Download className="w-4 h-4" />Download</button>
           <button onClick={onClose} className="btn-secondary flex-1 text-sm min-h-[44px]">Close</button>
         </div>
         <button onClick={handleRotate} disabled={rotating}
@@ -236,17 +237,17 @@ export default function TablesPage() {
         </div>
         <div className="flex rounded-xl border border-gray-200 overflow-hidden text-sm">
           {[
-            { key: 'live',  label: '🟢 Live View' },
-            { key: 'setup', label: '⚙️ Setup' },
-          ].map(({ key, label }) => (
+            { key: 'live',  label: 'Live View', icon: CircleDot },
+            { key: 'setup', label: 'Setup',     icon: Settings },
+          ].map(({ key, label, icon: TabIcon }) => (
             <button
               key={key}
               onClick={() => setTab(key)}
-              className={`px-4 py-2 font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 font-medium transition-colors ${
                 tab === key ? 'bg-brand-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
               }`}
             >
-              {label}
+              <TabIcon className="w-4 h-4" />{label}
             </button>
           ))}
         </div>
@@ -270,7 +271,7 @@ export default function TablesPage() {
             })}
             className="flex items-center gap-2 min-h-[44px] text-sm font-medium text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-4 py-2 rounded-xl transition-colors"
           >
-            🖨️ Print table cards (PDF)
+            <Printer className="w-4 h-4" />Print table cards (PDF)
           </button>
           <button
             onClick={handleDownloadAllQRs}
@@ -278,7 +279,7 @@ export default function TablesPage() {
             className="flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-4 py-2 rounded-xl transition-colors disabled:opacity-50"
           >
             {downloadingZip ? (
-              <>⏳ Generating…</>
+              <>Generating…</>
             ) : (
               <><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg> Download All QR Codes</>
             )}
@@ -368,9 +369,9 @@ export default function TablesPage() {
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setEditingArea({ id: area.id, name: area.name })}
-                    className="text-xs px-2 py-1 rounded-lg text-gray-500 hover:bg-gray-100"
+                    className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg text-gray-500 hover:bg-gray-100"
                   >
-                    ✏️ Rename
+                    <Pencil className="w-3.5 h-3.5" />Rename
                   </button>
                   <button
                     onClick={() => handleToggleArea(area)}
@@ -385,9 +386,9 @@ export default function TablesPage() {
                   </button>
                   <button
                     onClick={() => handleDeleteArea(area.id)}
-                    className="text-xs px-2 py-1 rounded-lg text-red-500 hover:bg-red-50"
+                    className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg text-red-500 hover:bg-red-50"
                   >
-                    🗑 Delete
+                    <Trash className="w-3.5 h-3.5" />Delete
                   </button>
                 </div>
               )}
@@ -454,7 +455,7 @@ export default function TablesPage() {
 
       {areas.length === 0 && unassigned.length === 0 && (
         <div className="card text-center py-12 text-gray-400">
-          <p className="text-3xl mb-2">🪑</p>
+          <div className="w-14 h-14 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3"><Armchair className="w-7 h-7" /></div>
           <p className="font-medium">No areas or tables configured yet.</p>
           <p className="text-xs mt-1">
             Add areas like "Garden" or "AC Hall", then add tables inside them.
@@ -509,7 +510,7 @@ function TableDetailPanel({ table, currency, onClose }) {
               {table.is_occupied ? 'Occupied' : 'Available'}
             </span>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
+          <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600 p-1 -m-1"><X className="w-5 h-5" /></button>
         </div>
 
         <div className="overflow-y-auto flex-1 divide-y divide-gray-50">
@@ -563,11 +564,11 @@ function TableDetailPanel({ table, currency, onClose }) {
                         r.status === 'confirmed' ? 'bg-green-100 text-green-700'  :
                                                    'bg-amber-100 text-amber-700'
                       }`}>
-                        {r.status === 'seated' ? '✓ Seated' : r.status}
+                        {r.status === 'seated' ? <span className="inline-flex items-center gap-0.5"><Check className="w-3 h-3" strokeWidth={3} />Seated</span> : r.status}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-gray-500">
-                      <span>👥 Party of {r.party_size}{r.customer_phone ? ` · ${r.customer_phone}` : ''}</span>
+                      <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />Party of {r.party_size}{r.customer_phone ? ` · ${r.customer_phone}` : ''}</span>
                       <span>{fmtDate(r.reserved_date)} at {r.reserved_time?.slice(0, 5)}</span>
                     </div>
                     {r.notes && <p className="text-xs text-gray-400 mt-1 italic">"{r.notes}"</p>}
@@ -681,7 +682,7 @@ function LiveView({ cafeId, cafeCurrency }) {
       {/* Table grid by area */}
       {allGroups.length === 0 ? (
         <div className="card text-center py-12 text-gray-400">
-          <p className="text-3xl mb-2">🪑</p>
+          <div className="w-14 h-14 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3"><Armchair className="w-7 h-7" /></div>
           <p className="font-medium">No tables configured yet.</p>
           <p className="text-xs mt-1">Switch to the Setup tab to add your tables.</p>
         </div>
@@ -717,10 +718,10 @@ function LiveView({ cafeId, cafeCurrency }) {
                     )}
 
                     {/* Table icon */}
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg ${
-                      table.is_occupied ? 'bg-orange-200' : hasResv ? 'bg-blue-100' : 'bg-gray-100'
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      table.is_occupied ? 'bg-orange-200 text-orange-700' : hasResv ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-500'
                     }`}>
-                      🪑
+                      <Armchair className="w-5 h-5" />
                     </div>
 
                     {/* Label */}

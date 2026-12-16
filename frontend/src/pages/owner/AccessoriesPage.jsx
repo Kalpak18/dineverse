@@ -11,6 +11,7 @@ import {
 import {
   getAccessories, CATEGORY_LABELS, CATEGORY_ICONS, CONNECTION_LABELS, imageAllowed,
 } from '../../services/accessoriesApi';
+import { Banknote, Check, Printer, Puzzle, Volume2, X } from 'lucide-react';
 
 const DIRECT = ['bluetooth', 'usb', 'serial'];
 const FIND_OPTIONS = [
@@ -33,7 +34,7 @@ function testLines(cafe, cfg) {
 function Chip({ ok, children }) {
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${ok ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-      <span aria-hidden="true">{ok ? '✓' : '✕'}</span>{children}
+      {ok ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}{children}
     </span>
   );
 }
@@ -127,7 +128,7 @@ function MyDevices({ cafe, onSetup }) {
       {/* Receipt printer */}
       <div className="rounded-xl border border-gray-200 p-3 space-y-3">
         <div className="flex items-start gap-3">
-          <span className="text-2xl" aria-hidden="true">🖨️</span>
+          <span className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0" aria-hidden="true"><Printer className="w-5 h-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-gray-900">Receipt printer (this device)</p>
             <p className="text-xs text-gray-600 break-words" data-testid="saved-printer">
@@ -178,8 +179,8 @@ function MyDevices({ cafe, onSetup }) {
             </label>
             {printer.drawer && (
               <button type="button" onClick={openDrawer} disabled={!!busy}
-                className="w-full sm:w-auto min-h-[44px] rounded-xl border border-gray-300 text-sm font-semibold px-4 disabled:opacity-60">
-                {busy === 'drawer' ? 'Opening…' : '💵 Open drawer'}
+                className="w-full sm:w-auto min-h-[44px] rounded-xl border border-gray-300 text-sm font-semibold px-4 disabled:opacity-60 inline-flex items-center justify-center gap-2">
+                {busy === 'drawer' ? 'Opening…' : <><Banknote className="w-4 h-4" />Open drawer</>}
               </button>
             )}
           </div>
@@ -188,7 +189,7 @@ function MyDevices({ cafe, onSetup }) {
 
       {/* UPI soundbox */}
       <div className="rounded-xl border border-gray-200 p-3 flex items-start gap-3">
-        <span className="text-2xl" aria-hidden="true">🔊</span>
+        <span className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0" aria-hidden="true"><Volume2 className="w-5 h-5" /></span>
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-semibold text-gray-900">UPI soundbox</p>
           {cafe?.upi_id ? (
@@ -216,14 +217,15 @@ function MyDevices({ cafe, onSetup }) {
 // ─── Catalog card ────────────────────────────────────────────────────
 function AccessoryCard({ item, onConnect, onDrawer }) {
   const via = item.category === 'drawer' ? 'your receipt printer (RJ11 cable)' : CONNECTION_LABELS[item.connection];
+  const CategoryIcon = CATEGORY_ICONS[item.category] || Puzzle;
   return (
     <article className="bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col overflow-hidden" aria-label={item.name}>
       <div className="flex gap-3 p-4">
         {item.image_url && imageAllowed(item.image_url) ? (
           <img src={item.image_url} alt="" loading="lazy" className="w-16 h-16 rounded-lg object-cover flex-shrink-0 bg-gray-100" />
         ) : (
-          <div className="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center text-3xl flex-shrink-0" aria-hidden="true">
-            {CATEGORY_ICONS[item.category] || '🧩'}
+          <div className="w-16 h-16 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+            <CategoryIcon className="w-7 h-7" />
           </div>
         )}
         <div className="min-w-0 flex-1">

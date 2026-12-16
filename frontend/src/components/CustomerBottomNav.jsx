@@ -1,5 +1,6 @@
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
+import { ClipboardList, CalendarDays, Armchair, Info, Bell, Map as MapIcon } from 'lucide-react';
 import { loadOrders } from '../utils/cafeOrderStorage';
 import { loadReservations } from '../utils/cafeReservationStorage';
 import { loadVisited } from '../utils/visitedCafes';
@@ -74,7 +75,7 @@ function ChevronLeft() {
   );
 }
 
-const ICON_MAP = { order: '📋', reservation: '📅', waitlist: '🪑', info: 'ℹ️' };
+const ICON_MAP = { order: ClipboardList, reservation: CalendarDays, waitlist: Armchair, info: Info };
 
 export default function CustomerBottomNav() {
   const { t } = useT();
@@ -247,7 +248,7 @@ export default function CustomerBottomNav() {
           <div className="overflow-y-auto flex-1">
             {notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-gray-400 px-6 text-center">
-                <span className="text-6xl mb-4">🔔</span>
+                <div className="w-16 h-16 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mb-4"><Bell className="w-8 h-8" /></div>
                 <p className="font-semibold text-gray-500">No alerts yet</p>
                 <p className="text-sm mt-1">Order updates, table confirmations and waitlist calls will appear here.</p>
               </div>
@@ -259,7 +260,7 @@ export default function CustomerBottomNav() {
                   const isToday = new Date(n.timestamp).toDateString() === new Date().toDateString();
                   return (
                     <div key={n.id} className={`px-5 py-4 flex items-start gap-3 ${n.read ? '' : 'bg-brand-50/40'}`}>
-                      <span className="text-2xl flex-shrink-0 mt-0.5">{ICON_MAP[n.type] || '🔔'}</span>
+                      {(() => { const NIcon = ICON_MAP[n.type] || Bell; return <span className="w-9 h-9 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0"><NIcon className="w-[18px] h-[18px]" /></span>; })()}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-gray-900">{n.title}</p>
                         <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{n.body}</p>
@@ -284,7 +285,7 @@ export default function CustomerBottomNav() {
           <div className="overflow-y-auto flex-1">
             {visited.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-gray-400 px-6 text-center">
-                <span className="text-6xl mb-4">🗺️</span>
+                <div className="w-16 h-16 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mb-4"><MapIcon className="w-8 h-8" /></div>
                 <p className="font-semibold text-gray-500">No visited cafés yet</p>
                 <p className="text-sm mt-1">Places you visit will appear here for quick access.</p>
               </div>

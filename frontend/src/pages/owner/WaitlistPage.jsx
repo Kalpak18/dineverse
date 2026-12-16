@@ -7,6 +7,7 @@ import SOCKET_URL from '../../utils/socketUrl';
 import { ownerSocketAuth } from '../../utils/socketAuth';
 import { useAuth } from '../../context/AuthContext';
 import { tableName } from '../../utils/tableName';
+import { Bell, Check, CircleCheck, Clock, StickyNote, Trash2, Users, X } from 'lucide-react';
 
 
 const STATUS_LABELS = {
@@ -71,7 +72,7 @@ export default function WaitlistPage() {
     try {
       await updateWaitlistEntry(id, { notify: true });
       setEntries((prev) => prev.map((e) => e.id === id ? { ...e, notified_at: new Date().toISOString() } : e));
-      toast.success('Customer notified via SMS 🔔');
+      toast.success('Customer notified via SMS');
     } catch (err) { toast.error(`Couldn't notify: ${getApiError(err)}`); }
   };
 
@@ -121,7 +122,7 @@ export default function WaitlistPage() {
       {/* Alert if no one waiting */}
       {waitingCount === 0 && filter === 'waiting' && (
         <div className="bg-green-50 border border-green-200 rounded-2xl px-5 py-4 text-green-700 text-sm font-medium flex items-center gap-2">
-          ✅ No one is currently waiting.
+          <CircleCheck className="w-4 h-4 flex-shrink-0" /> No one is currently waiting.
         </div>
       )}
 
@@ -172,8 +173,8 @@ export default function WaitlistPage() {
               </div>
 
               <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
-                <span>👥 Party of <strong>{entry.party_size}</strong></span>
-                {entry.notes && <span>📝 {entry.notes}</span>}
+                <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />Party of <strong>{entry.party_size}</strong></span>
+                {entry.notes && <span className="inline-flex items-center gap-1 min-w-0"><StickyNote className="w-3.5 h-3.5 flex-shrink-0" />{entry.notes}</span>}
                 <span className="ml-auto text-gray-400">{timeAgo(entry.created_at)}</span>
               </div>
 
@@ -190,25 +191,25 @@ export default function WaitlistPage() {
                         onKeyDown={(e) => { if (e.key === 'Enter') handleSeatConfirm(); if (e.key === 'Escape') { setSeating(null); setTableInput(''); } }}
                         className="flex-1 text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500"
                       />
-                      <button onClick={handleSeatConfirm} className="text-xs font-semibold bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
-                        ✓ Confirm
+                      <button onClick={handleSeatConfirm} className="text-xs font-semibold bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap inline-flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" />Confirm
                       </button>
-                      <button onClick={() => { setSeating(null); setTableInput(''); }} className="text-xs text-gray-400 hover:text-gray-600 px-2 py-1.5">✕</button>
+                      <button onClick={() => { setSeating(null); setTableInput(''); }} className="text-gray-400 hover:text-gray-600 px-2 py-1.5" aria-label="Cancel"><X className="w-4 h-4" /></button>
                     </div>
                   ) : (
                     <div className="flex gap-2">
                       <button
                         onClick={() => { setSeating({ id: entry.id }); setTableInput(''); }}
-                        className="flex-1 text-xs font-semibold bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg transition-colors"
+                        className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-semibold bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg transition-colors"
                       >
-                        ✓ Seat Now
+                        <Check className="w-3.5 h-3.5" />Seat Now
                       </button>
                       <button
                         onClick={() => handleNotify(entry.id)}
                         title={entry.notified_at ? `Last notified ${timeAgo(entry.notified_at)}` : 'Send SMS alert to customer'}
-                        className="text-xs font-medium text-amber-600 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+                        className="text-xs font-medium text-amber-600 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap inline-flex items-center gap-1"
                       >
-                        🔔 Notify
+                        <Bell className="w-3.5 h-3.5" />Notify
                       </button>
                       <button
                         onClick={() => handleAction(entry.id, 'no_show')}
@@ -231,10 +232,10 @@ export default function WaitlistPage() {
                 <div className="flex justify-end mt-2">
                   <button
                     onClick={() => handleDelete(entry.id)}
-                    className="text-xs text-gray-300 hover:text-red-500 transition-colors"
+                    className="text-xs text-gray-300 hover:text-red-500 transition-colors inline-flex items-center gap-1"
                     title="Remove entry"
                   >
-                    🗑 Remove
+                    <Trash2 className="w-3.5 h-3.5" />Remove
                   </button>
                 </div>
               )}
@@ -244,7 +245,7 @@ export default function WaitlistPage() {
 
         {displayed.length === 0 && filter === 'all' && (
           <div className="text-center py-16 text-gray-400">
-            <div className="text-4xl mb-2">🕐</div>
+            <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Clock className="w-6 h-6" /></div>
             <p>No waitlist entries yet.</p>
           </div>
         )}

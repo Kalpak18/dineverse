@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import { WifiOff } from 'lucide-react';
 import { getOrderById } from '../services/api';
 import { getApiError } from '../utils/apiError';
 
@@ -64,7 +65,7 @@ export function SavingPill({ saving, retrying }) {
   if (!saving) return null;
   return (
     <div role="status" className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-sm font-bold shadow-lg ${retrying ? 'bg-red-600 text-white' : 'bg-gray-700 text-gray-100'}`}>
-      {retrying ? '⏳ Not saved yet — retrying…' : '⏳ Saving…'}
+      {retrying ? 'Not saved yet — retrying…' : 'Saving…'}
     </div>
   );
 }
@@ -95,7 +96,7 @@ export function OfflineBanner({ show, onRetry }) {
   if (!show) return null;
   return (
     <div role="alert" className="rounded-xl bg-red-600 text-white px-4 py-2 flex items-center justify-between gap-3 text-sm font-bold">
-      <span>⚠️ Offline — new orders and changes may not show until the connection is back.</span>
+      <span className="flex items-start gap-2"><WifiOff className="w-4 h-4 flex-shrink-0 mt-0.5" />Offline — new orders and changes may not show until the connection is back.</span>
       {onRetry && <button type="button" onClick={onRetry} className="min-h-[40px] px-3 rounded-lg bg-white/20 flex-shrink-0">Retry now</button>}
     </div>
   );

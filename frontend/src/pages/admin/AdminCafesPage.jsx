@@ -3,6 +3,7 @@ import { adminGetCafes, adminUpdateCafe, adminGetCafeStats, adminNotifyCafe } fr
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import { Star } from 'lucide-react';
 
 function StatBox({ label, value, sub }) {
   return (
@@ -210,7 +211,7 @@ function CafeDetailModal({ cafe, onClose }) {
                   <div>
                     <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Ratings</h3>
                     <div className="grid grid-cols-2 gap-3">
-                      <StatBox label="Avg Rating" value={`${stats.ratings.avg_rating}★`} />
+                      <StatBox label="Avg Rating" value={<span className="inline-flex items-center gap-1">{stats.ratings.avg_rating}<Star className="w-5 h-5 text-yellow-400" fill="currentColor" /></span>} />
                       <StatBox label="Total Reviews" value={stats.ratings.total_ratings} />
                     </div>
                   </div>

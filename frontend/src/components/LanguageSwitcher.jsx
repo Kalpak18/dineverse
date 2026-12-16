@@ -1,3 +1,4 @@
+import { Globe } from 'lucide-react';
 import { LANGS, useT } from '../i18n';
 
 // Compact language picker for customer screens (native select = big, easy
@@ -6,7 +7,7 @@ export default function LanguageSwitcher({ className = '' }) {
   const { lang, setLang, t } = useT();
   return (
     <label className={`inline-flex items-center gap-1 ${className}`}>
-      <span aria-hidden="true">🌐</span>
+      <Globe className="w-4 h-4 text-gray-500" />
       <span className="sr-only">{t('lang.label')}</span>
       <select
         value={lang}

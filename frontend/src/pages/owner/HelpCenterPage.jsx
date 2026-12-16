@@ -3,6 +3,7 @@ import { createTicket, getMyTickets } from '../../services/api';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import { Inbox, PartyPopper } from 'lucide-react';
 
 const STATUS_STYLES = {
   open:        'bg-yellow-100 text-yellow-700',
@@ -55,7 +56,7 @@ export default function HelpCenterPage() {
 
       {/* New Ticket Form */}
       <div className="card">
-        <h2 className="font-semibold text-gray-900 mb-4">📬 Submit a Request</h2>
+        <h2 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><Inbox className="w-4 h-4 text-brand-500" />Submit a Request</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="label">Subject</label>
@@ -150,7 +151,7 @@ export default function HelpCenterPage() {
 
       {tickets.length === 0 && (
         <div className="card text-center py-10 text-gray-400">
-          <p className="text-3xl mb-2">🎉</p>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-green-50 text-green-600 flex items-center justify-center"><PartyPopper className="w-6 h-6" /></div>
           <p className="font-medium">No support tickets yet.</p>
           <p className="text-sm mt-1">Submit a ticket above if you need help.</p>
         </div>

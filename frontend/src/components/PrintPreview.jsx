@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Settings, Printer, MessageCircle, Share2 } from 'lucide-react';
 import { PRINT_EVENT, printNow, setPreviewMounted } from '../utils/printWindow';
 import { encodeReceipt } from '../utils/escpos';
 import { getPrinter, sendToPrinter, PRINTER_METHODS } from '../utils/printers';
@@ -96,7 +97,7 @@ export default function PrintPreview() {
             </p>
           </div>
           <button type="button" onClick={() => setSetupOpen(true)} aria-label="Printer setup" title="Printer setup"
-            className="min-w-[44px] min-h-[44px] rounded-xl text-lg text-gray-600 hover:bg-gray-100">⚙️</button>
+            className="min-w-[44px] min-h-[44px] rounded-xl text-gray-600 hover:bg-gray-100 inline-flex items-center justify-center"><Settings className="w-5 h-5" /></button>
           <button type="button" onClick={close} aria-label="Close" title="Close"
             className="min-w-[44px] min-h-[44px] rounded-xl text-2xl leading-none text-gray-500 hover:bg-gray-100">×</button>
         </div>
@@ -108,19 +109,19 @@ export default function PrintPreview() {
 
         <div className="flex-shrink-0 border-t border-gray-100 p-3 flex gap-2" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
           <button type="button" onClick={print} disabled={printing}
-            className="flex-1 min-h-[48px] rounded-xl bg-gray-900 text-white font-bold disabled:opacity-60">
-            {printing ? 'Printing…' : '🖨️ Print'}
+            className="flex-1 min-h-[48px] rounded-xl bg-gray-900 text-white font-bold disabled:opacity-60 inline-flex items-center justify-center gap-2">
+            {printing ? 'Printing…' : <><Printer className="w-4 h-4" />Print</>}
           </button>
           {waLink && (
             <a href={waLink} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="Send on WhatsApp"
-              className="min-h-[48px] px-3 rounded-xl bg-green-600 text-white text-sm font-semibold flex items-center justify-center">
-              💬 WhatsApp
+              className="min-h-[48px] px-3 rounded-xl bg-green-600 text-white text-sm font-semibold flex items-center justify-center gap-1.5">
+              <MessageCircle className="w-4 h-4" />WhatsApp
             </a>
           )}
           {canShare && (
             <button type="button" onClick={() => navigator.share({ title: doc.title, text: doc.share.text }).catch(() => {})}
               aria-label="Share" title="Share"
-              className="min-h-[48px] min-w-[48px] rounded-xl border border-gray-300 text-lg">📤</button>
+              className="min-h-[48px] min-w-[48px] rounded-xl border border-gray-300 text-gray-700 inline-flex items-center justify-center"><Share2 className="w-5 h-5" /></button>
           )}
         </div>
       </div>

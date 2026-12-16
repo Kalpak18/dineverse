@@ -5,6 +5,7 @@ import { useSocketIO } from '../../hooks/useSocketIO';
 import { useLatestRequest, isStale } from '../../hooks/useLatestRequest';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
+import { Armchair, CalendarDays, MapPin, Phone, Trash2, Users } from 'lucide-react';
 
 const STATUS_CONFIG = {
   pending:   { label: 'Pending',   color: 'bg-yellow-100 text-yellow-700' },
@@ -62,7 +63,7 @@ export default function ReservationsPage() {
   useSocketIO(cafe?.id, null, null, (reservation) => {
     if (reservation && reservation.reserved_date === date) {
       setReservations((prev) => [reservation, ...prev]);
-      toast('New reservation!', { icon: '📅', style: { background: '#1f2937', color: '#fff' } });
+      toast('New reservation!', { style: { background: '#1f2937', color: '#fff' } });
     }
   }, { onReconnect: load }); // catch up on anything missed while not connected
 
@@ -138,7 +139,7 @@ export default function ReservationsPage() {
         <div className="card text-center py-12 text-gray-400">Loading...</div>
       ) : reservations.length === 0 ? (
         <div className="card text-center py-16 text-gray-400">
-          <p className="text-4xl mb-3">📅</p>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><CalendarDays className="w-6 h-6" /></div>
           <p className="font-medium text-gray-700">No reservations for {fmtDate(date)}</p>
           <p className="text-sm mt-1">Share your café link so customers can book tables</p>
         </div>
@@ -162,11 +163,11 @@ export default function ReservationsPage() {
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cfg.color}`}>{cfg.label}</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
-                      <span>👥 {r.party_size} guest{r.party_size !== 1 ? 's' : ''}</span>
-                      {r.customer_phone && <span>📞 {r.customer_phone}</span>}
+                      <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5 flex-shrink-0" />{r.party_size} guest{r.party_size !== 1 ? 's' : ''}</span>
+                      {r.customer_phone && <span className="inline-flex items-center gap-1"><Phone className="w-3.5 h-3.5 flex-shrink-0" />{r.customer_phone}</span>}
                       {r.table_label
-                        ? <span>🪑 {r.table_label}{r.area_name ? ` (${r.area_name})` : ''}</span>
-                        : r.area_name && <span>📍 {r.area_name}</span>
+                        ? <span className="inline-flex items-center gap-1"><Armchair className="w-3.5 h-3.5 flex-shrink-0" />{r.table_label}{r.area_name ? ` (${r.area_name})` : ''}</span>
+                        : r.area_name && <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5 flex-shrink-0" />{r.area_name}</span>
                       }
                     </div>
                     {r.notes && (
@@ -211,8 +212,10 @@ export default function ReservationsPage() {
                     <button
                       onClick={() => handleDelete(r.id)}
                       className="px-3 py-1.5 rounded-lg text-gray-400 text-xs hover:text-red-500 hover:bg-red-50 transition-colors"
+                      aria-label="Delete"
+                      title="Delete"
                     >
-                      🗑️
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>

@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useGoogleMaps } from '../hooks/useGoogleMaps';
+import { MapPin } from 'lucide-react';
 
 // ── Geocoding helpers (Google) ─────────────────────────────────────────────────
 async function reverseGeocode(lat, lng) {
@@ -221,7 +222,7 @@ export default function MapPicker({ lat, lng, address, onChange }) {
           onClick={() => setExpanded((v) => !v)}
           className="flex items-center gap-2 text-sm text-brand-600 font-medium hover:underline"
         >
-          📍 {expanded ? 'Hide map' : lat ? 'Edit pin on map' : 'Pick location on map'}
+          <MapPin className="w-4 h-4" />{expanded ? 'Hide map' : lat ? 'Edit pin on map' : 'Pick location on map'}
         </button>
       )}
 

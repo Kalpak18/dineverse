@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getCurrentShift, getShifts, openShift, closeShift } from '../../services/api';
 import toast from 'react-hot-toast';
+import { LockOpen, Lock, Coins, ChartColumn, TriangleExclamationPoint, ClipboardList, Banknote, Landmark, Check } from 'lucide-react';
 import { fmtCurrency, fmtDateTime } from '../../utils/formatters';
 import PageHint from '../../components/PageHint';
 
@@ -72,11 +73,11 @@ export default function ShiftPage() {
         storageKey="dv_hint_shift"
         title="Shift — track daily cash flow and reconcile your till at end of service"
         items={[
-          { icon: '🟢', text: 'Open a shift at the start of service by entering your opening cash float (e.g. ₹500). This is the starting cash in your drawer.' },
-          { icon: '💰', text: 'During service the shift tracks live revenue, order count, and cash sales automatically as orders are paid.' },
-          { icon: '🔒', text: 'At end of day: count the cash in your till, enter it as "Closing Cash", then close the shift. A full summary is generated.' },
-          { icon: '📊', text: 'Shift History shows all past shifts — click any row to see a breakdown by payment mode (Cash / UPI / Card) and the cash variance.' },
-          { icon: '⚠️', text: 'Cash Variance = Closing Cash − Expected Cash. Negative means cash is missing; positive means overage. Investigate any large gaps.' },
+          { icon: LockOpen, text: 'Open a shift at the start of service by entering your opening cash float (e.g. ₹500). This is the starting cash in your drawer.' },
+          { icon: Coins, text: 'During service the shift tracks live revenue, order count, and cash sales automatically as orders are paid.' },
+          { icon: Lock, text: 'At end of day: count the cash in your till, enter it as "Closing Cash", then close the shift. A full summary is generated.' },
+          { icon: ChartColumn, text: 'Shift History shows all past shifts — click any row to see a breakdown by payment mode (Cash / UPI / Card) and the cash variance.' },
+          { icon: TriangleExclamationPoint, text: 'Cash Variance = Closing Cash − Expected Cash. Negative means cash is missing; positive means overage. Investigate any large gaps.' },
         ]}
         tip="Run one shift per service day. Open when you start taking orders, close when the last bill is paid. This gives you an accurate daily reconciliation."
       />
@@ -98,12 +99,12 @@ export default function ShiftPage() {
 
           <div className="grid grid-cols-3 gap-3">
             {[
-              { label: 'Orders', value: shift.live_orders || 0, icon: '📋' },
-              { label: 'Cash taken', value: c(shift.live_cash || 0), icon: '💵' },
-              { label: 'Opening Cash', value: c(shift.opening_balance), icon: '🏦' },
-            ].map(({ label, value, icon }) => (
+              { label: 'Orders', value: shift.live_orders || 0, icon: ClipboardList },
+              { label: 'Cash taken', value: c(shift.live_cash || 0), icon: Banknote },
+              { label: 'Opening Cash', value: c(shift.opening_balance), icon: Landmark },
+            ].map(({ label, value, icon: StatIcon }) => (
               <div key={label} className="rounded-xl bg-gray-50 p-3 text-center">
-                <p className="text-lg">{icon}</p>
+                <StatIcon className="w-5 h-5 mx-auto mb-1 text-gray-500" />
                 <p className="text-sm font-bold text-gray-800">{value}</p>
                 <p className="text-xs text-gray-400">{label}</p>
               </div>
@@ -127,8 +128,8 @@ export default function ShiftPage() {
             <textarea placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)}
               className="input resize-none" rows={2} />
             <button onClick={handleClose} disabled={closing}
-              className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm disabled:opacity-60 transition-colors">
-              {closing ? 'Closing…' : '🔒 Close Shift & Generate Summary'}
+              className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-1.5">
+              {closing ? 'Closing…' : <><Lock className="w-4 h-4" />Close Shift &amp; Generate Summary</>}
             </button>
           </div>
         </div>
@@ -136,7 +137,7 @@ export default function ShiftPage() {
         {justClosed && <ClosedSummary s={justClosed} c={c} onDismiss={() => setJustClosed(null)} />}
         <div className="card space-y-4">
           <div className="text-center py-4">
-            <p className="text-4xl mb-2">💰</p>
+            <div className="w-14 h-14 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-2"><Coins className="w-7 h-7" /></div>
             <p className="font-semibold text-gray-800">No shift open</p>
             <p className="text-xs text-gray-400 mt-1">Open a shift to start tracking today's sales</p>
           </div>
@@ -148,8 +149,8 @@ export default function ShiftPage() {
           <textarea placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)}
             className="input resize-none" rows={2} />
           <button onClick={handleOpen} disabled={opening}
-            className="w-full py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm disabled:opacity-60 transition-colors">
-            {opening ? 'Opening…' : '🟢 Open Shift'}
+            className="w-full py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-1.5">
+            {opening ? 'Opening…' : <><LockOpen className="w-4 h-4" />Open Shift</>}
           </button>
         </div>
       </>)}
@@ -158,7 +159,7 @@ export default function ShiftPage() {
       <div className="card">
         <button onClick={() => setShowHistory(!showHistory)}
           className="w-full flex items-center justify-between text-sm font-semibold text-gray-700">
-          <span>📊 Shift History</span>
+          <span className="inline-flex items-center gap-1.5"><ChartColumn className="w-4 h-4 text-gray-500" />Shift History</span>
           <span className="text-gray-400">{showHistory ? '▲' : '▼'}</span>
         </button>
         {showHistory && (
@@ -233,7 +234,7 @@ function ClosedSummary({ s, c, onDismiss }) {
         <div>
           <p className="text-xs font-bold uppercase tracking-wide">Shift closed</p>
           <p className="text-2xl font-black leading-tight">
-            {tone === 'green' ? 'Drawer matches ✓' : diff > 0 ? `Over by ${c(diff)}` : `Short by ${c(-diff)}`}
+            {tone === 'green' ? <span className="inline-flex items-center gap-1.5">Drawer matches <Check className="w-6 h-6" strokeWidth={3} /></span> : diff > 0 ? `Over by ${c(diff)}` : `Short by ${c(-diff)}`}
           </p>
         </div>
         <button type="button" onClick={onDismiss} aria-label="Dismiss" className="min-w-[40px] min-h-[40px] text-xl opacity-60">×</button>

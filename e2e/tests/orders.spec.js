@@ -20,7 +20,7 @@ test('takeaway paid at pickup is really recorded (was shown as collected, never 
   await advance(token, order.id, 'ready');
 
   await openBills(page, c.cafe.email);
-  await page.getByRole('button', { name: '💵 Collect Payment' }).click();
+  await page.getByRole('button', { name: 'Collect Payment' }).click();
   await page.getByRole('button', { name: 'Mark Paid' }).click();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
   await expect.poll(async () => (await row(order.id)).status).toBe('paid');
@@ -34,7 +34,7 @@ test('a refused payment keeps the bill open and never says "collected"', async (
 
   await openBills(page, c.cafe.email);
   await page.route('**/api/orders/*/payment', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: '{"success":false,"message":"nope"}' }));
-  await page.getByRole('button', { name: '💵 Collect Payment' }).click();
+  await page.getByRole('button', { name: 'Collect Payment' }).click();
   await page.getByRole('button', { name: 'Mark Paid' }).click();
   await expect(page.getByText(/Already changed on another device/).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toHaveCount(0);
@@ -51,7 +51,7 @@ test('table bill: two rounds billed together, change worked out on the whole bil
   await advance(token, b.id, 'served');
 
   await openBills(page, c.cafe.email);
-  await page.getByRole('button', { name: '💵 Collect Payment' }).click();
+  await page.getByRole('button', { name: 'Collect Payment' }).click();
   await expect(page.getByText('₹340.00').first()).toBeVisible();
   await page.getByRole('spinbutton').first().fill('500');
   await page.getByRole('button', { name: /Confirm & Mark Paid/ }).click();
@@ -73,7 +73,7 @@ test('a prepaid round is never billed again at the table', async ({ page }) => {
   await advance(token, counter.id, 'served');
 
   await openBills(page, c.cafe.email);
-  await page.getByRole('button', { name: '💵 Collect Payment' }).click();
+  await page.getByRole('button', { name: 'Collect Payment' }).click();
   await expect(page.getByText('₹120.00').first()).toBeVisible();   // only the unpaid round
   await expect(page.getByText('₹340.00')).toHaveCount(0);
   await page.getByRole('button', { name: 'Mark Paid' }).click();
@@ -93,7 +93,7 @@ test('an old unpaid order is still on the bills, and a cancelled item is not cha
   await q(`UPDATE orders SET created_at = NOW() - INTERVAL '30 hours' WHERE id = $1`, [order.id]); // yesterday's table
 
   await openBills(page, c.cafe.email);
-  await page.getByRole('button', { name: '💵 Collect Payment' }).click();
+  await page.getByRole('button', { name: 'Collect Payment' }).click();
   await expect(page.getByText('₹220.00').first()).toBeVisible(); // Paneer only
   await expect(page.getByText('₹340.00')).toHaveCount(0);
 });

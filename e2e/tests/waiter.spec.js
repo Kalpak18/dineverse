@@ -46,9 +46,9 @@ test('phone: a rush is one quiet note, food reaching the pass alerts the waiter,
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  const serveAll = page.getByRole('button', { name: '✅ Mark All Served' });
+  const serveAll = page.getByRole('button', { name: 'Mark All Served' });
   expect((await serveAll.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await expect(page.getByRole('button', { name: '✅ Handed over' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Handed over' })).toBeVisible();
   await serveAll.click();
   await expect.poll(async () => (await q('SELECT status FROM orders WHERE id = $1', [ids[2]]))[0].status).toBe('served');
 
@@ -70,7 +70,7 @@ test('waiter takes an order at the table on the phone, then adds more — no til
   await page.goto('/owner/waiter');
   await page.getByRole('button', { name: '＋ Take an order' }).click();
   const pad = page.getByRole('dialog', { name: 'New order' });
-  await expect(pad.getByRole('button', { name: '🍽️ Dine-in' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(pad.getByRole('button', { name: 'Dine-in' })).toHaveAttribute('aria-pressed', 'true');
   await pad.getByRole('combobox', { name: 'Table' }).selectOption({ label: 'Table 2' });
   await pad.getByRole('textbox', { name: 'Search menu' }).fill('Paneer');
   await pad.getByRole('button', { name: 'Add Paneer Tikka' }).click();

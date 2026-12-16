@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import toast from 'react-hot-toast';
+import { Download, Share2 } from 'lucide-react';
 
 export default function CafeQRCard({ url, cafeName }) {
   const canvasRef = useRef(null);  // single canvas, always in DOM
@@ -89,13 +90,13 @@ export default function CafeQRCard({ url, cafeName }) {
           onClick={handleDownload}
           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm font-semibold text-gray-700 transition-colors"
         >
-          <span>⬇️</span> Download QR
+          <Download className="w-4 h-4" /> Download QR
         </button>
         <button
           onClick={handleShare}
           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold transition-colors"
         >
-          <span>↗️</span> Share
+          <Share2 className="w-4 h-4" /> Share
         </button>
       </div>
 

@@ -29,8 +29,8 @@ export function getActionLabel(status, orderType = 'dine-in') {
     case 'pending':   return 'Accept Order';
     case 'confirmed': return 'Start Preparing';
     case 'preparing': return 'Mark as Ready';
-    case 'ready':     return orderType === 'takeaway' ? '💵 Collect Payment' : 'Mark as Served';
-    case 'served':    return '💵 Collect Payment';
+    case 'ready':     return orderType === 'takeaway' ? 'Collect Payment' : 'Mark as Served';
+    case 'served':    return 'Collect Payment';
     default:          return null;
   }
 }

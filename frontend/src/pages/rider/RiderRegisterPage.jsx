@@ -5,12 +5,13 @@ import { riderRegisterSendOtp, riderRegisterVerify } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { useGoogleMaps } from '../../hooks/useGoogleMaps';
 import { getApiError } from '../../utils/apiError';
+import { Motorbike, Scooter, Bike, Car, Check, Mail, MapPin } from 'lucide-react';
 
 const VEHICLE_OPTIONS = [
-  { value: 'bike',    label: 'Bike',    icon: '🏍️' },
-  { value: 'scooter', label: 'Scooter', icon: '🛵' },
-  { value: 'bicycle', label: 'Bicycle', icon: '🚲' },
-  { value: 'car',     label: 'Car',     icon: '🚗' },
+  { value: 'bike',    label: 'Bike',    icon: Motorbike },
+  { value: 'scooter', label: 'Scooter', icon: Scooter },
+  { value: 'bicycle', label: 'Bicycle', icon: Bike },
+  { value: 'car',     label: 'Car',     icon: Car },
 ];
 
 const STEPS = ['details', 'otp', 'location'];
@@ -147,7 +148,7 @@ export default function RiderRegisterPage() {
         service_radius_km: radius,
       });
       login(data.token, data.rider);
-      toast.success(`Welcome, ${data.rider.name}! 🎉`);
+      toast.success(`Welcome, ${data.rider.name}!`);
       navigate('/rider/jobs', { replace: true });
     } catch (err) {
       toast.error(getApiError(err));
@@ -164,7 +165,7 @@ export default function RiderRegisterPage() {
 
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-orange-500 text-white text-3xl mb-4 shadow-xl">🛵</div>
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-orange-500 text-white mb-4 shadow-xl"><Scooter className="w-8 h-8" /></div>
           <h1 className="text-2xl font-black text-gray-900">Join DineVerse Rider</h1>
           <p className="text-sm text-gray-500 mt-1">Deliver food. Earn on your schedule.</p>
         </div>
@@ -178,7 +179,7 @@ export default function RiderRegisterPage() {
                 i === stepIdx ? 'bg-orange-500 text-white ring-4 ring-orange-100' :
                 'bg-gray-200 text-gray-400'
               }`}>
-                {i < stepIdx ? '✓' : i + 1}
+                {i < stepIdx ? <Check className="w-4 h-4" /> : i + 1}
               </div>
               <span className={`text-[10px] font-semibold text-center ${i === stepIdx ? 'text-orange-600' : 'text-gray-400'}`}>{label}</span>
             </div>
@@ -222,7 +223,7 @@ export default function RiderRegisterPage() {
                           ? 'border-orange-500 bg-orange-50'
                           : 'border-gray-200 hover:border-gray-300'
                       }`}>
-                      <span className="text-xl">{v.icon}</span>
+                      <v.icon className="w-6 h-6" />
                       <span className={`text-[10px] font-bold ${form.vehicle_type === v.value ? 'text-orange-600' : 'text-gray-500'}`}>{v.label}</span>
                     </button>
                   ))}
@@ -243,7 +244,7 @@ export default function RiderRegisterPage() {
           {step === 'otp' && (
             <form onSubmit={handleVerifyOtp} className="p-6 space-y-5">
               <div className="text-center">
-                <div className="text-4xl mb-3">📧</div>
+                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center"><Mail className="w-7 h-7" /></div>
                 <p className="text-sm text-gray-700 font-medium">Code sent to</p>
                 <p className="font-bold text-gray-900">{form.email}</p>
               </div>
@@ -271,7 +272,7 @@ export default function RiderRegisterPage() {
           {step === 'location' && (
             <div className="p-6 space-y-4">
               <div className="text-center mb-2">
-                <div className="text-3xl mb-2">📍</div>
+                <div className="w-12 h-12 mx-auto mb-2 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center"><MapPin className="w-6 h-6" /></div>
                 <p className="text-sm font-semibold text-gray-800">Set your base location</p>
                 <p className="text-xs text-gray-500 mt-0.5">Orders within your radius will be shown to you</p>
               </div>
@@ -281,7 +282,7 @@ export default function RiderRegisterPage() {
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-orange-300 text-orange-600 font-semibold text-sm hover:bg-orange-50 transition-colors disabled:opacity-60">
                 {locating
                   ? <><span className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" /> Locating…</>
-                  : <><span>📍</span> Use my current location</>
+                  : <><MapPin className="w-4 h-4" />Use my current location</>
                 }
               </button>
 
@@ -302,7 +303,7 @@ export default function RiderRegisterPage() {
 
               {location.address && (
                 <div className="flex items-start gap-2 bg-green-50 border border-green-200 rounded-xl px-3 py-2.5">
-                  <span className="text-green-600 flex-shrink-0">✓</span>
+                  <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-px" />
                   <p className="text-xs text-green-800 font-medium leading-relaxed">{location.address}</p>
                 </div>
               )}
@@ -326,7 +327,7 @@ export default function RiderRegisterPage() {
 
               <button onClick={handleComplete} disabled={busy || !location.lat}
                 className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-bold text-sm transition-colors">
-                {busy ? 'Completing registration…' : 'Complete Registration 🎉'}
+                {busy ? 'Completing registration…' : 'Complete Registration'}
               </button>
             </div>
           )}

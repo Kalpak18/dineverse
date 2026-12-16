@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { ShoppingBag, UtensilsCrossed, Search } from 'lucide-react';
 import { getCafeMenu, getCafeTables, getPublicItemModifiers, createStaffOrder, addItemsToOrder } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { getApiError } from '../utils/apiError';
@@ -133,10 +134,10 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
         {!addTo && (
           <div className="px-4 py-3 border-b border-gray-100 space-y-2">
             <div className="flex gap-2">
-              {[['takeaway', '🥡 Takeaway'], ['dine-in', '🍽️ Dine-in']].map(([v, l]) => (
+              {[['takeaway', 'Takeaway', ShoppingBag], ['dine-in', 'Dine-in', UtensilsCrossed]].map(([v, l, TypeIcon]) => (
                 <button key={v} type="button" onClick={() => setOrderType(v)} aria-pressed={orderType === v}
-                  className={`flex-1 min-h-[44px] rounded-xl text-sm font-bold border ${orderType === v ? 'bg-brand-500 text-white border-brand-500' : 'border-gray-200 text-gray-700'}`}>
-                  {l}
+                  className={`flex-1 min-h-[44px] rounded-xl text-sm font-bold border inline-flex items-center justify-center gap-1.5 ${orderType === v ? 'bg-brand-500 text-white border-brand-500' : 'border-gray-200 text-gray-700'}`}>
+                  <TypeIcon className="w-4 h-4" />{l}
                 </button>
               ))}
             </div>
@@ -159,7 +160,10 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
 
         {/* Menu */}
         <div className="px-4 pt-3 space-y-2">
-          <input aria-label="Search menu" className="input w-full" placeholder="🔍 Search dishes…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="relative">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input aria-label="Search menu" className="input w-full pl-9" placeholder="Search dishes…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
           {!search && menu && (
             <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
               {[{ id: 'all', name: 'All' }, ...menu].map((cat) => (

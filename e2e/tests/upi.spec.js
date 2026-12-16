@@ -23,15 +23,15 @@ test('bill: exact-amount UPI QR on screen and on the bill, in a compact preview 
   await page.goto('/owner/orders');
 
   // Billing sheet: UPI shows a QR for the exact amount
-  await page.getByRole('button', { name: '💵 Bill / Pay' }).click();
-  await page.getByRole('button', { name: '📱 UPI' }).click();
+  await page.getByRole('button', { name: 'Bill / Pay' }).click();
+  await page.getByRole('button', { name: 'UPI' }).click();
   const qr = page.getByTestId('upi-qr');
   await expect(qr).toContainText('Scan & pay ₹340.00');
   await expect(qr).toContainText(`UPI: ${VPA}`);
   await expect(qr.locator('svg')).toBeVisible();
 
   // Draft bill → preview
-  await page.getByRole('button', { name: '🖨️ Print Draft Bill' }).click();
+  await page.getByRole('button', { name: 'Print Draft Bill' }).click();
   const preview = page.getByRole('dialog', { name: 'Bill preview' });
   const doc = preview.frameLocator('iframe');
   await expect(doc.locator('.cafe-name')).toHaveText('Spice Route');
@@ -51,7 +51,7 @@ test('bill: exact-amount UPI QR on screen and on the bill, in a compact preview 
     expect(sheet.width).toBeLessThanOrEqual(400);
     expect(sheet.height).toBeLessThanOrEqual(vp.height * 0.9);
   }
-  const printBtn = await preview.getByRole('button', { name: '🖨️ Print' }).boundingBox();
+  const printBtn = await preview.getByRole('button', { name: 'Print', exact: true }).boundingBox();
   expect(printBtn.y + printBtn.height).toBeLessThanOrEqual(vp.height);
 
   // The paper is shown whole: the frame is as tall as the document (no inner scroll, nothing cut)
@@ -78,8 +78,8 @@ test('paid bill shows PAID and no QR', async ({ page }) => {
   await advance(token, order.id, 'ready');
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
-  await page.getByRole('button', { name: '💵 Bill / Pay' }).click();
-  await page.getByRole('button', { name: '📱 UPI' }).click();
+  await page.getByRole('button', { name: 'Bill / Pay' }).click();
+  await page.getByRole('button', { name: 'UPI' }).click();
   await page.getByRole('button', { name: 'Mark Paid' }).click();
   await expect(page.getByText('Payment Collected!')).toBeVisible();
   await page.getByRole('button', { name: /Print Bill & Done/ }).click();
@@ -137,7 +137,7 @@ test('customer pays by UPI from their phone, cashier confirms, both sides update
   expect(Number(o.amount_paid)).toBe(120);
 
   // …and the customer's phone shows it's paid, without a refresh
-  await expect(page.getByText('Paid ✓ — nothing more to pay')).toBeVisible();
+  await expect(page.getByText('Paid — nothing more to pay')).toBeVisible();
   await expect(page.getByTestId('upi-pay-box')).toHaveCount(0);
 
   expect(problems).toEqual([]);

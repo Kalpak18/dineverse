@@ -8,6 +8,7 @@ import { fmtCurrency } from '../../utils/formatters';
 import { MENU_PRESETS, MENU_LAYOUTS, resolveMenuStyle, fontsHref, onColor } from '../../menuStyles/presets';
 import { ensureFontStylesheet } from '../../menuStyles/useMenuStyle';
 import { ITEM_VIEWS, ItemsBlock } from '../../components/menu/MenuItemViews';
+import { Check } from 'lucide-react';
 
 // Shown when the café has no dishes yet (no photos: the CSP only allows
 // images from the café's own bucket)
@@ -254,7 +255,7 @@ export default function MenuDesignPage() {
                 <button key={hex} type="button" onClick={() => setAccent(hex)} aria-label={`Accent ${hex}`} aria-pressed={accent === hex}
                   className={`w-10 h-10 rounded-full border-2 flex items-center justify-center ${accent === hex ? 'border-gray-900' : 'border-white shadow-sm'}`}
                   style={{ background: hex, color: onColor(hex) }}>
-                  {accent === hex && '✓'}
+                  {accent === hex && <Check className="w-4 h-4" strokeWidth={3} />}
                 </button>
               ))}
               <label className="h-10 px-3 rounded-full border-2 border-gray-200 text-xs font-semibold flex items-center gap-2 cursor-pointer">

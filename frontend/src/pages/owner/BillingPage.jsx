@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { loadRazorpayScript } from '../../utils/razorpayLoader';
+import { Banknote, Check, CircleCheck, CreditCard, Gift, Landmark, Lightbulb, Mail, Send, Smartphone, Zap } from 'lucide-react';
 
 function fmt(n) {
   return Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -150,7 +151,7 @@ export default function BillingPage() {
       {dineVerseOwesYou > 0 ? (
         <div className="rounded-2xl border-2 border-purple-300 bg-purple-50 p-5">
           <div className="flex items-start gap-3">
-            <span className="text-2xl flex-shrink-0">⚡</span>
+            <span className="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center flex-shrink-0"><Zap className="w-5 h-5" /></span>
             <div className="flex-1 min-w-0">
               <p className="font-bold text-purple-800 text-base">
                 DineVerse owes you ₹{fmt(dineVerseOwesYou)}
@@ -169,7 +170,7 @@ export default function BillingPage() {
       ) : cashOwed > 0 ? (
         <div className="rounded-2xl border-2 border-orange-300 bg-orange-50 p-5">
           <div className="flex items-start gap-3">
-            <span className="text-2xl flex-shrink-0">📤</span>
+            <span className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center flex-shrink-0"><Send className="w-5 h-5" /></span>
             <div className="flex-1 min-w-0">
               <p className="font-bold text-orange-800 text-base">
                 ₹{fmt(cashOwed)} platform fee to remit
@@ -192,13 +193,13 @@ export default function BillingPage() {
               disabled={paying}
               className="mt-3 w-full min-h-[44px] py-3 rounded-xl border-2 border-orange-300 text-orange-700 font-bold text-sm transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
             >
-              {paying ? 'Opening Razorpay…' : <>💳 Or pay ₹{fmt(cashOwed)} by card / netbanking (Razorpay)</>}
+              {paying ? 'Opening Razorpay…' : <><CreditCard className="w-4 h-4 flex-shrink-0" />Or pay ₹{fmt(cashOwed)} by card / netbanking (Razorpay)</>}
             </button>
           )}
         </div>
       ) : (
         <div className="rounded-2xl border border-green-200 bg-green-50 p-4 flex items-center gap-3">
-          <span className="text-2xl">✅</span>
+          <span className="w-10 h-10 rounded-xl bg-green-100 text-green-600 flex items-center justify-center flex-shrink-0"><CircleCheck className="w-5 h-5" /></span>
           <div>
             <p className="font-semibold text-green-800 text-sm">All platform fees remitted</p>
             <p className="text-xs text-green-600 mt-0.5">Nothing outstanding with DineVerse. You're all clear!</p>
@@ -231,7 +232,7 @@ export default function BillingPage() {
             {(onlineReceived > 0 || onlineSettled > 0) && (
             <div className="rounded-2xl border border-green-200 bg-green-50 p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center text-lg">🏦</div>
+                <div className="w-9 h-9 rounded-xl bg-green-100 text-green-700 flex items-center justify-center"><Landmark className="w-5 h-5" /></div>
                 <div>
                   <p className="font-bold text-green-800 text-sm">Online (Razorpay)</p>
                   <p className="text-xs text-green-600">Auto-handled at checkout</p>
@@ -256,7 +257,7 @@ export default function BillingPage() {
             {/* Cash/UPI/Card stream */}
             <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-blue-100 flex items-center justify-center text-lg">💵</div>
+                <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center"><Banknote className="w-5 h-5" /></div>
                 <div>
                   <p className="font-bold text-blue-800 text-sm">Cash / UPI / Card</p>
                   <p className="text-xs text-blue-600">You collect, then remit</p>
@@ -273,7 +274,7 @@ export default function BillingPage() {
                 </div>
                 {platformCredit > 0 && (
                   <div className="flex justify-between items-center">
-                    <span className="text-xs text-purple-600">⚡ DineVerse offer credit</span>
+                    <span className="text-xs text-purple-600 inline-flex items-center gap-1"><Zap className="w-3.5 h-3.5" />DineVerse offer credit</span>
                     <span className="text-xs text-purple-600 font-semibold">−₹{fmt(platformCredit)}</span>
                   </div>
                 )}
@@ -314,14 +315,14 @@ export default function BillingPage() {
             <p className="font-semibold text-gray-700 text-sm">How the platform fee works</p>
             <div className="space-y-2.5 text-xs text-gray-500">
               <div className="flex gap-2.5 items-start">
-                <span className="mt-0.5 text-base">💡</span>
+                <Lightbulb className="w-4 h-4 mt-px flex-shrink-0 text-amber-500" />
                 <p>
                   <strong className="text-gray-700">Your prices stay exactly as you set them.</strong>{' '}
                   Dine-in has no DineVerse fee. On app takeaway/delivery the customer pays a <strong className="text-gray-700">₹{appFee} app fee</strong> — not you.
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">
-                <span className="mt-0.5 text-base">🎁</span>
+                <Gift className="w-4 h-4 mt-px flex-shrink-0 text-brand-500" />
                 <p>
                   <strong className="text-gray-700">DineVerse offers bring you customers.</strong>{' '}
                   First-visit discounts and DineVerse credits are paid by DineVerse — you get your full price, taken off your fee bill.
@@ -329,19 +330,19 @@ export default function BillingPage() {
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">
-                <span className="mt-0.5 text-base">🟢</span>
+                <span className="mt-1 w-2.5 h-2.5 mx-[3px] rounded-full bg-green-500 flex-shrink-0" aria-hidden="true" />
                 <p>
                   <strong className="text-gray-700">Online orders:</strong> Razorpay splits the payment automatically at checkout. Your share is transferred to your bank instantly — you never see or handle the platform fee.
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">
-                <span className="mt-0.5 text-base">🟡</span>
+                <span className="mt-1 w-2.5 h-2.5 mx-[3px] rounded-full bg-amber-400 flex-shrink-0" aria-hidden="true" />
                 <p>
                   <strong className="text-gray-700">Cash/UPI/Card orders:</strong> Customers pay the platform fee as part of their bill at your counter. You hold it temporarily and remit it to DineVerse — either right here or we settle it at month end.
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">
-                <span className="mt-0.5 text-base">📧</span>
+                <Mail className="w-4 h-4 mt-px flex-shrink-0 text-gray-400" />
                 <p>Questions? <a href="mailto:support@dine-verse.com" className="text-brand-500 underline">support@dine-verse.com</a></p>
               </div>
             </div>
@@ -372,7 +373,7 @@ export default function BillingPage() {
                       <td className="py-2.5 pr-3 text-right">
                         {Number(row.cash_commission_owed) > 0
                           ? <span className="text-orange-500 font-semibold">₹{fmt(row.cash_commission_owed)}</span>
-                          : <span className="text-green-500 font-semibold text-xs">✓ Done</span>}
+                          : <span className="text-green-500 font-semibold text-xs inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" />Done</span>}
                       </td>
                       <td className="py-2.5 text-right font-bold text-green-700">₹{fmt(row.net_revenue)}</td>
                     </tr>
@@ -474,7 +475,7 @@ function RemitPanel({ amount, cafeName, details, onReported }) {
       {upi && (
         <div className="rounded-xl bg-white border border-orange-200 p-3 space-y-2">
           <a href={upiLink} className="flex items-center justify-center gap-2 w-full min-h-[48px] rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm">
-            📱 Pay ₹{fmt(amount)} with any UPI app
+            <Smartphone className="w-4 h-4 flex-shrink-0" />Pay ₹{fmt(amount)} with any UPI app
           </a>
           <div className="flex items-center justify-between gap-2 text-sm">
             <span className="text-gray-600 min-w-0 truncate">UPI ID: <strong className="text-gray-900">{upi}</strong></span>
@@ -499,9 +500,9 @@ function RemitPanel({ amount, cafeName, details, onReported }) {
         <button
           type="button"
           onClick={() => setForm({ amount: Number(amount).toFixed(2), reference: '', method: upi ? 'upi' : 'bank' })}
-          className="w-full min-h-[44px] rounded-xl border-2 border-orange-300 bg-white text-orange-700 font-bold text-sm"
+          className="w-full min-h-[44px] rounded-xl border-2 border-orange-300 bg-white text-orange-700 font-bold text-sm inline-flex items-center justify-center gap-2"
         >
-          ✅ I've paid — send the reference
+          <CircleCheck className="w-4 h-4 flex-shrink-0" />I've paid — send the reference
         </button>
       ) : (
         <form onSubmit={submit} className="rounded-xl bg-white border border-orange-200 p-3 space-y-2">

@@ -15,29 +15,42 @@ import { useCafeMenuStyle } from '../../menuStyles/MenuStyleContext';
 import CustomerTour from '../../components/CustomerTour';
 import { useT, localized } from '../../i18n';
 import toast from 'react-hot-toast';
+import {
+  Soup, Pizza, Hamburger, CookingPot, Salad, Drumstick, Fish, Shrimp, Sandwich, Popcorn, Croissant,
+  Wheat, Dessert, CakeSlice, IceCreamCone, CupSoda, Citrus, Coffee, GlassWater, UtensilsCrossed,
+  EggFried, Utensils, Flame, Milk, LeafyGreen, Egg, Beef, ChefHat, Star, Gift, Search, X,
+} from 'lucide-react';
 import { tableName } from '../../utils/tableName';
 
-const FALLBACK_EMOJI_MAP = {
-  momos: '🥟', pizza: '🍕', burger: '🍔', biryani: '🍚',
-  rice: '🍚', noodle: '🍜', pasta: '🍝', soup: '🥣',
-  salad: '🥗', chicken: '🍗', fish: '🐟', seafood: '🦐',
-  sandwich: '🥪', wrap: '🌯', roll: '🌯', curry: '🍛',
-  dal: '🍲', snack: '🍟', starter: '🥗', bread: '🫓',
-  roti: '🫓', naan: '🫓', dessert: '🍰', cake: '🎂',
-  'ice cream': '🍦', shake: '🥤', juice: '🧃', coffee: '☕',
-  tea: '🍵', drink: '🥤', beverage: '🥤', main: '🍛',
-  breakfast: '🥞', thali: '🍱', tikka: '🍢', kebab: '🍢',
-  paneer: '🧀', veg: '🥦', egg: '🥚', mutton: '🍖',
+// Category keyword → icon (shown on category tabs for presets that want them).
+const CATEGORY_ICON_MAP = {
+  momos: Soup, pizza: Pizza, burger: Hamburger, biryani: CookingPot,
+  rice: CookingPot, noodle: Soup, pasta: Soup, soup: Soup,
+  salad: Salad, chicken: Drumstick, fish: Fish, seafood: Shrimp,
+  sandwich: Sandwich, wrap: Sandwich, roll: Sandwich, curry: CookingPot,
+  dal: Soup, snack: Popcorn, starter: Salad, bread: Croissant,
+  roti: Wheat, naan: Wheat, dessert: Dessert, cake: CakeSlice,
+  'ice cream': IceCreamCone, shake: CupSoda, juice: Citrus, coffee: Coffee,
+  tea: Coffee, drink: CupSoda, beverage: GlassWater, main: UtensilsCrossed,
+  breakfast: EggFried, thali: Utensils, tikka: Flame, kebab: Flame,
+  paneer: Milk, veg: LeafyGreen, egg: Egg, mutton: Beef,
 };
 
-const DEFAULT_EMOJI = '🍽️';
+const FALLBACK_EMOJI_MAP = CATEGORY_ICON_MAP;
 
-function getCategoryEmoji(name, emojiMap = FALLBACK_EMOJI_MAP) {
+const DEFAULT_ICON = UtensilsCrossed;
+
+// The admin-configured map (category_emoji_map) still decides which keywords
+// match first; the icon itself always comes from CATEGORY_ICON_MAP.
+function getCategoryIcon(name, emojiMap = FALLBACK_EMOJI_MAP) {
   const lower = name.toLowerCase();
-  for (const [key, emoji] of Object.entries(emojiMap)) {
-    if (lower.includes(key)) return emoji;
+  for (const key of Object.keys(emojiMap || {})) {
+    if (lower.includes(key) && CATEGORY_ICON_MAP[key]) return CATEGORY_ICON_MAP[key];
   }
-  return DEFAULT_EMOJI;
+  for (const [key, Icon] of Object.entries(CATEGORY_ICON_MAP)) {
+    if (lower.includes(key)) return Icon;
+  }
+  return DEFAULT_ICON;
 }
 
 export default function MenuPage() {
@@ -412,7 +425,7 @@ export default function MenuPage() {
   if (!session) return <Navigate to={`/cafe/${slug}`} replace />;
   if (loadError && !loading) return (
     <div className="menu-theme min-h-[100dvh] flex flex-col items-center justify-center gap-4 px-6 text-center">
-      <span className="text-5xl" aria-hidden="true">👨‍🍳</span>
+      <span className="w-16 h-16 rounded-full m-chip border m-accent flex items-center justify-center"><ChefHat className="w-8 h-8" /></span>
       <h1 className="text-lg font-bold m-text">{t('menu.waking')}</h1>
       <p className="text-sm m-muted max-w-xs">
         {loadAttempt < 3 ? t('menu.wakingBody') : t('menu.wakingFailed')}
@@ -479,7 +492,7 @@ export default function MenuPage() {
         {todayHours && status.isOpen && !status.closingSoon ? <span className="m-muted font-medium">· {todayHours}</span> : null}
       </span>
       {cafe?.avg_rating > 0 && (
-        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full m-chip border">★ {cafe.avg_rating}</span>
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full m-chip border"><Star className="w-3 h-3" fill="currentColor" />{cafe.avg_rating}</span>
       )}
       <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full m-chip border">
         {session?.order_type === 'takeaway' ? 'Takeaway' : tableName(session?.table_number)}
@@ -621,7 +634,7 @@ export default function MenuPage() {
             />
             {search && (
               <button type="button" onClick={() => setSearch('')} aria-label="Clear search"
-                className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 m-muted">✕</button>
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 m-muted flex items-center justify-center"><X className="w-4 h-4" /></button>
             )}
           </div>
           {[
@@ -651,22 +664,25 @@ export default function MenuPage() {
           <nav aria-label="Menu categories" className={`flex-1 min-w-0 overflow-x-auto no-scrollbar ${sections.length > 1 ? 'pl-1 pr-3' : 'px-3'}`}>
             <div className={`flex w-max ${preset.tabs === 'underline' ? 'gap-5 px-1' : 'gap-1.5'}`}>
               {[
-                ...(comboOffers.length > 0 ? [{ id: '__deals__', label: preset.emoji ? `🎁 ${t('menu.deals')}` : t('menu.deals') }] : []),
+                ...(comboOffers.length > 0 ? [{ id: '__deals__', label: t('menu.deals'), icon: preset.emoji ? Gift : null }] : []),
                 ...sections.map((cat) => ({
                   id: cat.id,
-                  label: preset.emoji ? `${getCategoryEmoji(cat.name, emojiMap)} ${localized(cat, 'name', lang)}` : localized(cat, 'name', lang),
+                  label: localized(cat, 'name', lang),
+                  icon: preset.emoji ? getCategoryIcon(cat.name, emojiMap) : null,
                 })),
               ].map((tab) => {
                 const active = activeSection === tab.id;
                 return preset.tabs === 'underline' ? (
                   <button key={tab.id} type="button" onClick={() => jumpTo(tab.id)} aria-current={active ? 'true' : undefined}
-                    className={`h-9 text-[13px] whitespace-nowrap border-b-2 transition-colors ${active ? 'm-text font-semibold' : 'm-muted border-transparent font-medium'}`}
+                    className={`h-9 inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap border-b-2 transition-colors ${active ? 'm-text font-semibold' : 'm-muted border-transparent font-medium'}`}
                     style={active ? { borderColor: 'var(--m-accent)' } : undefined}>
+                    {tab.icon && <tab.icon className="w-4 h-4 flex-shrink-0" />}
                     {tab.label}
                   </button>
                 ) : (
                   <button key={tab.id} type="button" onClick={() => jumpTo(tab.id)} aria-current={active ? 'true' : undefined}
-                    className={`h-9 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${active ? 'm-ink' : 'm-chip border'}`}>
+                    className={`h-9 px-3.5 inline-flex items-center gap-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${active ? 'm-ink' : 'm-chip border'}`}>
+                    {tab.icon && <tab.icon className="w-4 h-4 flex-shrink-0" />}
                     {tab.label}
                   </button>
                 );
@@ -686,7 +702,7 @@ export default function MenuPage() {
             </p>
             {displayItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-                <span className="text-5xl mb-3" aria-hidden="true">🔍</span>
+                <span className="w-16 h-16 mb-3 rounded-full m-chip border m-accent flex items-center justify-center"><Search className="w-8 h-8" /></span>
                 <p className="text-sm font-semibold m-text">No dishes match</p>
                 <p className="text-xs m-muted mt-1">Try another word, or clear the search to see the full menu.</p>
                 <button type="button" onClick={() => setSearch('')} className="mt-4 min-h-[40px] text-xs m-accent font-bold border m-accent-border px-4 rounded-full">Clear search</button>
@@ -756,7 +772,7 @@ export default function MenuPage() {
             {/* ── Bestsellers ── */}
             {bestsellers.length > 0 && (
               <section>
-                {sectionHeading(preset.emoji ? '⭐ Bestsellers' : 'Bestsellers')}
+                {sectionHeading(preset.emoji ? <span className="inline-flex items-center gap-2"><Star className="w-5 h-5 m-accent" fill="currentColor" />Bestsellers</span> : 'Bestsellers')}
                 <ItemsBlock layout={layout}>{bestsellers.map((item) => row(item))}</ItemsBlock>
               </section>
             )}
@@ -764,7 +780,7 @@ export default function MenuPage() {
             {/* ── Every category, one continuous menu ── */}
             {sections.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-                <span className="text-5xl mb-3" aria-hidden="true">🍽️</span>
+                <span className="w-16 h-16 mb-3 rounded-full m-chip border m-accent flex items-center justify-center"><UtensilsCrossed className="w-8 h-8" /></span>
                 <p className="text-sm font-semibold m-text">
                   {foodFilter !== 'all' ? 'Nothing here for this filter' : 'The menu is being updated — please check back soon'}
                 </p>
@@ -1006,7 +1022,7 @@ export default function MenuPage() {
 
 // ─── Item detail sheet ────────────────────────────────────────
 // Large photo + full description. Bottom sheet on phones, centred dialog on
-// larger screens. Esc / backdrop / ✕ close it.
+// larger screens. Esc / backdrop / close button close it.
 function ItemDetailSheet({ item, qty, fetching, onAdd, onDecrement, onClose, c }) {
   const { t, lang } = useT();
   const name = localized(item, 'name', lang);
@@ -1038,7 +1054,7 @@ function ItemDetailSheet({ item, qty, fetching, onAdd, onDecrement, onClose, c }
           )}
           <button type="button" onClick={onClose} aria-label="Close"
             className="absolute top-3 right-3 w-11 h-11 rounded-full bg-white/90 text-gray-800 shadow flex items-center justify-center text-lg">
-            ✕
+            <X className="w-5 h-5" />
           </button>
         </div>
         <div className="p-5 space-y-3 m-surface">

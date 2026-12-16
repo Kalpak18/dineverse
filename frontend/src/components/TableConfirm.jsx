@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import { TriangleExclamationPoint as AlertTriangle, X } from 'lucide-react';
 import { getCafeTables, setOrderTable } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { getApiError } from '../utils/apiError';
@@ -18,7 +19,7 @@ export function TableStatusBadge({ order, dark = false }) {
       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
         dark ? 'bg-amber-400 text-gray-950' : 'bg-amber-100 text-amber-800'
       }`}>
-        ⚠ Table not confirmed
+        <AlertTriangle className="w-3 h-3" />Table not confirmed
       </span>
     );
   }
@@ -94,7 +95,7 @@ export function TableConfirmButton({ order, onDone, className = '' }) {
                   {order.customer_name} · typed “{order.table_number}”. All open orders from their phone move together.
                 </p>
               </div>
-              <button type="button" onClick={() => setOpen(false)} className="min-w-[44px] min-h-[44px] text-gray-400" aria-label="Close">✕</button>
+              <button type="button" onClick={() => setOpen(false)} className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-gray-400" aria-label="Close"><X className="w-5 h-5" /></button>
             </div>
 
             {!areas ? (

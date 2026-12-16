@@ -1,5 +1,6 @@
 import axios from 'axios';
 import api from './api';
+import { Banknote, Monitor, Printer, Puzzle, QrCode, Smartphone, Tag, Volume2 } from 'lucide-react';
 
 // ─── Owner / manager ──────────────────────────────────────────
 export const getAccessories = () => api.get('/accessories');
@@ -41,8 +42,9 @@ export const CATEGORY_LABELS = {
   label_printer: 'Label printers',
   other: 'Other',
 };
+// Category → lucide icon component. Render as <Icon className="…" />.
 export const CATEGORY_ICONS = {
-  printer: '🖨️', soundbox: '🔊', drawer: '💵', display: '📺', qr_stand: '🔳', pos: '📱', label_printer: '🏷️', other: '🧩',
+  printer: Printer, soundbox: Volume2, drawer: Banknote, display: Monitor, qr_stand: QrCode, pos: Smartphone, label_printer: Tag, other: Puzzle,
 };
 export const CONNECTION_LABELS = {
   bluetooth: 'Bluetooth',

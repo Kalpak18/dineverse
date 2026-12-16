@@ -3,6 +3,7 @@ import { getCustomers, getCustomerOrders } from '../../services/api';
 import { fmtCurrency, fmtToken } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
+import { ClipboardList, Receipt, Repeat, Users, Wallet } from 'lucide-react';
 
 const ORDER_TYPE_FILTER = [
   { key: 'all',      label: 'All Types' },
@@ -137,7 +138,7 @@ function CustomerDrawer({ customer, onClose }) {
             </div>
           ) : orders.length === 0 ? (
             <div className="text-center py-10 text-gray-400">
-              <p className="text-3xl mb-2">🧾</p>
+              <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Receipt className="w-6 h-6" /></div>
               <p className="text-sm">No orders found</p>
             </div>
           ) : orders.map((order) => (
@@ -243,14 +244,14 @@ export default function CustomersPage() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total Customers',  value: customers.length,        icon: '👥', color: 'text-gray-900' },
-          { label: 'Total Revenue',    value: c(totalSpend),           icon: '💰', color: 'text-green-700' },
-          { label: 'Repeat Customers', value: `${repeatCount} (${repeatRate}%)`, icon: '🔄', color: 'text-brand-700' },
-          { label: 'Total Orders',     value: totalOrders,             icon: '📋', color: 'text-purple-700' },
-        ].map(({ label, value, icon, color }) => (
+          { label: 'Total Customers',  value: customers.length,        icon: Users, color: 'text-gray-900', tint: 'bg-gray-100 text-gray-600' },
+          { label: 'Total Revenue',    value: c(totalSpend),           icon: Wallet, color: 'text-green-700', tint: 'bg-green-50 text-green-600' },
+          { label: 'Repeat Customers', value: `${repeatCount} (${repeatRate}%)`, icon: Repeat, color: 'text-brand-700', tint: 'bg-brand-50 text-brand-600' },
+          { label: 'Total Orders',     value: totalOrders,             icon: ClipboardList, color: 'text-purple-700', tint: 'bg-purple-50 text-purple-600' },
+        ].map(({ label, value, icon: Icon, color, tint }) => (
           <div key={label} className="bg-white rounded-2xl border border-gray-100 shadow-sm px-4 py-4">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-lg">{icon}</span>
+              <span className={`w-7 h-7 rounded-lg ${tint} flex items-center justify-center flex-shrink-0`}><Icon className="w-4 h-4" /></span>
               <p className="text-xs text-gray-400 font-medium">{label}</p>
             </div>
             <p className={`text-2xl font-bold ${color}`}>{value}</p>
@@ -304,7 +305,7 @@ export default function CustomersPage() {
       {/* Customer list */}
       {filtered.length === 0 ? (
         <div className="text-center py-20 text-gray-400">
-          <div className="text-4xl mb-3">👥</div>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Users className="w-6 h-6" /></div>
           <p className="font-medium text-gray-500">No customers found</p>
           <p className="text-sm mt-1">
             {search ? 'Try a different search term' : 'Customers appear here after their first order'}

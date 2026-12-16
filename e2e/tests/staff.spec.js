@@ -66,12 +66,12 @@ test('KOT and bill open an in-app preview: Print, WhatsApp, Back/Close stay in t
   context.on('page', () => { popups += 1; });
 
   // KOT: preview first, nothing printed until asked
-  await page.getByRole('button', { name: '📋 KOT' }).click();
+  await page.getByRole('button', { name: 'KOT' }).click();
   const kot = page.getByRole('dialog', { name: 'KOT preview' });
   await expect(kot).toBeVisible();
   await expect(kot.frameLocator('iframe').locator('body')).toContainText('Paneer Tikka');
   expect(await page.evaluate(() => window.__printed)).toBe(0);
-  await kot.getByRole('button', { name: '🖨️ Print' }).click();
+  await kot.getByRole('button', { name: 'Print', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__printed)).toBe(1);
   await expect(printout(page)).toContainText('Paneer Tikka');
   await expect(printout(page)).toBeHidden(); // only on paper, never on screen
@@ -82,8 +82,8 @@ test('KOT and bill open an in-app preview: Print, WhatsApp, Back/Close stay in t
   await expect(page).toHaveURL(/\/owner\/orders/);
 
   // Bill: café is the headline; WhatsApp carries the bill text
-  await page.getByRole('button', { name: '💵 Bill / Pay' }).click(); // opens the billing sheet
-  await page.getByRole('button', { name: '🖨️ Print Draft Bill' }).click();
+  await page.getByRole('button', { name: 'Bill / Pay' }).click(); // opens the billing sheet
+  await page.getByRole('button', { name: 'Print Draft Bill' }).click();
   const bill = page.getByRole('dialog', { name: 'Bill preview' });
   const doc = bill.frameLocator('iframe');
   await expect(doc.locator('.cafe-name')).toHaveText('Spice Route');
@@ -142,8 +142,8 @@ test('split bill: shares must add up, then the table is paid with the split reco
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
   await page.getByRole('button', { name: /^Bills/ }).click();
-  await page.getByRole('button', { name: '💵 Collect Payment' }).click();
-  await page.getByRole('button', { name: '➗ Split bill' }).click();
+  await page.getByRole('button', { name: 'Collect Payment' }).click();
+  await page.getByRole('button', { name: 'Split bill' }).click();
   await expect(page.getByText(/Shares add up to/)).toBeVisible(); // equal split by default
 
   // Uneven shares that don't add up block payment

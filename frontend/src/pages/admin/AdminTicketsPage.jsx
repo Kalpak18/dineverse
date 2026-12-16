@@ -3,6 +3,7 @@ import { adminGetTickets, adminReplyTicket } from '../../services/api';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import { Ticket } from 'lucide-react';
 
 const STATUS_STYLES = {
   open:        'bg-yellow-900/40 text-yellow-400 border-yellow-800',
@@ -95,7 +96,7 @@ export default function AdminTicketsPage() {
         <div className="space-y-3">
           {tickets.length === 0 && (
             <div className="text-center py-16 text-gray-500">
-              <p className="text-4xl mb-3">🎫</p>
+              <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gray-800 text-gray-400 flex items-center justify-center"><Ticket className="w-7 h-7" /></div>
               <p>No tickets found.</p>
             </div>
           )}

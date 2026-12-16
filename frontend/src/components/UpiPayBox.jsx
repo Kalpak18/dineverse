@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
+import { Hourglass, Smartphone, CircleCheck } from 'lucide-react';
 import SOCKET_URL from '../utils/socketUrl';
 import { sendPaidClaim } from '../services/api';
 import { getApiError } from '../utils/apiError';
@@ -62,14 +63,14 @@ export default function UpiPayBox({ slug, cafe, order }) {
   return (
     <div className="space-y-2" data-testid="upi-pay-box">
       {state === 'waiting' ? (
-        <p role="status" className="rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm font-semibold text-center px-3 py-2.5">
-          ⏳ {t('upi.waiting', { amount })}
+        <p role="status" className="rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm font-semibold text-center px-3 py-2.5 flex items-center justify-center gap-1.5">
+          <Hourglass className="w-4 h-4 flex-shrink-0" />{t('upi.waiting', { amount })}
         </p>
       ) : (
         <>
           <a href={link}
             className="w-full min-h-[52px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-base font-bold flex items-center justify-center gap-2 touch-manipulation">
-            📱 {t('upi.payNow', { amount })}
+            <Smartphone className="w-5 h-5 flex-shrink-0" />{t('upi.payNow', { amount })}
           </a>
           <p className="text-[11px] text-center text-gray-500">{t('upi.payHint')}</p>
           <button type="button" onClick={() => setShowQr((v) => !v)}
@@ -89,8 +90,8 @@ export default function UpiPayBox({ slug, cafe, order }) {
 
           {state === 'idle' || state === 'not_found' ? (
             <button type="button" onClick={() => setState('form')}
-              className="w-full min-h-[44px] rounded-xl border-2 border-green-600 text-green-700 text-sm font-bold bg-white touch-manipulation">
-              ✅ {t('upi.ivePaid')}
+              className="w-full min-h-[44px] rounded-xl border-2 border-green-600 text-green-700 text-sm font-bold bg-white touch-manipulation inline-flex items-center justify-center gap-1.5">
+              <CircleCheck className="w-4 h-4 flex-shrink-0" />{t('upi.ivePaid')}
             </button>
           ) : (
             <form onSubmit={send} className="rounded-xl border border-gray-200 bg-gray-50 p-3 space-y-2">

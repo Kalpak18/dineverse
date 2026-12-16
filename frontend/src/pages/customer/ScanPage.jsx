@@ -1,6 +1,7 @@
 import { useState, useCallback, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { CircleCheck } from 'lucide-react';
 
 const QRScanner = lazy(() => import('../../components/QRScanner'));
 
@@ -65,7 +66,7 @@ export default function ScanPage() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 flex flex-col items-center justify-center px-6 py-12">
         <div className="bg-white rounded-3xl shadow-xl p-8 max-w-sm w-full text-center">
-          <p className="text-3xl mb-3">✅</p>
+          <div className="w-14 h-14 rounded-full bg-green-50 text-green-600 flex items-center justify-center mx-auto mb-3"><CircleCheck className="w-7 h-7" /></div>
           <p className="text-base font-semibold text-gray-900 mb-2">QR Code Scanned</p>
           <p className="text-sm text-gray-500 mb-5 break-all">{scanned}</p>
           <div className="flex gap-3">

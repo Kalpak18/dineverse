@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { Coffee, MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX } from 'lucide-react';
 import { getNearbyCafes, getAvailableTables } from '../../services/api';
 import { getCustomer } from '../../utils/customerAccount';
 
@@ -53,7 +54,7 @@ function CafeCard({ cafe, query, onClick }) {
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-5xl opacity-30">☕</div>
+          <div className="w-full h-full flex items-center justify-center text-gray-400 opacity-40"><Coffee className="w-12 h-12" /></div>
         )}
         {/* Logo badge */}
         <div className="absolute bottom-3 left-3">
@@ -88,7 +89,7 @@ function CafeCard({ cafe, query, onClick }) {
         )}
         {cafe.address && (
           <p className="text-xs text-gray-400 flex items-center gap-1">
-            <span>📍</span>
+            <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
             <span>{highlight(cafe.address, query)}</span>
           </p>
         )}
@@ -365,7 +366,7 @@ export default function ExplorePage() {
         {/* Empty state — nothing typed */}
         {!query && !committed && (
           <div className="text-center py-24">
-            <p className="text-5xl mb-4">🔍</p>
+            <div className="w-16 h-16 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4"><Search className="w-8 h-8" /></div>
             <h2 className="text-xl font-bold text-gray-800 mb-2">Search for a Café</h2>
             <p className="text-gray-400 text-sm">Type a café name, city, or area to get started</p>
             {locLoading && (
@@ -386,7 +387,7 @@ export default function ExplorePage() {
           <>
             {fetchError ? (
               <div className="text-center py-20">
-                <p className="text-5xl mb-4">⚠️</p>
+                <div className="w-16 h-16 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4"><AlertTriangle className="w-8 h-8" /></div>
                 <h2 className="text-xl font-bold text-gray-800 mb-2">Couldn't load cafés</h2>
                 <p className="text-gray-500 text-sm mb-4">Something went wrong on our side. Please try again in a moment.</p>
                 <button
@@ -398,7 +399,7 @@ export default function ExplorePage() {
               </div>
             ) : cafes.length === 0 ? (
               <div className="text-center py-20">
-                <p className="text-5xl mb-4">😕</p>
+                <div className="w-16 h-16 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center mx-auto mb-4"><SearchX className="w-8 h-8" /></div>
                 <h2 className="text-xl font-bold text-gray-800 mb-2">
                   {query.trim() ? `No cafés found for "${query.trim()}"` : 'No cafés near you yet'}
                 </h2>

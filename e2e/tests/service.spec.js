@@ -49,7 +49,7 @@ test('payment receipt lists tax so the lines add up to the total', async ({ page
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
   await page.getByRole('button', { name: /^Bills/ }).click();
-  await page.getByRole('button', { name: '💵 Collect Payment' }).click();
+  await page.getByRole('button', { name: 'Collect Payment' }).click();
   await page.getByRole('button', { name: 'Mark Paid' }).click();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
   await expect(page.getByText(/^Tax/).last()).toBeVisible();

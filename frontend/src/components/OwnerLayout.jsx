@@ -7,6 +7,7 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import toast from 'react-hot-toast';
 import NotificationCenter from './NotificationCenter';
 import NavIcon from './NavIcon';
+import { Check, Settings } from 'lucide-react';
 
 // All nav items — filtered by role below
 // Sidebar sections (order = display order)
@@ -120,7 +121,7 @@ function OwnerLayoutInner() {
       const res = await toggleCafeOpen();
       setIsOpen(res.data.is_open);
       updateCafe({ is_open: res.data.is_open });
-      toast.success(res.data.is_open ? 'Café is now Open 🟢' : 'Café is now Closed 🔴');
+      toast.success(res.data.is_open ? 'Café is now Open' : 'Café is now Closed');
     } catch {
       toast.error('Failed to update status');
     } finally {
@@ -536,9 +537,9 @@ function OwnerLayoutInner() {
                 <div className="flex gap-1.5 mb-1">
                   <button
                     onClick={() => setReorderMode(false)}
-                    className="flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-brand-500 text-white hover:bg-brand-600 transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-brand-500 text-white hover:bg-brand-600 transition-colors"
                   >
-                    ✓ Done
+                    <Check className="w-3.5 h-3.5" /> Done
                   </button>
                   <button
                     onClick={resetNavOrder}
@@ -661,8 +662,8 @@ function OwnerLayoutInner() {
             )}
             {!isStaff && <NotificationCenter cafeId={cafe?.id} />}
             {!isStaff && (
-              <NavLink to="/owner/profile" className="p-2 rounded-lg hover:bg-gray-100">
-                <span className="text-gray-500 text-sm">⚙️</span>
+              <NavLink to="/owner/profile" className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-700 inline-flex items-center justify-center" aria-label="Settings" title="Settings">
+                <Settings className="w-4 h-4" />
               </NavLink>
             )}
           </div>

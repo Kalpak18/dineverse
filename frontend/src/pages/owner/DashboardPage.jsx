@@ -7,14 +7,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import { STATUS_CONFIG } from '../../constants/statusConfig';
 import { fmtToken, fmtCurrency } from '../../utils/formatters';
 import toast from 'react-hot-toast';
+import { AlertTriangle, Armchair, BookOpen, Check, ChefHat, CircleCheck, ClipboardList, Hourglass, Info, MapPin, Palette, Power, Rocket, Star, Utensils, Wallet, X } from 'lucide-react';
 
 
 // Onboarding steps — shown inline on dashboard until dismissed
 const ONBOARDING = [
-  { id: 'menu',    icon: '🍽️', label: 'Add your menu items',         route: '/owner/menu',    check: (s) => s.total_items > 0 },
-  { id: 'tables',  icon: '🪑', label: 'Set up tables & QR codes',    route: '/owner/tables',  check: (s) => s.total_tables > 0 },
-  { id: 'profile', icon: '🎨', label: 'Upload logo & fill profile',  route: '/owner/profile', check: (_, cafe) => !!cafe?.logo_url },
-  { id: 'live',    icon: '🟢', label: 'Toggle café Open to go live', route: null,             check: (s) => s.cafe_is_open },
+  { id: 'menu',    icon: Utensils, label: 'Add your menu items',         route: '/owner/menu',    check: (s) => s.total_items > 0 },
+  { id: 'tables',  icon: Armchair, label: 'Set up tables & QR codes',    route: '/owner/tables',  check: (s) => s.total_tables > 0 },
+  { id: 'profile', icon: Palette, label: 'Upload logo & fill profile',  route: '/owner/profile', check: (_, cafe) => !!cafe?.logo_url },
+  { id: 'live',    icon: Power,    label: 'Toggle café Open to go live', route: null,             check: (s) => s.cafe_is_open },
 ];
 
 export default function DashboardPage() {
@@ -84,7 +85,7 @@ export default function DashboardPage() {
       const res = await toggleCafeOpen();
       setIsOpen(res.data.is_open);
       updateCafe({ is_open: res.data.is_open });
-      toast.success(res.data.is_open ? 'Café is now Open 🟢' : 'Café is now Closed 🔴');
+      toast.success(res.data.is_open ? 'Café is now Open' : 'Café is now Closed');
     } catch {
       toast.error('Failed to update status');
     } finally {
@@ -107,8 +108,8 @@ export default function DashboardPage() {
             announcement.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' :
                                               'bg-blue-50 border-blue-200 text-blue-800'
           }`}>
-            <span className="text-base flex-shrink-0 mt-0.5">
-              {announcement.type === 'warning' ? '⚠️' : announcement.type === 'success' ? '✅' : 'ℹ️'}
+            <span className="flex-shrink-0 mt-0.5">
+              {announcement.type === 'warning' ? <AlertTriangle className="w-4 h-4" /> : announcement.type === 'success' ? <CircleCheck className="w-4 h-4" /> : <Info className="w-4 h-4" />}
             </span>
             <span className="flex-1">{announcement.text}</span>
             <button
@@ -136,7 +137,7 @@ export default function DashboardPage() {
             <div className="bg-brand-50 border border-brand-200 rounded-2xl overflow-hidden">
               <div className="px-5 py-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-brand-500 flex items-center justify-center text-white text-sm flex-shrink-0">🚀</div>
+                  <div className="w-8 h-8 rounded-xl bg-brand-500 flex items-center justify-center text-white flex-shrink-0"><Rocket className="w-4 h-4" /></div>
                   <div>
                     <p className="font-semibold text-gray-900 text-sm">Complete your café setup</p>
                     <p className="text-xs text-gray-500">{doneCount} of {steps.length} done — almost there!</p>
@@ -144,9 +145,9 @@ export default function DashboardPage() {
                 </div>
                 <button
                   onClick={() => { localStorage.setItem(`dv_ob_done_${cafe?.id}`, '1'); setOnboardingDismissed(true); }}
-                  className="text-gray-400 hover:text-gray-600 text-lg leading-none flex-shrink-0"
+                  className="text-gray-400 hover:text-gray-600 leading-none flex-shrink-0 p-1 -m-1"
                   title="Dismiss"
-                >✕</button>
+                ><X className="w-4 h-4" /></button>
               </div>
               <div className="h-1 bg-brand-100">
                 <div className="h-1 bg-brand-500 transition-all" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
@@ -155,9 +156,9 @@ export default function DashboardPage() {
                 {steps.map((step) => (
                   <div key={step.id} className={`flex items-center gap-3 px-5 py-3 ${step.done ? 'opacity-40' : ''}`}>
                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${step.done ? 'bg-brand-500 border-brand-500' : 'border-gray-300 bg-white'}`}>
-                      {step.done && <span className="text-white text-[10px] font-bold">✓</span>}
+                      {step.done && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
                     </div>
-                    <span className="text-sm flex-1 text-gray-700">{step.icon} {step.label}</span>
+                    <span className="text-sm flex-1 text-gray-700 flex items-center gap-2"><step.icon className="w-4 h-4 text-brand-500 flex-shrink-0" />{step.label}</span>
                     {!step.done && (
                       step.route
                         ? <button onClick={() => navigate(step.route)} className="text-xs font-semibold text-brand-600 hover:underline flex-shrink-0">Go →</button>
@@ -197,10 +198,10 @@ export default function DashboardPage() {
             <p className="text-xs text-gray-400 mt-0.5 truncate">/{cafe?.slug}</p>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">
-                ✅ All Features Included
+                <CircleCheck className="w-3.5 h-3.5" /> All Features Included
               </span>
               {cafe?.city && (
-                <span className="text-xs text-gray-500">📍 {cafe.city}{cafe.state ? `, ${cafe.state}` : ''}</span>
+                <span className="text-xs text-gray-500 inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5 flex-shrink-0" />{cafe.city}{cafe.state ? `, ${cafe.state}` : ''}</span>
               )}
             </div>
           </div>
@@ -214,13 +215,15 @@ export default function DashboardPage() {
             <button
               onClick={handleToggleOpen}
               disabled={togglingOpen}
-              className={`whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors ${
+              className={`whitespace-nowrap inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors ${
                 isOpen
                   ? 'bg-green-50 border-green-200 text-green-700 hover:bg-green-100'
                   : 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100'
               }`}
             >
-              {togglingOpen ? '...' : isOpen ? '🟢 Open' : '🔴 Closed'}
+              {togglingOpen ? '...' : isOpen
+                ? <><span className="w-2 h-2 rounded-full bg-green-500" aria-hidden="true" />Open</>
+                : <><span className="w-2 h-2 rounded-full bg-red-500" aria-hidden="true" />Closed</>}
             </button>
           </div>
         </div>
@@ -235,18 +238,18 @@ export default function DashboardPage() {
             onClick={() => { localStorage.removeItem(`dv_ob_done_${cafe?.id}`); setOnboardingDismissed(false); }}
             className="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 hover:text-brand-600 border border-gray-200 hover:border-brand-300 px-3 py-1.5 rounded-lg transition-colors"
           >
-            <span>📖</span> Setup Guide
+            <BookOpen className="w-3.5 h-3.5" /> Setup Guide
           </button>
         </div>
 
         {/* Today stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCard label="Today's Orders" value={stats?.today?.total_orders || 0} icon="📋" color="blue" sub="placed today" />
-          <StatCard label="Collected Revenue" value={c(stats?.today?.total_revenue || 0)} icon="💰" color="green" sub="from paid orders" />
+          <StatCard label="Today's Orders" value={stats?.today?.total_orders || 0} icon={ClipboardList} color="blue" sub="placed today" />
+          <StatCard label="Collected Revenue" value={c(stats?.today?.total_revenue || 0)} icon={Wallet} color="green" sub="from paid orders" />
           <StatCard
             label="Pending"
             value={stats?.statusBreakdown?.find((s) => s.status === 'pending')?.count || 0}
-            icon="⏳"
+            icon={Hourglass}
             color={(stats?.statusBreakdown?.find((s) => s.status === 'pending')?.count || 0) > 0 ? 'red' : 'yellow'}
             href="/owner/orders"
             pulse={(stats?.statusBreakdown?.find((s) => s.status === 'pending')?.count || 0) > 0}
@@ -254,7 +257,7 @@ export default function DashboardPage() {
           <StatCard
             label="Preparing"
             value={stats?.statusBreakdown?.find((s) => s.status === 'preparing')?.count || 0}
-            icon="👨‍🍳"
+            icon={ChefHat}
             color="orange"
           />
         </div>
@@ -271,7 +274,7 @@ export default function DashboardPage() {
             </div>
             {stats?.recentOrders?.length === 0 ? (
               <div className="text-center py-6">
-                <p className="text-3xl mb-2">📋</p>
+                <div className="w-10 h-10 mx-auto mb-2 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><ClipboardList className="w-5 h-5" /></div>
                 <p className="text-gray-400 text-sm">No orders yet today</p>
                 <p className="text-xs text-gray-400 mt-1">Share your café QR code or link to start receiving orders.</p>
               </div>
@@ -298,7 +301,7 @@ export default function DashboardPage() {
             <h2 className="font-semibold text-gray-900 mb-4">Top Items (This Week)</h2>
             {stats?.topItems?.length === 0 ? (
               <div className="text-center py-6">
-                <p className="text-3xl mb-2">🍽️</p>
+                <div className="w-10 h-10 mx-auto mb-2 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Utensils className="w-5 h-5" /></div>
                 <p className="text-gray-400 text-sm">No sales data yet.</p>
                 <Link to="/owner/menu" className="text-xs text-brand-600 hover:underline mt-1 block">Add menu items →</Link>
               </div>
@@ -385,12 +388,12 @@ function TestimonialWidget() {
               : 'Your experience helps other restaurant owners discover us.'}
           </p>
         </div>
-        <span className="text-2xl">⭐</span>
+        <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center flex-shrink-0"><Star className="w-5 h-5" fill="currentColor" /></div>
       </div>
 
       {submitted && (
-        <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-sm text-green-800 font-medium mb-4">
-          ✓ Review saved and published on the DineVerse homepage!
+        <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-sm text-green-800 font-medium mb-4 flex items-center gap-2">
+          <Check className="w-4 h-4 flex-shrink-0" /> Review saved and published on the DineVerse homepage!
         </div>
       )}
 
@@ -406,7 +409,7 @@ function TestimonialWidget() {
               onClick={() => setRating(s)}
               className="text-2xl leading-none transition-transform hover:scale-110"
             >
-              <span className={(hovered || rating) >= s ? 'text-amber-400' : 'text-gray-200'}>★</span>
+              <Star className={`w-7 h-7 ${(hovered || rating) >= s ? 'text-amber-400' : 'text-gray-200'}`} fill="currentColor" />
             </button>
           ))}
           {(hovered || rating) > 0 && (
@@ -457,7 +460,7 @@ function TestimonialWidget() {
   );
 }
 
-function StatCard({ label, value, icon, color, href, pulse, sub }) {
+function StatCard({ label, value, icon: Icon, color, href, pulse, sub }) {
   const colors = {
     blue:   'bg-blue-50 text-blue-600',
     green:  'bg-green-50 text-green-600',
@@ -467,8 +470,8 @@ function StatCard({ label, value, icon, color, href, pulse, sub }) {
   };
   const inner = (
     <>
-      <div className={`w-10 h-10 rounded-lg ${colors[color] || colors.blue} flex items-center justify-center text-xl mb-3 relative`}>
-        {icon}
+      <div className={`w-10 h-10 rounded-lg ${colors[color] || colors.blue} flex items-center justify-center mb-3 relative`}>
+        {Icon && <Icon className="w-5 h-5" />}
         {pulse && <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-ping" />}
       </div>
       <p className={`text-2xl font-bold ${color === 'red' ? 'text-red-600' : 'text-gray-900'}`}>{value}</p>

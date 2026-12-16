@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { updateDriverLocation, getDriverOrderInfo } from '../../services/api';
 import DeliveryMap from '../../components/DeliveryMap';
+import { Hourglass, ClipboardList, Package, Scooter, CheckCircle2, XCircle, Ban, StickyNote, Navigation, Phone, MapPin } from 'lucide-react';
 
 const PING_INTERVAL_MS = 10_000;
 
 const STATUS_CONFIG = {
-  pending:          { label: 'Pending',         color: 'bg-gray-100 text-gray-600',    icon: '⏳' },
-  assigned:         { label: 'Assigned',         color: 'bg-yellow-100 text-yellow-700', icon: '📋' },
-  picked_up:        { label: 'Picked Up',        color: 'bg-blue-100 text-blue-700',    icon: '🥡' },
-  out_for_delivery: { label: 'Out for Delivery', color: 'bg-purple-100 text-purple-700', icon: '🛵' },
-  delivered:        { label: 'Delivered',        color: 'bg-green-100 text-green-700',  icon: '✅' },
-  failed:           { label: 'Failed',           color: 'bg-red-100 text-red-700',      icon: '❌' },
+  pending:          { label: 'Pending',         color: 'bg-gray-100 text-gray-600',    icon: Hourglass },
+  assigned:         { label: 'Assigned',         color: 'bg-yellow-100 text-yellow-700', icon: ClipboardList },
+  picked_up:        { label: 'Picked Up',        color: 'bg-blue-100 text-blue-700',    icon: Package },
+  out_for_delivery: { label: 'Out for Delivery', color: 'bg-purple-100 text-purple-700', icon: Scooter },
+  delivered:        { label: 'Delivered',        color: 'bg-green-100 text-green-700',  icon: CheckCircle2 },
+  failed:           { label: 'Failed',           color: 'bg-red-100 text-red-700',      icon: XCircle },
 };
 
 export default function DriverTracking() {
@@ -65,7 +66,7 @@ export default function DriverTracking() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
         <div className="bg-white rounded-3xl shadow-lg p-8 text-center max-w-sm w-full">
-          <p className="text-5xl mb-4">🚫</p>
+          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center"><Ban className="w-7 h-7" /></div>
           <p className="text-gray-800 font-semibold">{error}</p>
         </div>
       </div>
@@ -101,8 +102,8 @@ export default function DriverTracking() {
             <h1 className="text-xl font-black leading-tight">Order #{order.daily_order_number}</h1>
             <p className="text-sm opacity-85 mt-0.5">{order.customer_name}</p>
           </div>
-          <span className={`text-xs font-bold px-3 py-1.5 rounded-full ${statusCfg.color}`}>
-            {statusCfg.icon} {statusCfg.label}
+          <span className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full ${statusCfg.color}`}>
+            <statusCfg.icon className="w-3.5 h-3.5" />{statusCfg.label}
           </span>
         </div>
       </header>
@@ -147,8 +148,8 @@ export default function DriverTracking() {
               <p className="font-bold text-gray-900">{order.customer_name}</p>
               <p className="text-sm text-gray-600 mt-0.5">{order.delivery_address}</p>
               {order.delivery_instructions && (
-                <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 mt-2">
-                  📝 {order.delivery_instructions}
+                <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 mt-2 flex items-start gap-1.5">
+                  <StickyNote className="w-3.5 h-3.5 flex-shrink-0 mt-px" />{order.delivery_instructions}
                 </p>
               )}
               <div className="flex gap-2 mt-3">
@@ -157,17 +158,17 @@ export default function DriverTracking() {
                     href={navUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-sm font-bold text-center transition-colors"
+                    className="flex-1 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-sm font-bold text-center transition-colors inline-flex items-center justify-center gap-1.5"
                   >
-                    🗺️ Open Navigation
+                    <Navigation className="w-4 h-4" />Open Navigation
                   </a>
                 )}
                 {order.delivery_phone && (
                   <a
                     href={`tel:${order.delivery_phone}`}
-                    className="flex-1 py-2.5 rounded-xl bg-white border border-gray-200 text-gray-700 text-sm font-semibold text-center hover:bg-gray-50 transition-colors"
+                    className="flex-1 py-2.5 rounded-xl bg-white border border-gray-200 text-gray-700 text-sm font-semibold text-center hover:bg-gray-50 transition-colors inline-flex items-center justify-center gap-1.5"
                   >
-                    📞 {order.delivery_phone}
+                    <Phone className="w-4 h-4" />{order.delivery_phone}
                   </a>
                 )}
               </div>
@@ -204,9 +205,9 @@ export default function DriverTracking() {
                   </p>
                   <button
                     onClick={startSharing}
-                    className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold active:bg-orange-700 transition-colors"
+                    className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold active:bg-orange-700 transition-colors inline-flex items-center justify-center gap-1.5"
                   >
-                    📍 Start Sharing Location
+                    <MapPin className="w-4 h-4" />Start Sharing Location
                   </button>
                 </>
               )}
@@ -215,12 +216,14 @@ export default function DriverTracking() {
 
           {/* Terminal state banner */}
           {deliveredOrFailed && (
-            <div className={`rounded-2xl p-4 text-center font-semibold text-sm ${
+            <div className={`rounded-2xl p-4 text-center font-semibold text-sm flex items-center justify-center gap-2 ${
               order.delivery_status === 'delivered'
                 ? 'bg-green-50 text-green-700 border border-green-200'
                 : 'bg-red-50 text-red-700 border border-red-200'
             }`}>
-              {order.delivery_status === 'delivered' ? '✅ Order delivered successfully' : '❌ Delivery marked as failed'}
+              {order.delivery_status === 'delivered'
+                ? <><CheckCircle2 className="w-4 h-4" />Order delivered successfully</>
+                : <><XCircle className="w-4 h-4" />Delivery marked as failed</>}
             </div>
           )}
         </div>

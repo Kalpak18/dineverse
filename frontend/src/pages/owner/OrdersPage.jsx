@@ -16,6 +16,11 @@ import DeliveryMap from '../../components/DeliveryMap';
 import PageHint from '../../components/PageHint';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
+import {
+  Search, X, MessageCircle, ClipboardList, CreditCard, Receipt, UtensilsCrossed, Clock, Scooter, Package, Rocket,
+  CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell,
+  Smartphone, Divide, Truck, StickyNote,
+} from 'lucide-react';
 import { STATUS_CONFIG, getNextStatus, getActionLabel } from '../../constants/statusConfig';
 import { fmtToken, fmtCurrency, fmtTime, fmtDateTime } from '../../utils/formatters';
 import { printBill, printReceiptCounted } from '../../utils/printBill';
@@ -58,7 +63,7 @@ function itemDisplayName(item) {
 function SearchInput({ value, onChange, placeholder }) {
   return (
     <div className="relative">
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
       <input
         type="text"
         placeholder={placeholder}
@@ -69,9 +74,10 @@ function SearchInput({ value, onChange, placeholder }) {
       {value && (
         <button
           onClick={() => onChange('')}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-sm"
+          aria-label="Clear search"
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
         >
-          ✕
+          <X className="w-4 h-4" />
         </button>
       )}
     </div>
@@ -311,7 +317,7 @@ export default function OrdersPage() {
       setChatOrderId((currentChatId) => {
         if (currentChatId !== msg.order_id) {
           setUnreadChats((prev) => ({ ...prev, [msg.order_id]: (prev[msg.order_id] || 0) + 1 }));
-          toast(`💬 New message from customer`, { duration: 4000, icon: '🔔' });
+          toast(`New message from customer`, { duration: 4000, icon: <MessageCircle className="w-5 h-5 text-blue-500 flex-shrink-0" /> });
         }
         return currentChatId;
       });
@@ -472,12 +478,12 @@ export default function OrdersPage() {
         storageKey="dv_hint_orders"
         title="Orders — manage every order from receipt to payment"
         items={[
-          { icon: '📋', text: 'Orders tab: live incoming orders. Advance each order: Accept → Preparing → Ready → Served → Bill. Dine-in and delivery go through all steps; takeaway skips Served.' },
-          { icon: '💳', text: 'Prepaid orders (paid online) show a 💳 badge and a "Mark Complete" button — no billing modal needed.' },
-          { icon: '🧾', text: 'Bills tab: collect cash or card payment. Multiple rounds for the same dine-in table are merged into one bill automatically.' },
-          { icon: '🍽️', text: 'Floor view (Tables in sidebar): live table grid with reservations + waitlist. Click a table to open its order.' },
-          { icon: '🕐', text: 'History tab: all paid orders. Filter by date range, search by order number, and reprint any receipt.' },
-          { icon: '💬', text: 'Chat button on each card lets you message the customer in real time (e.g. "Your order is almost ready!").' },
+          { icon: ClipboardList, text: 'Orders tab: live incoming orders. Advance each order: Accept → Preparing → Ready → Served → Bill. Dine-in and delivery go through all steps; takeaway skips Served.' },
+          { icon: CreditCard, text: 'Prepaid orders (paid online) show a badge and a "Mark Complete" button — no billing modal needed.' },
+          { icon: Receipt, text: 'Bills tab: collect cash or card payment. Multiple rounds for the same dine-in table are merged into one bill automatically.' },
+          { icon: UtensilsCrossed, text: 'Floor view (Tables in sidebar): live table grid with reservations + waitlist. Click a table to open its order.' },
+          { icon: Clock, text: 'History tab: all paid orders. Filter by date range, search by order number, and reprint any receipt.' },
+          { icon: MessageCircle, text: 'Chat button on each card lets you message the customer in real time (e.g. "Your order is almost ready!").' },
         ]}
         tip="Keep this page open on your counter device. New orders appear in real time with a sound alert."
       />
@@ -562,7 +568,7 @@ export default function OrdersPage() {
 
           {filteredOrders.length === 0 ? (
             <div className="card text-center py-16 text-gray-400">
-              <p className="text-4xl mb-2">📋</p>
+              <div className="w-14 h-14 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3"><ClipboardList className="w-7 h-7" /></div>
               <p>
                 No active orders
                 {search && ` matching "${search}"`}
@@ -709,11 +715,11 @@ export default function OrdersPage() {
 // ─── Order Card (Grid Item) ───────────────────────────────────────────────
 
 const DELIVERY_STATUS_STEPS = [
-  { key: 'pending',          label: 'Pending',         icon: '🕐' },
-  { key: 'assigned',         label: 'Rider Assigned',  icon: '🛵' },
-  { key: 'picked_up',        label: 'Picked Up',       icon: '📦' },
-  { key: 'out_for_delivery', label: 'On the Way',      icon: '🚀' },
-  { key: 'delivered',        label: 'Delivered',       icon: '✅' },
+  { key: 'pending',          label: 'Pending',         icon: Clock },
+  { key: 'assigned',         label: 'Rider Assigned',  icon: Scooter },
+  { key: 'picked_up',        label: 'Picked Up',       icon: Package },
+  { key: 'out_for_delivery', label: 'On the Way',      icon: Rocket },
+  { key: 'delivered',        label: 'Delivered',       icon: CircleCheck },
 ];
 
 const DELIVERY_NEXT_STATUS = {
@@ -798,7 +804,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
       {/* Delivery address */}
       {order.delivery_address && (
         <p className="text-xs text-gray-500 flex items-start gap-1">
-          <span>📍</span>
+          <MapPin className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
           <span>{[order.delivery_address, order.delivery_address2, order.delivery_city].filter(Boolean).join(', ')}</span>
         </p>
       )}
@@ -814,7 +820,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
                 <div className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold ${
                   active ? 'bg-brand-500 text-white' : done ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400'
                 }`}>
-                  <span>{step.icon}</span><span className="hidden sm:inline">{step.label}</span>
+                  <step.icon className="w-3 h-3" /><span className="hidden sm:inline">{step.label}</span>
                 </div>
                 {idx < DELIVERY_STATUS_STEPS.length - 2 && (
                   <span className={`text-[10px] ${done ? 'text-green-400' : 'text-gray-300'}`}>›</span>
@@ -828,7 +834,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
       {/* Rider info */}
       {order.driver_name && (
         <div className="flex items-center gap-2 text-xs text-gray-600 bg-gray-50 rounded-lg px-3 py-2">
-          <span>🛵</span>
+          <Scooter className="w-4 h-4 flex-shrink-0 text-gray-500" />
           <span className="font-medium">{order.driver_name}</span>
           {order.driver_phone && <a href={`tel:${order.driver_phone}`} className="text-brand-500 underline">{order.driver_phone}</a>}
         </div>
@@ -851,7 +857,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
 
         return (
           <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-xs text-amber-800">
-            <span className="flex-shrink-0 mt-0.5">⚠️</span>
+            <TriangleExclamationPoint className="w-4 h-4 flex-shrink-0 mt-px text-amber-600" />
             <p className="leading-relaxed flex-1">{hint}</p>
           </div>
         );
@@ -864,8 +870,8 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
           <>
             {!showAssign ? (
               <button onClick={() => setShowAssign(true)}
-                className="w-full py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors">
-                🛵 Assign Rider
+                className="w-full py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5">
+                <Scooter className="w-3.5 h-3.5" />Assign Rider
               </button>
             ) : (
               <div className="space-y-2 border border-gray-200 rounded-xl p-3">
@@ -905,8 +911,12 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
         {/* Self-managed: advance status */}
         {isSelfManaged && nextSelfStatus && (
           <button onClick={handleStatusAdvance} disabled={loading}
-            className="w-full py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold transition-colors disabled:opacity-60">
-            {loading ? '…' : `Mark ${DELIVERY_STATUS_STEPS.find(s => s.key === nextSelfStatus)?.label} ${DELIVERY_STATUS_STEPS.find(s => s.key === nextSelfStatus)?.icon}`}
+            className="w-full py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
+            {loading ? '…' : (() => {
+              const step = DELIVERY_STATUS_STEPS.find(s => s.key === nextSelfStatus);
+              const StepIcon = step?.icon;
+              return <>{StepIcon && <StepIcon className="w-3.5 h-3.5" />}{`Mark ${step?.label}`}</>;
+            })()}
           </button>
         )}
 
@@ -915,8 +925,8 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
           <div className="flex flex-wrap gap-1.5">
             {platforms.map(p => (
               <button key={p.id} onClick={() => handleDispatch(p.platform)} disabled={loading}
-                className="flex-1 py-1.5 px-3 rounded-xl border border-orange-200 text-orange-600 bg-orange-50 hover:bg-orange-100 text-xs font-semibold transition-colors disabled:opacity-60 whitespace-nowrap">
-                📦 Request {PLATFORM_LABELS[p.platform] || p.platform}
+                className="flex-1 py-1.5 px-3 rounded-xl border border-orange-200 text-orange-600 bg-orange-50 hover:bg-orange-100 text-xs font-semibold transition-colors disabled:opacity-60 whitespace-nowrap inline-flex items-center justify-center gap-1.5">
+                <Package className="w-3.5 h-3.5" />Request {PLATFORM_LABELS[p.platform] || p.platform}
               </button>
             ))}
           </div>
@@ -929,9 +939,9 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
               const url = `${window.location.origin}/driver/${order.id}/${order.delivery_token}`;
               navigator.clipboard.writeText(url).then(() => toast.success('Driver link copied!'), () => toast.error('Copy failed'));
             }}
-            className="w-full py-1.5 rounded-xl border border-gray-200 text-gray-500 text-xs font-medium hover:bg-gray-50 transition-colors"
+            className="w-full py-1.5 rounded-xl border border-gray-200 text-gray-500 text-xs font-medium hover:bg-gray-50 transition-colors inline-flex items-center justify-center gap-1.5"
           >
-            📋 Copy Driver Tracking Link
+            <Copy className="w-3.5 h-3.5" />Copy Driver Tracking Link
           </button>
         )}
       </div>
@@ -964,8 +974,9 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
   const isPaid = paidInFull(order);
   const refund = refundOwed(order);
   const actionLabel = isPaid && (nextStatus === 'paid' || order.status === 'served')
-    ? '✓ Mark Complete'
+    ? 'Mark Complete'
     : rawActionLabel;
+  const ActionIcon = actionLabel === 'Mark Complete' ? Check : actionLabel === 'Collect Payment' ? Banknote : null;
   const isIndividual = order.kitchen_mode === 'individual';
   const canRush = ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status);
   const [rushing, setRushing] = useState(false);
@@ -1026,10 +1037,10 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
             {canRush && (
               <button type="button" onClick={toggleRush} disabled={rushing} aria-pressed={!!order.rush_at}
                 aria-label={order.rush_at ? 'Remove rush' : 'Mark rush'}
-                className={`min-h-[36px] px-2.5 -my-1 rounded-lg text-[11px] font-black tracking-wide border ${
+                className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 -my-1 rounded-lg text-[11px] font-black tracking-wide border ${
                   order.rush_at ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-400 border-gray-200 hover:text-red-600 hover:border-red-200'}`}
                 title={order.rush_at ? 'Rush — tap to remove' : 'Tap to mark this order as rush for the kitchen'}>
-                ⚡ {order.rush_at ? 'RUSH' : 'Rush'}
+                <Zap className="w-3 h-3" fill={order.rush_at ? 'currentColor' : 'none'} />{order.rush_at ? 'RUSH' : 'Rush'}
               </button>
             )}
             {isIndividual && (
@@ -1041,21 +1052,23 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
         <div className="flex items-center gap-1.5">
           <p className="font-semibold text-gray-800 text-sm leading-tight">{order.customer_name}</p>
           {isPaid && order.status !== 'paid' && order.status !== 'cancelled' && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-              ✓ Paid{order.payment_mode ? ` · ${PAYMENT_MODE_SHORT[order.payment_mode] || order.payment_mode}` : ''}
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+              <Check className="w-3 h-3" strokeWidth={3} />Paid{order.payment_mode ? ` · ${PAYMENT_MODE_SHORT[order.payment_mode] || order.payment_mode}` : ''}
             </span>
           )}
           {order.added_to_order_id && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-              ➕ Added{addedToToken ? ` to ${addedToToken}` : ''}
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+              <Plus className="w-3 h-3" strokeWidth={3} />Added{addedToToken ? ` to ${addedToToken}` : ''}
             </span>
           )}
           {order.reservation_id && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">🔖 Reserved</span>
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap"><Bookmark className="w-3 h-3" />Reserved</span>
           )}
         </div>
-        <p className="text-xs text-gray-400 mt-0.5">
-          {order.order_type === 'takeaway' ? '🥡 Takeaway' : `🍽️ ${order.table_number}`}{' · '}{fmtTime(order.created_at)}
+        <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
+          {order.order_type === 'takeaway'
+            ? <><ShoppingBag className="w-3.5 h-3.5 flex-shrink-0" />Takeaway</>
+            : <><UtensilsCrossed className="w-3.5 h-3.5 flex-shrink-0" />{order.table_number}</>}{' · '}{fmtTime(order.created_at)}
         </p>
         <div className="mt-1.5 empty:hidden"><KitchenBadges order={order} compact hideRush={canRush} /></div>
         {refund > 0.004 && (
@@ -1130,18 +1143,18 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
       {/* Action buttons */}
       <div className="px-3 pb-3 pt-1 flex gap-1.5 mt-auto flex-wrap">
         {showNextBtn && (
-          <button onClick={handleAdvance} disabled={advancing} className="basis-full min-h-[44px] px-3 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:opacity-60 text-white text-sm font-bold transition-colors">
-            {advancing ? '…' : actionLabel}
+          <button onClick={handleAdvance} disabled={advancing} className="basis-full min-h-[44px] px-3 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 disabled:opacity-60 text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-1.5">
+            {advancing ? '…' : <>{ActionIcon && <ActionIcon className="w-4 h-4" />}{actionLabel}</>}
           </button>
         )}
         <button onClick={handleKotPrint} disabled={kotPrinting} className="flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 transition-colors flex items-center gap-1" title="Print KOT">
-          📋 <span>KOT</span>
+          <ClipboardList className="w-3.5 h-3.5" /><span>KOT</span>
         </button>
         {order.status === 'paid' || isPaid ? (
-          <span className="px-2.5 py-1.5 rounded-xl border border-green-200 text-green-600 text-xs font-medium flex-shrink-0 flex items-center gap-1">✓ Paid</span>
+          <span className="px-2.5 py-1.5 rounded-xl border border-green-200 text-green-600 text-xs font-medium flex-shrink-0 flex items-center gap-1"><Check className="w-3.5 h-3.5" strokeWidth={3} />Paid</span>
         ) : order.status !== 'cancelled' && (
           <button onClick={() => onOpenBilling(order)} className="flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors flex items-center gap-1">
-            💵 <span>Bill / Pay</span>
+            <Banknote className="w-3.5 h-3.5" /><span>Bill / Pay</span>
           </button>
         )}
         {!['cancelled', 'paid'].includes(order.status) && order.order_type !== 'delivery' && onAddItems && (
@@ -1150,12 +1163,12 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
           </button>
         )}
         <button onClick={() => onChatClick(order)} className={`relative flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors flex items-center gap-1 ${chatOpen ? 'bg-blue-50 border-blue-300 text-blue-600' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
-          💬 <span>Chat</span>
+          <MessageCircle className="w-3.5 h-3.5" /><span>Chat</span>
           {chatUnread > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">{chatUnread}</span>}
         </button>
         {['pending', 'confirmed', 'preparing'].includes(order.status) && (
           <button onClick={() => onCancelClick(order)} aria-label="Cancel order" className="min-h-[40px] min-w-[40px] justify-center px-2.5 py-1.5 rounded-xl border border-red-200 text-red-500 text-xs font-medium hover:bg-red-50 transition-colors flex-shrink-0 flex items-center gap-1">
-            ✕
+            <X className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -1231,7 +1244,7 @@ function ItemKotRow({ item, cafe, orderToken, tableNumber, orderType, onStatusUp
           className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors"
           title="Print KOT for this item"
         >
-          🖨
+          <Printer className="w-3 h-3" />
         </button>
       )}
       {item.item_status === 'ready' && (
@@ -1244,7 +1257,7 @@ function ItemKotRow({ item, cafe, orderToken, tableNumber, orderType, onStatusUp
         </button>
       )}
       {isServed && (
-        <span className="shrink-0 text-green-500 text-xs">✓</span>
+        <Check className="shrink-0 w-3.5 h-3.5 text-green-500" strokeWidth={3} />
       )}
     </div>
   );
@@ -1347,7 +1360,7 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
   if (takeawayPickups.length === 0 && tableBills.length === 0) {
     return (
       <div className="card text-center py-16 text-gray-400">
-        <p className="text-4xl mb-2">🧾</p>
+        <div className="w-14 h-14 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3"><Receipt className="w-7 h-7" /></div>
         <p>No active bills right now.</p>
         <p className="text-xs mt-1">
           Takeaway orders ready for pickup and dine-in served orders appear here.
@@ -1369,8 +1382,8 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
       {takeawayPickups.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
-              🥡 Takeaway Pickup
+            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1.5">
+              <ShoppingBag className="w-4 h-4" />Takeaway Pickup
             </h2>
             <span className="text-xs bg-teal-100 text-teal-700 font-semibold px-2 py-0.5 rounded-full">
               {filteredTakeaway.length}
@@ -1393,7 +1406,7 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
                         <span className="badge bg-teal-100 text-teal-700 text-xs">Ready for Pickup</span>
                       </div>
                       <p className="font-semibold text-gray-800 text-sm leading-tight">{order.customer_name}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">🥡 Takeaway · {fmtTime(order.created_at)}</p>
+                      <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1"><ShoppingBag className="w-3.5 h-3.5 flex-shrink-0" />Takeaway · {fmtTime(order.created_at)}</p>
                       <div className="mt-2 space-y-0.5">
                         {order.items?.map((item) => (
                           <div key={item.id} className="flex justify-between text-xs text-gray-600">
@@ -1410,9 +1423,9 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
                       <button
                         onClick={() => openTakeawayBilling(order)}
                         disabled={collecting === order.id}
-                        className="w-full py-2.5 rounded-xl bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-bold text-sm transition-colors"
+                        className="w-full py-2.5 rounded-xl bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-bold text-sm transition-colors inline-flex items-center justify-center gap-1.5"
                       >
-                        {collecting === order.id ? 'Processing…' : '💵 Collect Payment'}
+                        {collecting === order.id ? 'Processing…' : <><Banknote className="w-4 h-4" />Collect Payment</>}
                       </button>
                     </div>
                   </div>
@@ -1427,8 +1440,8 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
       {tableBills.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
-              🍽️ Table Bills
+            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1.5">
+              <UtensilsCrossed className="w-4 h-4" />Table Bills
             </h2>
             <span className="text-xs bg-green-100 text-green-700 font-semibold px-2 py-0.5 rounded-full">
               {filteredTables.length}
@@ -1477,7 +1490,7 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
                         <p className={`text-xs font-medium ${
                           allServed ? 'text-green-600' : hasActive ? 'text-orange-500' : 'text-gray-400'
                         }`}>
-                          {allServed ? '✓ Ready to bill' : hasActive ? `Served ${c(servedTotal)}` : 'Partial'}
+                          {allServed ? <span className="inline-flex items-center gap-0.5"><Check className="w-3 h-3" strokeWidth={3} />Ready to bill</span> : hasActive ? `Served ${c(servedTotal)}` : 'Partial'}
                         </p>
                       </div>
                     </div>
@@ -1493,18 +1506,18 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
                               setReminding(null);
                             }}
                             disabled={reminding === bill.table_number}
-                            className="min-h-[44px] px-3 rounded-xl bg-amber-100 hover:bg-amber-200 disabled:opacity-60 text-amber-700 font-semibold text-sm transition-colors"
+                            className="min-h-[44px] px-3 rounded-xl bg-amber-100 hover:bg-amber-200 disabled:opacity-60 text-amber-700 font-semibold text-sm transition-colors inline-flex items-center justify-center gap-1.5"
                           >
-                            {reminding === bill.table_number ? 'Sending…' : '🔔 Remind'}
+                            {reminding === bill.table_number ? 'Sending…' : <><Bell className="w-4 h-4" />Remind</>}
                           </button>
                         )}
                         {allServed && (
                           <button
                             onClick={() => onOpenBilling(bill, (cashReceived, paymentMode, splits) => handleCollect(bill, cashReceived, paymentMode, splits))}
                             disabled={collecting === bill.table_number}
-                            className="min-h-[44px] px-4 rounded-xl bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-bold text-sm transition-colors"
+                            className="min-h-[44px] px-4 rounded-xl bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-bold text-sm transition-colors inline-flex items-center justify-center gap-1.5"
                           >
-                            {collecting === bill.table_number ? 'Processing…' : '💵 Collect Payment'}
+                            {collecting === bill.table_number ? 'Processing…' : <><Banknote className="w-4 h-4" />Collect Payment</>}
                           </button>
                         )}
                       </div>
@@ -1581,9 +1594,9 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
 const PAYMENT_MODE_SHORT = { cash: 'Cash', upi: 'UPI', card: 'Card', online: 'Online', split: 'Split' };
 
 const PAYMENT_MODES = [
-  { value: 'cash',    label: '💵 Cash' },
-  { value: 'upi',     label: '📱 UPI' },
-  { value: 'card',    label: '💳 Card / POS' },
+  { value: 'cash',    label: 'Cash',       icon: Banknote },
+  { value: 'upi',     label: 'UPI',        icon: Smartphone },
+  { value: 'card',    label: 'Card / POS', icon: CreditCard },
 ];
 
 function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
@@ -1670,7 +1683,7 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
 
   // ── Step 2: Receipt ───────────────────────────────────────────
   if (step === 'receipt') {
-    const modeLabel = paidMode === 'split' ? '➗ Split' : PAYMENT_MODES.find((m) => m.value === paidMode)?.label ?? paidMode;
+    const modeLabel = paidMode === 'split' ? 'Split' : PAYMENT_MODES.find((m) => m.value === paidMode)?.label ?? paidMode;
     const gstRate = parseInt(cafe?.gst_rate ?? 5);
     const hasGst = !!(cafe?.gst_number) && gstRate > 0 && bill.taxAmount > 0;
     const hasPlainTax = !hasGst && bill.taxAmount > 0; // tax without a GSTIN: one "Tax" line, same as the bill
@@ -1678,10 +1691,12 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
     return overlay(
       <div className="p-5 space-y-4">
         <div className="text-center py-2">
-          <div className="text-4xl mb-2">✅</div>
+          <div className="w-14 h-14 rounded-full bg-green-50 text-green-600 flex items-center justify-center mx-auto mb-2"><CircleCheck className="w-7 h-7" /></div>
           <h3 className="font-bold text-gray-900 text-lg">Payment Collected!</h3>
-          <p className="text-sm text-gray-500 mt-0.5">
-            {bill.isTakeaway ? `🥡 ${bill.customerName}` : `🍽️ ${tableName(bill.table_number)}`}
+          <p className="text-sm text-gray-500 mt-0.5 flex items-center justify-center gap-1">
+            {bill.isTakeaway
+              ? <><ShoppingBag className="w-4 h-4 flex-shrink-0" />{bill.customerName}</>
+              : <><UtensilsCrossed className="w-4 h-4 flex-shrink-0" />{tableName(bill.table_number)}</>}
             {' · '}{modeLabel}
           </p>
           {paidMode === 'split' && Array.isArray(paidSplits) && (
@@ -1722,12 +1737,12 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
           )}
           {bill.tipAmount > 0 && (
             <div className="flex justify-between text-gray-500 text-xs">
-              <span>🙏 Tip (customer)</span><span>{c(bill.tipAmount)}</span>
+              <span>Tip (customer)</span><span>{c(bill.tipAmount)}</span>
             </div>
           )}
           {bill.deliveryFee > 0 && (
             <div className="flex justify-between text-gray-500 text-xs">
-              <span>🛵 Delivery fee</span><span>{c(bill.deliveryFee)}</span>
+              <span>Delivery fee</span><span>{c(bill.deliveryFee)}</span>
             </div>
           )}
           {bill.platformFee > 0 && (
@@ -1743,9 +1758,9 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
         <div className="flex flex-col gap-2 pt-1">
           <button
             onClick={() => { doPrint(paidMode, paidCash); onClose(); }}
-            className="w-full py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-sm transition-colors"
+            className="w-full py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-sm transition-colors inline-flex items-center justify-center gap-1.5"
           >
-            🖨️ Print Bill &amp; Done
+            <Printer className="w-4 h-4" />Print Bill &amp; Done
           </button>
           <button onClick={onClose} className="btn-secondary w-full py-3">
             Done (Skip Print)
@@ -1762,10 +1777,10 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
     <div className="p-5 space-y-4">
       <div>
         <h3 className="font-bold text-gray-900 text-lg">Collect Payment</h3>
-        <p className="text-sm text-gray-500 mt-0.5">
+        <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1">
           {bill.isTakeaway
-            ? `🥡 ${bill.customerName} — ${fmtToken(bill.orderNumber, 'takeaway')}`
-            : `🍽️ ${tableName(bill.table_number)}`}
+            ? <><ShoppingBag className="w-4 h-4 flex-shrink-0" />{`${bill.customerName} — ${fmtToken(bill.orderNumber, 'takeaway')}`}</>
+            : <><UtensilsCrossed className="w-4 h-4 flex-shrink-0" />{tableName(bill.table_number)}</>}
         </p>
       </div>
 
@@ -1805,7 +1820,7 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
               )}
               {bill.deliveryFee > 0 && (
                 <div className="flex justify-between text-gray-500 text-xs">
-                  <span>🛵 Delivery fee</span>
+                  <span>Delivery fee</span>
                   <span>{c(bill.deliveryFee)}</span>
                 </div>
               )}
@@ -1830,8 +1845,8 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
         <span className="text-sm font-semibold text-gray-700">Split between friends</span>
         <button type="button"
           onClick={() => { setSplitOn((on) => !on); if (!splitOn) setShares(equalShares(2)); }}
-          className={`min-h-[40px] px-3 rounded-xl text-sm font-bold border ${splitOn ? 'bg-brand-500 text-white border-brand-500' : 'bg-white text-gray-600 border-gray-300'}`}>
-          {splitOn ? 'On' : '➗ Split bill'}
+          className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-xl text-sm font-bold border ${splitOn ? 'bg-brand-500 text-white border-brand-500' : 'bg-white text-gray-600 border-gray-300'}`}>
+          {splitOn ? 'On' : <><Divide className="w-4 h-4" />Split bill</>}
         </button>
       </div>
       {splitOn && (
@@ -1863,8 +1878,8 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
               </select>
             </div>
           ))}
-          <p className={`text-xs text-right ${sharesValid ? 'text-green-600' : 'text-red-600'}`}>
-            {sharesValid ? `Shares add up to ${c(bill.total)} ✓` : `Shares total ${c(sharesTotal)} — must equal ${c(bill.total)}`}
+          <p className={`text-xs flex items-center justify-end gap-1 ${sharesValid ? 'text-green-600' : 'text-red-600'}`}>
+            {sharesValid ? <>{`Shares add up to ${c(bill.total)}`}<Check className="w-3.5 h-3.5" strokeWidth={3} /></> : `Shares total ${c(sharesTotal)} — must equal ${c(bill.total)}`}
           </p>
         </div>
       )}
@@ -1879,13 +1894,13 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
               key={m.value}
               type="button"
               onClick={() => { setPaymentMode(m.value); if (m.value !== 'cash') setCashInput(''); }}
-              className={`flex-1 py-2 rounded-xl text-sm font-medium border transition-colors ${
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-medium border transition-colors ${
                 paymentMode === m.value
                   ? 'bg-brand-500 text-white border-brand-500'
                   : 'bg-white text-gray-600 border-gray-300 hover:border-brand-400'
               }`}
             >
-              {m.label}
+              <m.icon className="w-4 h-4 flex-shrink-0" />{m.label}
             </button>
           ))}
         </div>
@@ -1964,9 +1979,9 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
         </button>}
         <button
           onClick={() => doPrint(paymentMode, isCash && cashInput ? parseFloat(cashInput) : null, false)}
-          className="w-full py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-sm transition-colors"
+          className="w-full py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-sm transition-colors inline-flex items-center justify-center gap-1.5"
         >
-          🖨️ Print Draft Bill
+          <Printer className="w-4 h-4" />Print Draft Bill
         </button>
         <button onClick={onClose} className="btn-secondary w-full py-3">
           Cancel
@@ -1990,7 +2005,7 @@ function CancelReasonModal({ order, onConfirm, onClose }) {
               {fmtToken(order.daily_order_number, order.order_type)} · {order.customer_name}
             </p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
+          <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600 p-1 -m-1"><X className="w-5 h-5" /></button>
         </div>
         <div className="px-5 py-4 space-y-3">
           <p className="text-sm text-gray-600 font-medium">Select a reason (required):</p>
@@ -2070,7 +2085,7 @@ function OwnerChatPanel({ order, messages, loading }) {
   return (
     <div className="border-t border-gray-100 bg-gray-50">
       <div className="px-3 py-1.5 flex items-center gap-2 border-b border-gray-100">
-        <span className="text-xs font-semibold text-gray-500">💬 Customer Chat</span>
+        <span className="text-xs font-semibold text-gray-500 flex items-center gap-1.5"><MessageCircle className="w-3.5 h-3.5" />Customer Chat</span>
       </div>
       <div className="px-3 py-2 space-y-1.5 max-h-40 overflow-y-auto">
         {loading && <p className="text-xs text-gray-400">Loading…</p>}
@@ -2225,7 +2240,7 @@ function HistoryView({ orders, dateRange, onDateRangeChange }) {
 
       {filtered.length === 0 && (
         <div className="text-center py-10 text-gray-400">
-          <p className="text-2xl mb-1">🔍</p>
+          <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center mx-auto mb-2"><Search className="w-6 h-6" /></div>
           <p className="text-sm">No orders match{search ? ' your search' : ` for ${dateLabel.toLowerCase()}`}.</p>
           {!search && dateRange !== 'all' && (
             <button
@@ -2260,13 +2275,15 @@ function HistoryView({ orders, dateRange, onDateRangeChange }) {
                 <div className="flex items-center gap-1.5">
                   <p className="font-semibold text-gray-800 text-sm leading-tight">{order.customer_name}</p>
                   {order.reservation_id && (
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
-                      🔖 Reserved
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                      <Bookmark className="w-3 h-3" />Reserved
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  {order.order_type === 'takeaway' ? '🥡 Takeaway' : `🍽️ ${order.table_number}`}
+                <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
+                  {order.order_type === 'takeaway'
+                    ? <><ShoppingBag className="w-3.5 h-3.5 flex-shrink-0" />Takeaway</>
+                    : <><UtensilsCrossed className="w-3.5 h-3.5 flex-shrink-0" />{order.table_number}</>}
                   {' · '}{fmtDateTime(order.created_at)}
                 </p>
                 <div className="mt-2 space-y-0.5">
@@ -2286,9 +2303,9 @@ function HistoryView({ orders, dateRange, onDateRangeChange }) {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => openReceipt(order)}
-                    className="text-xs px-3 py-1.5 rounded-xl bg-purple-50 text-purple-600 hover:bg-purple-100 transition-colors font-medium"
+                    className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl bg-purple-50 text-purple-600 hover:bg-purple-100 transition-colors font-medium"
                   >
-                    🧾 Receipt
+                    <Receipt className="w-3.5 h-3.5" />Receipt
                   </button>
                   <button
                     onClick={() => printReceiptCounted({
@@ -2316,10 +2333,10 @@ function HistoryView({ orders, dateRange, onDateRangeChange }) {
                         orders: [order],
                       },
                     })}
-                    className="text-xs px-3 py-1.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors font-medium"
+                    className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors font-medium"
                     title="Print bill"
                   >
-                    🖨️ Print
+                    <Printer className="w-3.5 h-3.5" />Print
                   </button>
                 </div>
               </div>
@@ -2397,14 +2414,18 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
             <span className="font-bold text-gray-900 text-lg">{fmtToken(order.daily_order_number, order.order_type)}</span>
             <span className={`badge text-xs ${statusCfg.color}`}>{statusCfg.label}</span>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
+          <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600 p-1 -m-1"><X className="w-5 h-5" /></button>
         </div>
 
         <div className="overflow-y-auto flex-1 px-5 py-4 space-y-4">
           <div>
             <p className="font-semibold text-gray-800 text-base">{order.customer_name}</p>
-            <p className="text-sm text-gray-400 mt-0.5">
-              {order.order_type === 'takeaway' ? '🥡 Takeaway' : order.order_type === 'delivery' ? '🚚 Delivery' : `🍽️ ${tableName(order.table_number)}`}
+            <p className="text-sm text-gray-400 mt-0.5 flex items-center gap-1">
+              {order.order_type === 'takeaway'
+                ? <><ShoppingBag className="w-4 h-4 flex-shrink-0" />Takeaway</>
+                : order.order_type === 'delivery'
+                  ? <><Truck className="w-4 h-4 flex-shrink-0" />Delivery</>
+                  : <><UtensilsCrossed className="w-4 h-4 flex-shrink-0" />{tableName(order.table_number)}</>}
               {' · '}{fmtDateTime(order.created_at)}
             </p>
             {order.customer_phone && <p className="text-sm text-gray-400">{order.customer_phone}</p>}
@@ -2433,7 +2454,7 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
 
           {order.notes && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
-              <p className="text-sm text-amber-800">📝 {order.notes}</p>
+              <p className="text-sm text-amber-800"><StickyNote className="inline-block w-4 h-4 mr-1.5 -mt-0.5 align-middle" />{order.notes}</p>
             </div>
           )}
 
@@ -2442,7 +2463,7 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
             {taxAmount > 0 && <div className="flex justify-between text-gray-500"><span>Tax {order.tax_rate > 0 ? `(${order.tax_rate}%)` : ''}</span><span>{c(taxAmount)}</span></div>}
             {discountAmount > 0 && <div className="flex justify-between text-green-600"><span>Discount</span><span>− {c(discountAmount)}</span></div>}
             {tipAmount > 0 && <div className="flex justify-between text-gray-500"><span>Tip</span><span>{c(tipAmount)}</span></div>}
-            {deliveryFee > 0 && <div className="flex justify-between text-gray-500"><span>🛵 Delivery fee</span><span>{c(deliveryFee)}</span></div>}
+            {deliveryFee > 0 && <div className="flex justify-between text-gray-500"><span>Delivery fee</span><span>{c(deliveryFee)}</span></div>}
             {platformFee > 0 && <div className="flex justify-between text-gray-500"><span>{feeLabel(platformFeeRate)}</span><span>{c(platformFee)}</span></div>}
             <div className="flex justify-between font-bold text-gray-900 text-base pt-1.5 border-t border-gray-200">
               <span>Total</span><span>{c(total)}</span>
@@ -2452,20 +2473,20 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
 
         <div className="px-5 pb-5 pt-3 border-t border-gray-100 space-y-2 flex-shrink-0">
           {showNextBtn && (
-            <button onClick={handleAdvance} disabled={advancing} className="w-full py-3 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white font-bold text-sm transition-colors">
-              {advancing ? 'Updating…' : actionLabel}
+            <button onClick={handleAdvance} disabled={advancing} className="w-full py-3 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white font-bold text-sm transition-colors inline-flex items-center justify-center gap-1.5">
+              {advancing ? 'Updating…' : <>{actionLabel === 'Collect Payment' && <Banknote className="w-4 h-4" />}{actionLabel}</>}
             </button>
           )}
           <div className="flex gap-2">
             <button onClick={handleKotPrint} disabled={kotPrinting} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5">
-              📋 {kotPrinting ? 'Generating…' : 'Print KOT'}
+              <ClipboardList className="w-4 h-4" />{kotPrinting ? 'Generating…' : 'Print KOT'}
             </button>
             <button onClick={() => { onClose(); onOpenBilling(order); }} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5">
-              🖨️ Print Bill
+              <Printer className="w-4 h-4" />Print Bill
             </button>
             {['pending', 'confirmed', 'preparing'].includes(order.status) && (
-              <button onClick={() => onCancelClick(order)} className="px-4 py-2.5 rounded-xl border border-red-200 text-red-500 text-sm font-medium hover:bg-red-50 transition-colors">
-                ✕ Cancel
+              <button onClick={() => onCancelClick(order)} className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-red-200 text-red-500 text-sm font-medium hover:bg-red-50 transition-colors">
+                <X className="w-4 h-4" />Cancel
               </button>
             )}
           </div>
@@ -2511,7 +2532,7 @@ function TablesView({ tables, orders, onOpenDetail, onOpenBilling, c }) {
   if (tables.length === 0) {
     return (
       <div className="card text-center py-16 text-gray-400">
-        <p className="text-4xl mb-2">🍽️</p>
+        <div className="w-14 h-14 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3"><UtensilsCrossed className="w-7 h-7" /></div>
         <p className="font-medium text-gray-600">No tables set up yet</p>
         <p className="text-xs mt-1">Go to Tables → Add tables to your layout. Once added, their live status will appear here.</p>
       </div>
@@ -2521,8 +2542,8 @@ function TablesView({ tables, orders, onOpenDetail, onOpenBilling, c }) {
   return (
     <div className="space-y-3">
       <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 text-xs text-blue-700 space-y-0.5">
-        <p className="font-semibold">🍽️ Tables — live floor view</p>
-        <p>Each card shows the current table status. <span className="font-medium">Tap a table</span> to open the full order details, advance its status, print KOT, or collect the bill. The <span className="font-medium text-green-700">💵 Bill</span> button appears automatically when a table is ready to pay.</p>
+        <p className="font-semibold flex items-center gap-1.5"><UtensilsCrossed className="w-3.5 h-3.5" />Tables — live floor view</p>
+        <p>Each card shows the current table status. <span className="font-medium">Tap a table</span> to open the full order details, advance its status, print KOT, or collect the bill. The <span className="font-medium text-green-700">Bill</span> button appears automatically when a table is ready to pay.</p>
         <p className="text-blue-500 mt-0.5">Status colours: <span className="text-gray-500 font-medium">grey = empty</span> · <span className="text-blue-600 font-medium">blue = reserved</span> · <span className="text-orange-600 font-medium">orange = active</span> · <span className="text-teal-600 font-medium">teal = food ready</span> · <span className="text-green-600 font-medium">green = served, awaiting bill</span></p>
       </div>
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
@@ -2551,9 +2572,9 @@ function TablesView({ tables, orders, onOpenDetail, onOpenBilling, c }) {
                   {tOrders.some(o => o.status === 'served') && (
                     <button
                       onClick={(e) => { e.stopPropagation(); if (latestOrder) onOpenBilling(latestOrder); }}
-                      className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-green-500 text-white hover:bg-green-600 transition-colors"
+                      className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-green-500 text-white hover:bg-green-600 transition-colors"
                     >
-                      💵 Bill
+                      <Banknote className="w-3 h-3" />Bill
                     </button>
                   )}
                 </>

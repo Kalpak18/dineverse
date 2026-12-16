@@ -8,12 +8,13 @@
  *  4. A notification disappears from the UI in exactly three ways:
  *       a. Owner navigates to the notification's related section (auto-dismiss)
  *       b. Owner clicks "View →" on a toast / panel entry (navigate + dismiss)
- *       c. Owner clicks "✕" / "Dismiss" on an individual notification
+ *       c. Owner clicks "Dismiss" on an individual notification
  *     → "Mark all read" in the panel is an explicit bulk-clear option
  *  5. Each dismiss is independent — acting on one notification never removes another.
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
+import { Bell, CalendarDays, CircleCheck, TriangleExclamationPoint, Clock, Hand, Receipt, Volume2, VolumeX } from 'lucide-react';
 import SOCKET_URL from '../utils/socketUrl';
 import { ownerSocketAuth } from '../utils/socketAuth';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -24,13 +25,13 @@ import { tableName } from '../utils/tableName';
 let globalSocket = null;
 
 const TYPE_CONFIG = {
-  new_order:       { icon: '🔔', bg: 'bg-orange-500', border: 'border-orange-600', label: 'New Order',       path: '/owner/orders'       },
-  new_reservation: { icon: '📅', bg: 'bg-blue-600',   border: 'border-blue-700',   label: 'New Reservation', path: '/owner/reservations' },
-  order_ready:     { icon: '✅', bg: 'bg-teal-600',   border: 'border-teal-700',   label: 'Order Ready',     path: '/owner/kitchen'      },
-  item_sold_out:   { icon: '⚠️', bg: 'bg-red-600',    border: 'border-red-700',    label: 'Sold Out',        path: '/owner/inventory'    },
-  new_waitlist:    { icon: '🕐', bg: 'bg-purple-600', border: 'border-purple-700', label: 'Waitlist Join',   path: '/owner/waitlist'     },
-  service_waiter:  { icon: '🙋', bg: 'bg-amber-500',  border: 'border-amber-600',  label: 'Waiter Called',   path: '/owner/waiter'       },
-  service_bill:    { icon: '🧾', bg: 'bg-emerald-600', border: 'border-emerald-700', label: 'Bill Requested', path: '/owner/orders'       },
+  new_order:       { icon: Bell,          bg: 'bg-orange-500', border: 'border-orange-600', label: 'New Order',       path: '/owner/orders'       },
+  new_reservation: { icon: CalendarDays,  bg: 'bg-blue-600',   border: 'border-blue-700',   label: 'New Reservation', path: '/owner/reservations' },
+  order_ready:     { icon: CircleCheck,   bg: 'bg-teal-600',   border: 'border-teal-700',   label: 'Order Ready',     path: '/owner/kitchen'      },
+  item_sold_out:   { icon: TriangleExclamationPoint, bg: 'bg-red-600',    border: 'border-red-700',    label: 'Sold Out',        path: '/owner/inventory'    },
+  new_waitlist:    { icon: Clock,         bg: 'bg-purple-600', border: 'border-purple-700', label: 'Waitlist Join',   path: '/owner/waitlist'     },
+  service_waiter:  { icon: Hand,          bg: 'bg-amber-500',  border: 'border-amber-600',  label: 'Waiter Called',   path: '/owner/waiter'       },
+  service_bill:    { icon: Receipt,       bg: 'bg-emerald-600', border: 'border-emerald-700', label: 'Bill Requested', path: '/owner/orders'       },
 };
 
 // Pop-ups stay on screen this long, then live on in the bell panel only
@@ -151,7 +152,7 @@ export default function NotificationCenter({ cafeId }) {
 
       if (document.hidden) {
         const prev = document.title;
-        document.title = `🔔 ${notif.title}`;
+        document.title = notif.title;
         const restore = () => { document.title = prev; document.removeEventListener('visibilitychange', restore); };
         document.addEventListener('visibilitychange', restore);
       }
@@ -243,7 +244,7 @@ export default function NotificationCenter({ cafeId }) {
         {hasUrgent && (
           <span className="absolute inset-0 rounded-lg bg-red-400 opacity-0 animate-[urgentPing_1.5s_ease-in-out_infinite]" />
         )}
-        <span className={`text-xl ${hasUrgent ? 'animate-[bellShake_0.5s_ease-in-out_2]' : ''}`}>🔔</span>
+        <span className={`relative block text-gray-700 ${hasUrgent ? 'animate-[bellShake_0.5s_ease-in-out_2]' : ''}`}><Bell className="w-5 h-5" /></span>
         {unreadCount > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -262,9 +263,9 @@ export default function NotificationCenter({ cafeId }) {
                 <button
                   onClick={toggleMute}
                   title={muted ? 'Sound off — click to enable' : 'Sound on — click to mute'}
-                  className={`text-xs px-2 py-1 rounded-lg border transition-colors ${muted ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-green-50 text-green-700 border-green-200'}`}
+                  className={`inline-flex items-center justify-center px-2 py-1 rounded-lg border transition-colors ${muted ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-green-50 text-green-700 border-green-200'}`}
                 >
-                  {muted ? '🔇' : '🔊'}
+                  {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
                 </button>
                 {alerts.length > 0 && (
                   <button onClick={handleMarkAllRead} className="text-xs text-brand-600 hover:underline font-medium">
@@ -281,7 +282,7 @@ export default function NotificationCenter({ cafeId }) {
                   const cfg = TYPE_CONFIG[alert.type] || TYPE_CONFIG.new_order;
                   return (
                     <div key={alert.uid} className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50">
-                      <span className="text-xl flex-shrink-0 mt-0.5">{cfg.icon}</span>
+                      <span className={`w-8 h-8 rounded-full ${cfg.bg} text-white flex items-center justify-center flex-shrink-0`}><cfg.icon className="w-4 h-4" /></span>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-semibold text-gray-800 leading-snug">{alert.title}</p>
                         {alert.body && <p className="text-xs text-gray-500 mt-0.5 leading-snug">{alert.body}</p>}
@@ -332,7 +333,7 @@ export default function NotificationCenter({ cafeId }) {
               <div className="px-4 py-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2 flex-1 min-w-0">
-                    <span className="text-xl flex-shrink-0 mt-0.5">{cfg.icon}</span>
+                    <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0"><cfg.icon className="w-4 h-4" /></span>
                     <div className="min-w-0">
                       <p className="text-xs font-bold uppercase tracking-wide opacity-80 mb-0.5">{cfg.label}</p>
                       <p className="text-sm font-semibold leading-snug">{alert.title}</p>

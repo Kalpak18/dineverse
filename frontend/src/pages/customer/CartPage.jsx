@@ -11,6 +11,10 @@ import { fmtCurrency } from '../../utils/formatters';
 import PhoneInput from '../../components/PhoneInput';
 import { getCustomer } from '../../utils/customerAccount';
 import toast from 'react-hot-toast';
+import {
+  ShoppingCart, ClipboardList, ShoppingBag, Motorbike, UtensilsCrossed, Gift, Check, MapPin, PartyPopper, Coins,
+  CircleExclamationPoint as CircleAlert, TriangleExclamationPoint as AlertTriangle, BellRing, Lock, Zap, Medal, Tag,
+} from 'lucide-react';
 import QuantityControl from '../../components/QuantityControl';
 import { useT, localized } from '../../i18n';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
@@ -325,7 +329,7 @@ export default function CartPage() {
           setCouponApplied(false);
           setCouponInput('');
           setOfferPreview(null);
-          toast(err?.response?.data?.message || 'Coupon removed — no longer eligible', { icon: '⚠️' });
+          toast(err?.response?.data?.message || 'Coupon removed — no longer eligible');
         }
       }, 500);
       return () => clearTimeout(offerDebounce.current);
@@ -352,7 +356,7 @@ export default function CartPage() {
         const wasApplied = prevAutoOfferRef.current;
         const nowApplied = data?.applied ? data.offer_name : null;
         if (wasApplied && !nowApplied) {
-          toast(`Offer removed: "${wasApplied}" no longer eligible`, { icon: '⚠️', duration: 4000 });
+          toast(`Offer removed: "${wasApplied}" no longer eligible`, { duration: 4000 });
         }
         prevAutoOfferRef.current = nowApplied;
       } catch {
@@ -386,7 +390,7 @@ export default function CartPage() {
   useEffect(() => {
     if (!resendWhenOnline || net !== 'online' || loading || !items.length) return;
     setResendWhenOnline(false);
-    toast('Connection is back — sending your order…', { icon: '📶' });
+    toast('Connection is back — sending your order…');
     placeRef.current?.();
   }, [net, resendWhenOnline, loading, items.length]);
 
@@ -402,7 +406,7 @@ export default function CartPage() {
           <h1 className="m-title text-xl">{t('cart.title')}</h1>
         </div>
         <div className="text-center py-20 text-gray-400">
-          <div className="text-5xl mb-3">🛒</div>
+          <div className="w-16 h-16 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3"><ShoppingCart className="w-8 h-8" /></div>
           <p>Your cart is empty</p>
           <button onClick={() => navigate(`/cafe/${slug}/menu`)} className="btn-primary mt-4">
             Browse Menu
@@ -495,7 +499,7 @@ export default function CartPage() {
         if (!q) return;
         if (q.delivery_fee !== deliveryFee) {
           // Total on screen changed — let the customer see it before ordering
-          toast(`Delivery fee is ${c(q.delivery_fee)}${q.distance_km != null ? ` (${q.distance_km} km)` : ''}. Check the total and tap Place Order again.`, { icon: '🛵' });
+          toast(`Delivery fee is ${c(q.delivery_fee)}${q.distance_km != null ? ` (${q.distance_km} km)` : ''}. Check the total and tap Place Order again.`);
           return;
         }
       }
@@ -660,14 +664,14 @@ export default function CartPage() {
               onClick={() => navigate(`/cafe/${slug}/confirmation`)}
               className="flex items-center gap-1 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1.5 rounded-lg"
             >
-              📋 <span>{activeOrders.length} order{activeOrders.length !== 1 ? 's' : ''}</span>
+              <ClipboardList className="w-3.5 h-3.5" /><span>{activeOrders.length} order{activeOrders.length !== 1 ? 's' : ''}</span>
             </button>
           )}
         </div>
         {/* Ordering-for strip */}
         <div className="flex items-center justify-between px-4 py-2 bg-gray-50 border-t border-gray-100">
           <div className="flex items-center gap-1.5 text-xs text-gray-600">
-            <span>{session.order_type === 'takeaway' ? '🥡' : session.order_type === 'delivery' ? '🛵' : '🍽️'}</span>
+            {session.order_type === 'takeaway' ? <ShoppingBag className="w-3.5 h-3.5" /> : session.order_type === 'delivery' ? <Motorbike className="w-3.5 h-3.5" /> : <UtensilsCrossed className="w-3.5 h-3.5" />}
             <span className="font-medium">{session.table_number || session.order_type}</span>
             <span className="text-gray-400">·</span>
             <span className="text-gray-500">{session.customer_name}</span>
@@ -734,7 +738,7 @@ export default function CartPage() {
       {!account && growthCfg?.first_visit && (
         <button type="button" onClick={() => navigate(`/account?from=${slug}&mode=signup`)}
           className="mx-4 mt-4 w-[calc(100%-2rem)] text-left rounded-xl border border-green-200 bg-green-50 p-3.5 flex items-center gap-3">
-          <span className="text-2xl" aria-hidden="true">🎁</span>
+          <span className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><Gift className="w-5 h-5" /></span>
           <span className="flex-1 min-w-0">
             <span className="block font-bold text-green-800 text-sm">
               Get {growthCfg.first_visit.percent}% off your first visit here
@@ -749,7 +753,7 @@ export default function CartPage() {
       )}
       {account && perks?.first_visit && dv.firstVisit === 0 && Math.max(0, total - offerAmt) < perks.first_visit.min_bill && (
         <p className="mx-4 mt-4 rounded-xl border border-green-200 bg-green-50 px-3.5 py-3 text-sm text-green-800">
-          🎁 Add {c(perks.first_visit.min_bill - Math.max(0, total - offerAmt))} more to get <b>{perks.first_visit.percent}% off</b> your first visit here
+          <Gift className="w-4 h-4 inline-block align-[-3px] mr-1.5" />Add {c(perks.first_visit.min_bill - Math.max(0, total - offerAmt))} more to get <b>{perks.first_visit.percent}% off</b> your first visit here
         </p>
       )}
       {account && perks?.credits > 0 && (
@@ -777,7 +781,7 @@ export default function CartPage() {
                 {s.image_url ? (
                   <img src={s.image_url} alt={s.name} className="w-full h-14 object-cover rounded-lg mb-1.5" />
                 ) : (
-                  <div className="w-full h-14 bg-gray-100 rounded-lg mb-1.5 flex items-center justify-center text-2xl">🍽️</div>
+                  <div className="w-full h-14 bg-gray-100 rounded-lg mb-1.5 flex items-center justify-center text-gray-400"><UtensilsCrossed className="w-6 h-6" /></div>
                 )}
                 <p className="text-xs font-semibold text-gray-800 line-clamp-2 leading-tight">{s.name}</p>
                 <p className="text-xs text-brand-600 font-bold mt-0.5">{c(parseFloat(s.price))}</p>
@@ -835,7 +839,7 @@ export default function CartPage() {
       {isDelivery && (
         <div className="px-4 mt-4 space-y-3">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-lg">🛵</span>
+            <Motorbike className="w-5 h-5 text-gray-700" />
             <h3 className="font-semibold text-gray-800">Delivery Details</h3>
           </div>
           {deliveryEstMins > 0 && (
@@ -850,7 +854,7 @@ export default function CartPage() {
               <span>Min. order for delivery: {c(deliveryMinOrder)}</span>
               {total < deliveryMinOrder
                 ? <span className="font-bold">Add {c(deliveryMinOrder - total)} more</span>
-                : <span>✓ Met</span>}
+                : <span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" />Met</span>}
             </div>
           )}
           <button
@@ -859,7 +863,7 @@ export default function CartPage() {
             disabled={quoting}
             className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-brand-300 text-brand-700 text-sm font-semibold bg-brand-50 disabled:opacity-60"
           >
-            📍 {quoting ? 'Checking location…' : deliveryQuote?.source === 'gps' ? 'Using your current location ✓' : t('cart.useLocation')}
+            <MapPin className="w-4 h-4 flex-shrink-0" />{quoting ? 'Checking location…' : deliveryQuote?.source === 'gps' ? <>Using your current location <Check className="w-4 h-4" /></> : t('cart.useLocation')}
           </button>
           <input
             id="delivery-address"
@@ -1040,14 +1044,14 @@ export default function CartPage() {
 
           {offerPreview?.applied && offerAmt > 0 && (
             <div className="flex justify-between text-green-600 font-medium">
-              <span>🎉 {offerPreview.offer_name || 'Offer applied'}</span>
+              <span className="inline-flex items-center gap-1.5"><PartyPopper className="w-4 h-4" />{offerPreview.offer_name || 'Offer applied'}</span>
               <span>-{c(offerAmt)}</span>
             </div>
           )}
 
           {dv.firstVisit > 0 && (
             <div className="flex justify-between text-green-600 font-medium">
-              <span className="flex items-center gap-1">🎁 First visit {perks.first_visit.percent}% off
+              <span className="flex items-center gap-1"><Gift className="w-4 h-4" />First visit {perks.first_visit.percent}% off
                 <span className="text-[10px] bg-green-50 text-green-700 rounded px-1">DineVerse</span></span>
               <span>-{c(dv.firstVisit)}</span>
             </div>
@@ -1055,7 +1059,7 @@ export default function CartPage() {
 
           {dv.credits > 0 && (
             <div className="flex justify-between text-green-600 font-medium">
-              <span>💰 DineVerse credits</span>
+              <span className="inline-flex items-center gap-1.5"><Coins className="w-4 h-4" />DineVerse credits</span>
               <span>-{c(dv.credits)}</span>
             </div>
           )}
@@ -1069,7 +1073,7 @@ export default function CartPage() {
 
           {isDelivery && (
             <div className="flex justify-between text-gray-600">
-              <span>🛵 Delivery fee</span>
+              <span className="inline-flex items-center gap-1.5"><Motorbike className="w-4 h-4" />Delivery fee</span>
               <span>
                 {deliveryQuote?.distance_km != null && <span className="text-xs text-gray-400 mr-1">{deliveryQuote.distance_km} km ·</span>}
                 {deliveryFee > 0 ? c(deliveryFee) : 'Free'}
@@ -1128,12 +1132,12 @@ export default function CartPage() {
         <div className="max-w-2xl mx-auto space-y-2">
           {!cafeOpen && (
             <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700 font-medium">
-              🔴 This café is currently closed — orders cannot be placed right now.
+              <CircleAlert className="w-4 h-4 flex-shrink-0" />This café is currently closed — orders cannot be placed right now.
             </div>
           )}
           {orderError && (
             <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700 space-y-2">
-              <p>⚠️ {orderError}</p>
+              <p className="flex items-start gap-1.5"><AlertTriangle className="w-4 h-4 flex-shrink-0" /><span>{orderError}</span></p>
               <div className="flex items-center gap-3">
                 {soldOut.length > 0 ? (
                   <button
@@ -1197,8 +1201,8 @@ export default function CartPage() {
             <div className="h-1 bg-brand-500 rounded-t-2xl" />
             <div className="p-5 space-y-4">
               <div className="text-center">
-                <div className="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <span className="text-2xl">🍽️</span>
+                <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <UtensilsCrossed className="w-6 h-6" />
                 </div>
                 <h3 className="font-bold text-gray-900 text-lg">New Order?</h3>
                 <p className="text-sm text-gray-500 mt-1">
@@ -1211,19 +1215,19 @@ export default function CartPage() {
                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">Order Type</label>
                 <div className="flex rounded-xl border border-gray-200 overflow-hidden">
                   {[
-                    { key: 'dine-in',  label: '🍽️ Dine In' },
-                    { key: 'takeaway', label: '🥡 Takeaway' },
-                    { key: 'delivery', label: '🛵 Delivery' },
-                  ].map(({ key, label }) => (
+                    { key: 'dine-in',  label: 'Dine In', Icon: UtensilsCrossed },
+                    { key: 'takeaway', label: 'Takeaway', Icon: ShoppingBag },
+                    { key: 'delivery', label: 'Delivery', Icon: Motorbike },
+                  ].map(({ key, label, Icon }) => (
                     <button
                       key={key}
                       type="button"
                       onClick={() => setTableForm((f) => ({ ...f, order_type: key, table_number: '' }))}
-                      className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
+                      className={`flex-1 py-2.5 px-1 inline-flex items-center justify-center gap-1.5 text-sm font-medium transition-colors ${
                         tableForm.order_type === key ? 'bg-brand-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
                       }`}
                     >
-                      {label}
+                      <Icon className="w-4 h-4 flex-shrink-0" />{label}
                     </button>
                   ))}
                 </div>
@@ -1330,8 +1334,8 @@ export default function CartPage() {
 
             <div className="p-5 space-y-4">
               <div className="text-center">
-                <div className="w-14 h-14 bg-brand-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <span className="text-2xl">🔔</span>
+                <div className="w-14 h-14 bg-brand-50 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <BellRing className="w-7 h-7" />
                 </div>
                 <h3 className="font-bold text-gray-900 text-lg">Confirm Your Order?</h3>
                 <p className="text-sm text-gray-500 mt-2 leading-relaxed">
@@ -1350,7 +1354,7 @@ export default function CartPage() {
 
               {session.cafe_name && (
                 <div className="flex items-center justify-center gap-2 bg-green-50 border border-green-200 rounded-xl px-4 py-2.5">
-                  <span className="text-green-600 text-lg">🔒</span>
+                  <Lock className="w-5 h-5 text-green-600 flex-shrink-0" />
                   <div className="text-center">
                     <p className="text-xs text-green-700">Payment goes to</p>
                     <p className="text-sm font-bold text-green-900">{session.cafe_name}</p>
@@ -1478,7 +1482,7 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
         <div className={`flex items-center gap-2 rounded-xl px-4 py-3 border-2 mb-3 ${
           appliedFundedBy === 'platform' ? 'bg-purple-50 border-purple-300' : 'bg-green-50 border-green-300'
         }`}>
-          <span className="text-xl">{appliedFundedBy === 'platform' ? '⚡' : '✓'}</span>
+          {appliedFundedBy === 'platform' ? <Zap className="w-5 h-5 text-purple-600 flex-shrink-0" /> : <Check className="w-5 h-5 text-green-600 flex-shrink-0" />}
           <div className="flex-1 min-w-0">
             <p className={`text-sm font-bold truncate ${appliedFundedBy === 'platform' ? 'text-purple-800' : 'text-green-800'}`}>
               {appliedName} {couponApplied && appliedCode ? `· ${appliedCode}` : ''}
@@ -1495,7 +1499,7 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
       {visibleOffers.length === 0 && comboCount === 0 ? null : (
         <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
           <div className="px-4 py-3 bg-gradient-to-r from-brand-50 via-brand-100 to-brand-50 border-b border-gray-100 flex items-center justify-between">
-            <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5">🎉 Offers for you</h3>
+            <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5"><PartyPopper className="w-4 h-4 text-brand-600" />Offers for you</h3>
             <span className="text-[10px] font-bold uppercase tracking-wide text-brand-600">
               {visibleOffers.length}{comboCount > 0 ? ` + ${comboCount} combos` : ''}
             </span>
@@ -1514,7 +1518,7 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
                   <div className={`flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-lg ${
                     platform ? 'bg-purple-100 text-purple-600' : 'bg-brand-100 text-brand-600'
                   }`}>
-                    {platform ? '⚡' : (o.offer_type === 'first_order' ? '🥇' : o.offer_type === 'bogo' ? '🎁' : '🏷️')}
+                    {platform ? <Zap className="w-5 h-5" /> : (o.offer_type === 'first_order' ? <Medal className="w-5 h-5" /> : o.offer_type === 'bogo' ? <Gift className="w-5 h-5" /> : <Tag className="w-5 h-5" />)}
                   </div>
 
                   <div className="flex-1 min-w-0">
@@ -1537,11 +1541,11 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
                     {/* Status row */}
                     <div className="mt-1.5 text-[11px]">
                       {applied ? (
-                        <span className="text-green-700 font-bold">✓ Applied</span>
+                        <span className="text-green-700 font-bold inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" />Applied</span>
                       ) : !eligible ? (
                         <div>
                           <div className="flex items-center gap-1 text-amber-700 font-medium mb-1">
-                            🔒 Add {c(need)} more to unlock
+                            <Lock className="w-3.5 h-3.5" />Add {c(need)} more to unlock
                           </div>
                           <div className="w-full bg-amber-100 rounded-full h-1.5">
                             <div
@@ -1587,7 +1591,7 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
             {comboCount > 0 && (
               <div className="px-4 py-3 bg-gray-50 text-center">
                 <p className="text-xs text-gray-500">
-                  🎁 {comboCount} combo deal{comboCount !== 1 ? 's' : ''} available — see them in the menu
+                  <Gift className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" />{comboCount} combo deal{comboCount !== 1 ? 's' : ''} available — see them in the menu
                 </p>
               </div>
             )}

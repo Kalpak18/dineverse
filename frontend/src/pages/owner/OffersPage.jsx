@@ -3,6 +3,7 @@ import { getOffers, createOffer, updateOffer, deleteOffer, getMenuItems } from '
 import { fmtCurrency, currencySymbol } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
+import { Gift, Pencil, Sparkles, Tag, Target, Trash2, Wallet } from 'lucide-react';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -325,8 +326,8 @@ function OfferBadge({ offer }) {
   return (
     <div className={`card p-4 flex items-start justify-between gap-4 ${!offer.is_active ? 'opacity-50' : ''}`}>
       <div className="flex items-start gap-3">
-        <div className="w-12 h-12 rounded-xl bg-orange-100 flex items-center justify-center text-xl flex-shrink-0">
-          {offer.offer_type === 'percentage' ? '🏷️' : offer.offer_type === 'fixed' ? '💰' : offer.offer_type === 'bogo' ? '🎯' : offer.offer_type === 'first_order' ? '🌟' : '🎁'}
+        <div className="w-12 h-12 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center flex-shrink-0">
+          {offer.offer_type === 'percentage' ? <Tag className="w-6 h-6" /> : offer.offer_type === 'fixed' ? <Wallet className="w-6 h-6" /> : offer.offer_type === 'bogo' ? <Target className="w-6 h-6" /> : offer.offer_type === 'first_order' ? <Sparkles className="w-6 h-6" /> : <Gift className="w-6 h-6" />}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -375,12 +376,14 @@ function OfferBadge({ offer }) {
           onClick={() => offer._onEdit(offer)}
           className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors text-sm"
           title="Edit"
-        >✏️</button>
+          aria-label="Edit"
+        ><Pencil className="w-4 h-4" /></button>
         <button
           onClick={() => offer._onDelete(offer.id)}
           className="p-2 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors text-sm"
           title="Delete"
-        >🗑️</button>
+          aria-label="Delete"
+        ><Trash2 className="w-4 h-4" /></button>
       </div>
     </div>
   );
@@ -496,7 +499,7 @@ export default function OffersPage() {
 
       {offers.length === 0 && !showForm ? (
         <div className="card text-center py-16 text-gray-400">
-          <p className="text-4xl mb-3">🏷️</p>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Tag className="w-6 h-6" /></div>
           <p className="font-medium text-gray-700">No offers yet</p>
           <p className="text-sm mt-1">Create your first discount or combo deal to attract more customers</p>
           <button onClick={() => setShowForm(true)} className="btn-primary mt-4">Create First Offer</button>

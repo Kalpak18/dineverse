@@ -6,32 +6,33 @@
  * The owner can never trigger this (it's customer-side only).
  */
 import { useState, useEffect } from 'react';
+import { UtensilsCrossed, ShoppingCart, ClipboardList, BellRing, MessageCircle } from 'lucide-react';
 
 const TOUR_KEY = 'dineverse_customer_tour_done';
 
 const STEPS = [
   {
-    icon: '🍽️',
+    icon: UtensilsCrossed,
     title: 'Browse the Menu',
     body: 'Scroll through categories and tap any item to see its details. Veg items have a green dot, non-veg have red.',
   },
   {
-    icon: '🛒',
+    icon: ShoppingCart,
     title: 'Add to Cart',
     body: 'Tap + to add items. Your cart total appears at the bottom of the screen — tap it to review before placing.',
   },
   {
-    icon: '📋',
+    icon: ClipboardList,
     title: 'Place Your Order',
     body: 'Enter your name and table number (or choose Takeaway), then confirm. You\'ll get a live order token.',
   },
   {
-    icon: '🔔',
+    icon: BellRing,
     title: 'Track in Real-Time',
     body: 'Watch your order move from Pending → Preparing → Ready. You\'ll be notified the moment it\'s done.',
   },
   {
-    icon: '💬',
+    icon: MessageCircle,
     title: 'Chat with the Café',
     body: 'Need to add a special request or ask something? Open the chat on your order page and the café will respond.',
   },
@@ -87,8 +88,8 @@ export default function CustomerTour() {
 
         {/* Content */}
         <div className="px-6 pt-6 pb-4 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-orange-50 flex items-center justify-center text-4xl mx-auto mb-4">
-            {current.icon}
+          <div className="w-16 h-16 rounded-2xl bg-orange-50 text-brand-600 flex items-center justify-center mx-auto mb-4">
+            <current.icon className="w-8 h-8" />
           </div>
           <h2 className="text-lg font-bold text-gray-900 mb-2">{current.title}</h2>
           <p className="text-sm text-gray-500 leading-relaxed">{current.body}</p>
@@ -123,7 +124,7 @@ export default function CustomerTour() {
             onClick={next}
             className="flex-1 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold transition-colors"
           >
-            {isLast ? "Let's Order! 🚀" : 'Next →'}
+            {isLast ? "Let's Order!" : 'Next →'}
           </button>
         </div>
 

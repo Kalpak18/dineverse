@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { riderGetEarnings, riderGetHistory } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { getApiError } from '../../utils/apiError';
+import { Scooter, Star, PartyPopper, Wrench, CreditCard, Wallet, Package, User } from 'lucide-react';
 
 const fmt = (n) => `₹${Number(n || 0).toFixed(0)}`;
 const fmtDec = (n) => `₹${Number(n || 0).toFixed(2)}`;
@@ -21,13 +22,14 @@ function StatCard({ label, value, sub, accent = false }) {
 function EarningsLedgerRow({ entry }) {
   const sign = entry.amount >= 0 ? '+' : '';
   const isPositive = entry.amount >= 0;
+  const TypeIcon = entry.type === 'delivery_fee' ? Scooter :
+    entry.type === 'tip' ? Star :
+    entry.type === 'bonus' ? PartyPopper :
+    entry.type === 'adjustment' ? Wrench : CreditCard;
   return (
     <div className="flex items-center gap-3 py-3.5 border-b border-gray-50 last:border-0">
-      <div className={`w-9 h-9 rounded-full flex items-center justify-center text-base flex-shrink-0 ${isPositive ? 'bg-green-50' : 'bg-red-50'}`}>
-        {entry.type === 'delivery_fee' ? '🛵' :
-         entry.type === 'tip' ? '⭐' :
-         entry.type === 'bonus' ? '🎉' :
-         entry.type === 'adjustment' ? '🔧' : '💳'}
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${isPositive ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
+        <TypeIcon className="w-4 h-4" />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-gray-800 truncate">
@@ -176,7 +178,7 @@ export default function RiderEarningsPage() {
 
                 {/* Main stat */}
                 <div className="bg-orange-500 rounded-3xl p-6 text-white mb-4 relative overflow-hidden">
-                  <div className="absolute right-4 top-3 text-6xl opacity-10">💰</div>
+                  <Wallet className="absolute right-4 top-3 w-16 h-16 opacity-10" />
                   <p className="text-orange-100 text-sm font-semibold mb-1">{PERIOD_LABELS[period]}</p>
                   <p className="text-4xl font-black">{fmt(curr.earned)}</p>
                   <p className="text-orange-100 text-sm mt-1">{curr.deliveries ?? 0} deliveries</p>
@@ -193,7 +195,7 @@ export default function RiderEarningsPage() {
                   <h2 className="text-sm font-bold text-gray-600 uppercase tracking-wider mb-3">Recent transactions</h2>
                   {ledger.length === 0 ? (
                     <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center">
-                      <div className="text-4xl mb-3">💳</div>
+                      <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center"><CreditCard className="w-6 h-6" /></div>
                       <p className="text-sm font-semibold text-gray-500">No transactions yet</p>
                       <p className="text-xs text-gray-400 mt-1">Complete deliveries to see your earnings here</p>
                     </div>
@@ -217,7 +219,7 @@ export default function RiderEarningsPage() {
               </div>
             ) : history.length === 0 ? (
               <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center mt-2">
-                <div className="text-4xl mb-3">📦</div>
+                <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center"><Package className="w-6 h-6" /></div>
                 <p className="text-sm font-semibold text-gray-500">No delivery history yet</p>
                 <p className="text-xs text-gray-400 mt-1">Your completed deliveries will appear here</p>
               </div>
@@ -245,13 +247,13 @@ export default function RiderEarningsPage() {
       {/* Bottom nav */}
       <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex z-30 safe-area-inset-bottom">
         {[
-          { to: '/rider/jobs',     icon: '📦', label: 'Jobs'     },
-          { to: '/rider/earnings', icon: '💰', label: 'Earnings', active: true },
-          { to: '/rider/profile',  icon: '👤', label: 'Profile'  },
-        ].map(({ to, icon, label, active }) => (
+          { to: '/rider/jobs',     icon: Package, label: 'Jobs'     },
+          { to: '/rider/earnings', icon: Wallet, label: 'Earnings', active: true },
+          { to: '/rider/profile',  icon: User, label: 'Profile'  },
+        ].map(({ to, icon: NavIcon, label, active }) => (
           <Link key={to} to={to}
             className={`flex-1 flex flex-col items-center gap-1 py-3 text-[10px] font-bold transition-colors ${active ? 'text-orange-500' : 'text-gray-400 hover:text-gray-600'}`}>
-            <span className="text-xl leading-none">{icon}</span>
+            <NavIcon className="w-5 h-5" />
             {label}
           </Link>
         ))}

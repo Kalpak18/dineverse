@@ -51,9 +51,9 @@ test('bar phone: Bar station shows only drinks and a tap ticks the drink', async
   await page.goto('/owner/kitchen');
   await page.getByRole('combobox', { name: 'Kitchen station' }).selectOption({ label: 'Bar' });
   await page.getByRole('group', { name: 'Kitchen view' }).getByText('Lanes', { exact: true }).click();
-  // ticket rows start with the ✓ box; the summary chips at the top don't
-  await expect(page.getByRole('button', { name: /^✓ 1× .*Chicken Biryani/ }).filter({ visible: true }).first()).toBeDisabled();
-  const coffee = page.getByRole('button', { name: /^✓ 1× .*Cold Coffee/ }).filter({ visible: true }).first();
+  // ticket rows are list buttons with a tick box; the summary chips at the top are not
+  await expect(page.locator('li > button').filter({ hasText: 'Chicken Biryani' }).filter({ visible: true }).first()).toBeDisabled();
+  const coffee = page.locator('li > button[aria-pressed]').filter({ hasText: 'Cold Coffee' }).filter({ visible: true }).first();
   await expect(coffee).toHaveAttribute('aria-pressed', 'false');
   await coffee.click();
   await expect.poll(async () => (await q(`SELECT item_status FROM order_items WHERE order_id = $1 AND item_name = 'Cold Coffee'`, [order.id]))[0].item_status)

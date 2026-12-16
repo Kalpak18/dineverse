@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Hand, Receipt, Smartphone } from 'lucide-react';
 import { getServiceRequests, ackServiceRequest, confirmPaidClaim } from '../services/api';
 import { useSocketIO, playNotificationSound } from '../hooks/useSocketIO';
 import { useLatestRequest } from '../hooks/useLatestRequest';
@@ -13,9 +14,9 @@ import { announceRequest } from '../utils/voiceAlerts';
 // Orders screens), plus "I've paid by UPI" claims for the till to confirm.
 // Renders nothing when there are no open requests.
 const TYPE = {
-  waiter: { icon: '🙋', label: 'Calling a waiter' },
-  bill:   { icon: '🧾', label: 'Wants the bill' },
-  paid:   { icon: '📲', label: 'Says paid by UPI' },
+  waiter: { icon: Hand,       label: 'Calling a waiter' },
+  bill:   { icon: Receipt,    label: 'Wants the bill' },
+  paid:   { icon: Smartphone, label: 'Says paid by UPI' },
 };
 
 const minsAgo = (ts) => Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 60000));
@@ -92,7 +93,18 @@ export default function ServiceRequestsPanel({ dark = false }) {
       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
         {requests.map((r) => (
           <li key={r.id} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${r.type === 'paid' ? 'sm:col-span-2 border-2 border-green-500' : ''} ${dark ? 'bg-gray-900' : 'bg-white shadow-sm'}`}>
-            <span className="text-2xl" aria-hidden="true">{TYPE[r.type]?.icon}</span>
+            {(() => {
+              const ReqIcon = TYPE[r.type]?.icon;
+              if (!ReqIcon) return null;
+              const tint = r.type === 'paid'
+                ? (dark ? 'bg-green-500/15 text-green-400' : 'bg-green-100 text-green-700')
+                : (dark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-100 text-amber-700');
+              return (
+                <span className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${tint}`} aria-hidden="true">
+                  <ReqIcon className="w-5 h-5" />
+                </span>
+              );
+            })()}
             <div className="min-w-0 flex-1">
               <p className={`font-black truncate ${dark ? 'text-white' : 'text-gray-900'}`}>{where(r)}</p>
               {r.type === 'paid' && (

@@ -18,13 +18,17 @@ import { pushNotification } from '../../utils/customerNotifications';
 import { useT } from '../../i18n';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { getCustomer } from '../../utils/customerAccount';
+import {
+  Hourglass, CircleCheck, CircleX, UtensilsCrossed, Clock, SearchX, CircleExclamationPoint as CircleAlert, TriangleExclamationPoint as AlertTriangle,
+  Motorbike, Gift, ShoppingBag, Check, CalendarDays, MapPin, X,
+} from 'lucide-react';
 
 const RESERVATION_STATUS = {
-  pending:   { label: 'Pending Confirmation', color: 'bg-yellow-100 text-yellow-800', icon: '⏳' },
-  confirmed: { label: 'Confirmed!',           color: 'bg-green-100 text-green-800',  icon: '✅' },
-  cancelled: { label: 'Cancelled',            color: 'bg-red-100 text-red-800',      icon: '❌' },
-  completed: { label: 'Completed',            color: 'bg-gray-100 text-gray-600',    icon: '🍽️' },
-  no_show:   { label: 'Expired / No-show',    color: 'bg-gray-100 text-gray-500',    icon: '🕐' },
+  pending:   { label: 'Pending Confirmation', color: 'bg-yellow-100 text-yellow-800', icon: Hourglass },
+  confirmed: { label: 'Confirmed!',           color: 'bg-green-100 text-green-800',  icon: CircleCheck },
+  cancelled: { label: 'Cancelled',            color: 'bg-red-100 text-red-800',      icon: CircleX },
+  completed: { label: 'Completed',            color: 'bg-gray-100 text-gray-600',    icon: UtensilsCrossed },
+  no_show:   { label: 'Expired / No-show',    color: 'bg-gray-100 text-gray-500',    icon: Clock },
 };
 
 function parseNameStyle(raw) {
@@ -314,8 +318,8 @@ export default function CafeEntry() {
       upsertReservation(slug, updated);
       setMyBookings(loadReservations(slug));
       if (updated.status === 'confirmed') {
-        toast.success('Your table reservation has been confirmed! ✅', { duration: 6000 });
-        pushNotification(slug, { title: 'Reservation Confirmed ✅', body: `Your table is confirmed for ${updated.reserved_time ? updated.reserved_time.slice(0, 5) : 'your slot'}.`, type: 'reservation' });
+        toast.success('Your table reservation has been confirmed!', { duration: 6000 });
+        pushNotification(slug, { title: 'Reservation Confirmed', body: `Your table is confirmed for ${updated.reserved_time ? updated.reserved_time.slice(0, 5) : 'your slot'}.`, type: 'reservation' });
       } else if (updated.status === 'cancelled') {
         toast.error('Your reservation was cancelled by the café.', { duration: 6000 });
         pushNotification(slug, { title: 'Reservation Cancelled', body: 'Your table reservation was cancelled by the café.', type: 'reservation' });
@@ -332,9 +336,9 @@ export default function CafeEntry() {
       const { entry, table_number } = data;
       if (entry && entry.id) {
         upsertWaitlist(slug, { ...entry, status: 'seated', notified_at: new Date().toISOString() });
-        toast.success(`🎉 Your table is ready! ${table_number ? `Seat: ${table_number}` : ''}`, { duration: 8000 });
+        toast.success(`Your table is ready! ${table_number ? `Seat: ${table_number}` : ''}`, { duration: 8000 });
         pushNotification(slug, {
-          title: '🎉 Your Table is Ready!',
+          title: 'Your Table is Ready!',
           body: table_number ? `Please proceed to ${table_number}` : 'Please check in at the counter.',
           type: 'waitlist'
         });
@@ -471,7 +475,7 @@ export default function CafeEntry() {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
         <div className="text-center">
-          <div className="text-6xl mb-4">😕</div>
+          <div className="w-16 h-16 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center mx-auto mb-4"><SearchX className="w-8 h-8" /></div>
           <h1 className="text-2xl font-bold text-gray-800">Café not found</h1>
           <p className="text-gray-500 mt-2">This café link may be invalid or inactive.</p>
         </div>
@@ -498,7 +502,7 @@ export default function CafeEntry() {
           if (!status.isOpen) {
             return (
               <div className="mb-5 bg-red-50 border border-red-200 rounded-2xl px-4 py-4 text-center">
-                <p className="text-red-700 font-semibold text-sm">🔴 {status.reason}</p>
+                <p className="text-red-700 font-semibold text-sm inline-flex items-center justify-center gap-1.5"><CircleAlert className="w-4 h-4 flex-shrink-0" />{status.reason}</p>
                 {todayHours && <p className="text-red-500 text-xs mt-1">Today's hours: {todayHours}</p>}
                 <p className="text-red-400 text-xs mt-0.5">You can browse the menu but cannot place orders right now.</p>
               </div>
@@ -507,14 +511,14 @@ export default function CafeEntry() {
           if (status.closingSoon) {
             return (
               <div className="mb-5 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-center">
-                <p className="text-amber-700 font-semibold text-sm">⚠️ {status.reason}</p>
+                <p className="text-amber-700 font-semibold text-sm inline-flex items-center justify-center gap-1.5"><AlertTriangle className="w-4 h-4 flex-shrink-0" />{status.reason}</p>
               </div>
             );
           }
           if (todayHours) {
             return (
               <div className="mb-5 bg-green-50 border border-green-200 rounded-2xl px-4 py-2.5 text-center">
-                <p className="text-green-700 text-xs font-medium">🟢 Open today: {todayHours}</p>
+                <p className="text-green-700 text-xs font-medium inline-flex items-center justify-center gap-1.5"><span className="w-2 h-2 rounded-full bg-green-500 flex-shrink-0" />Open today: {todayHours}</p>
               </div>
             );
           }
@@ -534,7 +538,7 @@ export default function CafeEntry() {
           {cafe.description && <p className="m-muted text-sm mt-1.5">{cafe.description}</p>}
           {cafe.delivery_enabled && (
             <div className="inline-flex items-center gap-1.5 mt-2 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium px-3 py-1 rounded-full">
-              <span>🛵</span>
+              <Motorbike className="w-3.5 h-3.5 flex-shrink-0" />
               <span>Delivery available{cafe.delivery_est_mins ? ` · Est. ${cafe.delivery_est_mins} min` : ''}</span>
             </div>
           )}
@@ -544,7 +548,7 @@ export default function CafeEntry() {
         {!getCustomer() && cafe?.growth?.first_visit && (
           <Link to={`/account?from=${slug}&mode=signup`}
             className="mb-3 flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3">
-            <span className="text-2xl" aria-hidden="true">🎁</span>
+            <span className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><Gift className="w-5 h-5" /></span>
             <span className="flex-1 min-w-0 text-sm text-green-800">
               <b>{cafe.growth.first_visit.percent}% off your first visit</b> here with a free DineVerse account
               {cafe.growth.cashback ? <span className="block text-xs text-green-700">+ {cafe.growth.cashback.percent}% back as credits on every order</span> : null}
@@ -566,19 +570,19 @@ export default function CafeEntry() {
               <p className="label">{t('entry.orderType')}</p>
               <div className="flex rounded-xl border border-gray-200 overflow-hidden">
                 {[
-                  { key: 'dine-in',  label: `🍽️ ${t('entry.dineIn')}`  },
-                  { key: 'takeaway', label: `🥡 ${t('entry.takeaway')}` },
-                  ...(cafe?.delivery_enabled ? [{ key: 'delivery', label: `🛵 ${t('entry.delivery')}` }] : []),
-                ].map(({ key, label }) => (
+                  { key: 'dine-in',  label: t('entry.dineIn'), Icon: UtensilsCrossed },
+                  { key: 'takeaway', label: t('entry.takeaway'), Icon: ShoppingBag },
+                  ...(cafe?.delivery_enabled ? [{ key: 'delivery', label: t('entry.delivery'), Icon: Motorbike }] : []),
+                ].map(({ key, label, Icon }) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => setForm({ ...form, order_type: key })}
-                    className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex-1 py-2.5 px-1 inline-flex items-center justify-center gap-1.5 text-sm font-medium transition-colors ${
                       form.order_type === key ? 'm-accent-bg' : 'bg-white text-gray-600 hover:bg-gray-50'
                     }`}
                   >
-                    {label}
+                    <Icon className="w-4 h-4 flex-shrink-0" />{label}
                   </button>
                 ))}
               </div>
@@ -620,7 +624,7 @@ export default function CafeEntry() {
               {errors.customer_phone && <p className="text-red-500 text-xs mt-1">{errors.customer_phone}</p>}
               {reservationHint && (
                 <div className="mt-2 flex items-start gap-2 bg-green-50 border border-green-200 rounded-xl px-3 py-2.5">
-                  <span className="text-green-500 text-base leading-none mt-0.5">✓</span>
+                  <Check className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
                   <div className="text-xs text-green-800 leading-relaxed">
                     <p className="font-semibold">Reservation found for today!</p>
                     <p>
@@ -638,7 +642,7 @@ export default function CafeEntry() {
             {form.order_type === 'dine-in' && form.table_token ? (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-green-700">{t('entry.tableScanned')}</p>
+                  <p className="text-xs font-semibold text-green-700 inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" />{t('entry.tableScanned')}</p>
                   <p className="font-bold text-gray-900 truncate">{form.table_number}</p>
                 </div>
                 <button type="button"
@@ -674,7 +678,7 @@ export default function CafeEntry() {
 
             {form.order_type === 'delivery' && (
               <div className="text-xs bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 space-y-0.5">
-                <p className="font-semibold text-blue-800">🛵 Delivery to your address</p>
+                <p className="font-semibold text-blue-800 inline-flex items-center gap-1.5"><Motorbike className="w-3.5 h-3.5" />Delivery to your address</p>
                 {cafe?.delivery_fee_base > 0
                   ? <p className="text-blue-600">Delivery fee: {fmtCurrency(cafe.delivery_fee_base, cafe?.currency)}</p>
                   : <p className="text-blue-600">Free delivery!</p>
@@ -698,17 +702,17 @@ export default function CafeEntry() {
         {/* Book a Table */}
         <button
           onClick={() => setShowReserve(true)}
-          className="w-full mt-4 py-3 m-radius-sm border-2 m-accent-border m-accent font-semibold text-sm transition-colors"
+          className="w-full mt-4 py-3 m-radius-sm border-2 m-accent-border m-accent font-semibold text-sm transition-colors inline-flex items-center justify-center gap-1.5"
         >
-          {t('entry.bookTable')}
+          <CalendarDays className="w-4 h-4" />{t('entry.bookTable')}
         </button>
 
         {/* Join Waitlist */}
         <button
           onClick={() => setShowWaitlist(true)}
-          className="w-full mt-2 py-3 m-radius-sm border m-line m-muted font-medium text-sm transition-colors"
+          className="w-full mt-2 py-3 m-radius-sm border m-line m-muted font-medium text-sm transition-colors inline-flex items-center justify-center gap-1.5"
         >
-          {t('entry.joinWaitlist')}
+          <Clock className="w-4 h-4" />{t('entry.joinWaitlist')}
         </button>
 
         {/* My Bookings — live status tracker */}
@@ -725,8 +729,8 @@ export default function CafeEntry() {
                 <div key={r.id} className="rounded-xl border border-gray-200 bg-white p-3 flex items-start justify-between gap-3 shadow-sm">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cfg.color}`}>
-                        {cfg.icon} {cfg.label}
+                      <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${cfg.color}`}>
+                        <cfg.icon className="w-3.5 h-3.5" />{cfg.label}
                       </span>
                     </div>
                     <p className="text-sm font-medium text-gray-800">{r.customer_name}</p>
@@ -734,8 +738,8 @@ export default function CafeEntry() {
                       {dateStr} at {timeStr} · {r.party_size} {r.party_size === 1 ? 'person' : 'people'}
                     </p>
                     {(r.area_name || r.table_label) && (
-                      <p className="text-xs text-brand-600 font-medium mt-0.5">
-                        📍 {[r.area_name, r.table_label ? `Table ${r.table_label}` : null].filter(Boolean).join(' · ')}
+                      <p className="text-xs text-brand-600 font-medium mt-0.5 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 flex-shrink-0" />{[r.area_name, r.table_label ? `Table ${r.table_label}` : null].filter(Boolean).join(' · ')}
                       </p>
                     )}
                     {r.status === 'confirmed' && (
@@ -764,7 +768,7 @@ export default function CafeEntry() {
         {/* Address + map link */}
         {(cafe.address || cafe.city) && (
           <div className="text-center mt-4 space-y-0.5">
-            {cafe.address && <p className="text-xs text-gray-400">📍 {cafe.address}</p>}
+            {cafe.address && <p className="text-xs text-gray-400 inline-flex items-center justify-center gap-1"><MapPin className="w-3.5 h-3.5 flex-shrink-0" />{cafe.address}</p>}
             {cafe.address_line2 && <p className="text-xs text-gray-400">{cafe.address_line2}</p>}
             {(cafe.city || cafe.state || cafe.pincode) && (
               <p className="text-xs text-gray-400">
@@ -909,7 +913,7 @@ function ReservationModal({ slug, cafeName, onClose, onBooked }) {
       <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl overflow-y-auto max-h-[92dvh]">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h3 className="font-bold text-gray-900">Book a Table</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
+          <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600 w-9 h-9 -mr-2 flex items-center justify-center"><X className="w-5 h-5" /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4">
@@ -947,7 +951,7 @@ function ReservationModal({ slug, cafeName, onClose, onBooked }) {
               <label className="label">
                 Choose a Table
                 <span className="text-gray-400 font-normal text-xs ml-1">
-                  {loadingTables ? '— checking...' : '— 🔴 reserved for this slot'}
+                  {loadingTables ? '— checking...' : <>— <span className="inline-block w-2 h-2 rounded-full bg-red-500 align-middle" /> reserved for this slot</>}
                 </span>
               </label>
 
@@ -1060,9 +1064,9 @@ function WaitlistModal({ slug, cafeName, onClose }) {
       setAssignedTable(tbl);
       upsertWaitlist(slug, { ...entry, status: 'seated' });
       const msg = tbl ? `Your table is ready! Please go to ${tbl}.` : 'Your table is ready! Please proceed to the counter.';
-      toast.success(msg, { duration: 10000, icon: '🪑' });
+      toast.success(msg, { duration: 10000 });
       pushNotification(slug, {
-        title: tbl ? `Table ${tbl} is ready! 🪑` : 'Your table is ready! 🪑',
+        title: tbl ? `Table ${tbl} is ready!` : 'Your table is ready!',
         body: tbl ? `Please proceed to table ${tbl}.` : 'Please come to the counter.',
         type: 'waitlist',
       });
@@ -1072,9 +1076,9 @@ function WaitlistModal({ slug, cafeName, onClose }) {
     socket.on('waitlist_position_update', ({ position }) => {
       setJoined((prev) => prev ? { ...prev, position } : prev);
       if (position === 1) {
-        toast('You\'re next! 🎉 Get ready.', { icon: '⏰', duration: 5000 });
+        toast('You\'re next! Get ready.', { duration: 5000 });
         pushNotification(slug, {
-          title: "You're next on the waitlist! ⏰",
+          title: "You're next on the waitlist!",
           body: `You are now #1 in line at ${cafeName}.`,
           type: 'waitlist',
         });
@@ -1135,14 +1139,14 @@ function WaitlistModal({ slug, cafeName, onClose }) {
       <div className="bg-white rounded-2xl w-full max-w-xs shadow-xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h3 className="font-bold text-gray-900">Join Waitlist</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
+          <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600 w-9 h-9 -mr-2 flex items-center justify-center"><X className="w-5 h-5" /></button>
         </div>
 
         {joined ? (
           <div className="px-5 py-6 text-center space-y-3">
             {called ? (
               <>
-                <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto text-3xl">🍽️</div>
+                <div className="w-14 h-14 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto"><UtensilsCrossed className="w-7 h-7" /></div>
                 <p className="font-bold text-green-700 text-lg">Your table is ready!</p>
                 {assignedTable ? (
                   <p className="text-sm text-gray-700 font-medium">Please go to <strong className="text-green-700">{assignedTable}</strong> at <strong>{cafeName}</strong>.</p>
@@ -1152,7 +1156,7 @@ function WaitlistModal({ slug, cafeName, onClose }) {
               </>
             ) : (
               <>
-                <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto text-3xl">🕐</div>
+                <div className="w-14 h-14 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto"><Clock className="w-7 h-7" /></div>
                 <p className="font-bold text-gray-900">You're on the waitlist!</p>
                 <p className="text-sm text-gray-500">
                   You are <strong className="text-brand-600">#{joined.position}</strong> in line at <strong>{cafeName}</strong>.

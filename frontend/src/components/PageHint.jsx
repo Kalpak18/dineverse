@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, isValidElement } from 'react';
+import { Lightbulb } from 'lucide-react';
 
 /**
  * "How to use this page" tips.
@@ -9,7 +10,8 @@ import { useState } from 'react';
  * Props:
  *   storageKey  – unique localStorage key e.g. "dv_hint_orders"
  *   title       – short page description
- *   items       – array of { icon, text } tip objects
+ *   items       – array of { icon, text } tip objects; icon is a lucide
+ *                 component (preferred), a React element, or a string
  *   tip         – optional single pro-tip string shown at bottom
  */
 export default function PageHint({ storageKey, title, items = [], tip }) {
@@ -72,14 +74,15 @@ export default function PageHint({ storageKey, title, items = [], tip }) {
       <ul className="space-y-1.5">
         {items.map((item, i) => (
           <li key={i} className="flex gap-2 text-sm text-brand-800">
-            <span className="flex-shrink-0">{item.icon}</span>
+            <HintIcon icon={item.icon} />
             <span>{item.text}</span>
           </li>
         ))}
       </ul>
       {tip && (
-        <p className="mt-3 text-xs text-brand-700 bg-white/60 rounded-xl px-3 py-2 border border-brand-200">
-          💡 {tip}
+        <p className="mt-3 text-xs text-brand-700 bg-white/60 rounded-xl px-3 py-2 border border-brand-200 flex items-start gap-1.5">
+          <Lightbulb className="w-3.5 h-3.5 mt-px flex-shrink-0 text-amber-500" />
+          <span>{tip}</span>
         </p>
       )}
       {!dismissed && (
@@ -92,4 +95,10 @@ export default function PageHint({ storageKey, title, items = [], tip }) {
       )}
     </div>
   );
+}
+
+function HintIcon({ icon: Icon }) {
+  if (!Icon) return <span className="w-1.5 h-1.5 mt-2 rounded-full bg-brand-400 flex-shrink-0" aria-hidden="true" />;
+  if (typeof Icon === 'string' || isValidElement(Icon)) return <span className="flex-shrink-0">{Icon}</span>;
+  return <Icon className="w-4 h-4 mt-0.5 flex-shrink-0 text-brand-500" />;
 }

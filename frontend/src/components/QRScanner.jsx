@@ -8,6 +8,7 @@
  *   onClose()             — called when user taps Cancel
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { CameraOff, X, Flashlight, FlashlightOff } from 'lucide-react';
 
 // Detect Capacitor native runtime
 const isNative = () =>
@@ -183,7 +184,7 @@ function WebScanner({ onScan, onClose }) {
         {error && (
           <div className="absolute inset-0 flex items-center justify-center p-8">
             <div className="bg-white rounded-2xl p-6 text-center max-w-sm">
-              <p className="text-2xl mb-3">📵</p>
+              <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3"><CameraOff className="w-7 h-7" /></div>
               <p className="text-sm text-gray-700 font-medium">{error}</p>
               <button onClick={handleClose} className="mt-4 px-5 py-2 bg-brand-500 text-white rounded-xl text-sm font-semibold">
                 Go Back
@@ -195,19 +196,19 @@ function WebScanner({ onScan, onClose }) {
 
       {/* Bottom controls */}
       <div className="bg-black/80 backdrop-blur px-6 py-5 flex items-center justify-between safe-area-bottom">
-        <button onClick={handleClose} className="text-white font-medium text-sm px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 transition">
-          ✕ Cancel
+        <button onClick={handleClose} className="text-white font-medium text-sm px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 transition inline-flex items-center gap-1.5">
+          <X className="w-4 h-4" />Cancel
         </button>
         <p className="text-white/70 text-xs text-center">
           Point camera at<br />any QR code
         </p>
         <button
           onClick={toggleTorch}
-          className={`text-sm px-4 py-2 rounded-xl transition ${
+          className={`text-sm px-4 py-2 rounded-xl transition inline-flex items-center gap-1.5 ${
             torch ? 'bg-yellow-400 text-black' : 'bg-white/10 text-white hover:bg-white/20'
           }`}
         >
-          {torch ? '🔦 On' : '🔦 Off'}
+          {torch ? <><Flashlight className="w-4 h-4" />On</> : <><FlashlightOff className="w-4 h-4" />Off</>}
         </button>
       </div>
     </div>
@@ -230,7 +231,7 @@ function NativeScanner({ onScan, onClose }) {
     return (
       <div className="fixed inset-0 z-50 bg-black flex items-center justify-center p-8">
         <div className="bg-white rounded-2xl p-6 text-center max-w-sm">
-          <p className="text-2xl mb-3">📵</p>
+          <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3"><CameraOff className="w-7 h-7" /></div>
           <p className="text-sm text-gray-700 font-medium">{error}</p>
           <button onClick={onClose} className="mt-4 px-5 py-2 bg-brand-500 text-white rounded-xl text-sm font-semibold">
             Go Back
@@ -246,9 +247,9 @@ function NativeScanner({ onScan, onClose }) {
       <div className="mt-auto mb-12 flex justify-center pointer-events-auto">
         <button
           onClick={() => { stopNativeScanner(); onClose(); }}
-          className="px-6 py-3 bg-white/90 text-gray-900 rounded-2xl font-semibold text-sm shadow-lg"
+          className="px-6 py-3 bg-white/90 text-gray-900 rounded-2xl font-semibold text-sm shadow-lg inline-flex items-center gap-1.5"
         >
-          ✕ Cancel
+          <X className="w-4 h-4" />Cancel
         </button>
       </div>
     </div>

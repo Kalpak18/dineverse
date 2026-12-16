@@ -11,6 +11,7 @@ import ImageUpload from '../../components/ImageUpload';
 import MapPicker from '../../components/MapPicker';
 import toast from 'react-hot-toast';
 import { updateReviewLink } from '../../services/api';
+import { AlertTriangle, Bell, Bike, Check, KeyRound, Lock, Mail, Package, Phone, Shuffle, Smartphone, Volume2, X } from 'lucide-react';
 
 const toSlug = (str) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
 
@@ -410,7 +411,7 @@ export default function ProfilePage() {
               pushPerm === 'unsupported' ? 'bg-gray-50 border-gray-100 opacity-50' : 'bg-white border-gray-200'
             }`}>
               <div className="flex items-center gap-3">
-                <span className="text-xl">🔔</span>
+                <span className="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0"><Bell className="w-5 h-5" /></span>
                 <div>
                   <p className="text-sm font-medium text-gray-900">New order alerts</p>
                   <p className="text-xs text-gray-400">
@@ -443,7 +444,7 @@ export default function ProfilePage() {
             {/* Sound alert tune selector */}
             <div className="py-3 px-4 rounded-xl border bg-white border-gray-200 space-y-3">
               <div className="flex items-center gap-3">
-                <span className="text-xl">🔊</span>
+                <span className="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0"><Volume2 className="w-5 h-5" /></span>
                 <div>
                   <p className="text-sm font-medium text-gray-900">Order sound alert</p>
                   <p className="text-xs text-gray-400">Choose the tune that plays when a new order arrives</p>
@@ -465,7 +466,7 @@ export default function ProfilePage() {
                         : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300 hover:bg-gray-100'
                     }`}
                   >
-                    <span>{tune.emoji}</span>
+                    <Volume2 className="w-4 h-4 flex-shrink-0 opacity-70" />
                     <span className="truncate">{tune.label}</span>
                     {selectedTune === id && (
                       <span className="ml-auto text-brand-500">
@@ -575,7 +576,7 @@ export default function ProfilePage() {
             <label className="label">
               GSTIN
               <span className="ml-1 text-[10px] text-gray-400 font-normal">(GST Identification Number)</span>
-              {gCheck.status === 'valid' && <span className="ml-2 text-xs text-green-600 font-semibold bg-green-50 px-2 py-0.5 rounded-full">✓ Valid</span>}
+              {gCheck.status === 'valid' && <span className="ml-2 inline-flex items-center gap-1 text-xs text-green-600 font-semibold bg-green-50 px-2 py-0.5 rounded-full"><Check className="w-3 h-3" />Valid</span>}
             </label>
             <input
               className={`input uppercase font-mono tracking-wider ${gCheck.status === 'valid' ? 'border-green-400' : gCheck.status === 'invalid' ? 'border-red-400' : ''}`}
@@ -583,8 +584,8 @@ export default function ProfilePage() {
               onChange={(e) => setForm((f) => ({ ...f, gst_number: e.target.value.toUpperCase().replace(/\s/g, '') }))}
               placeholder="22AAAAA0000A1Z5" maxLength={15}
             />
-            {gCheck.status === 'valid'   && <p className="text-xs text-green-600 mt-1">✓ {gCheck.msg}</p>}
-            {gCheck.status === 'invalid' && <p className="text-xs text-red-500 mt-1">✕ {gCheck.msg}</p>}
+            {gCheck.status === 'valid'   && <p className="text-xs text-green-600 mt-1 flex items-center gap-1"><Check className="w-3.5 h-3.5 flex-shrink-0" />{gCheck.msg}</p>}
+            {gCheck.status === 'invalid' && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><X className="w-3.5 h-3.5 flex-shrink-0" />{gCheck.msg}</p>}
             {gCheck.status === 'short'   && form.gst_number && <p className="text-xs text-amber-600 mt-1">{gCheck.msg}</p>}
             {!form.gst_number && <p className="text-xs text-gray-400 mt-1">No GSTIN? Leave blank — GST will not appear on customer bills.</p>}
           </div>
@@ -596,15 +597,15 @@ export default function ProfilePage() {
                 onChange={(e) => setForm((f) => ({ ...f, pan_number: e.target.value.toUpperCase().replace(/\s/g, '') }))}
                 placeholder="AAAAA0000A" maxLength={10} />
               {form.pan_number && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(form.pan_number)
-                ? <p className="text-xs text-red-500 mt-1">✕ Format: ABCDE1234F</p>
-                : form.pan_number ? <p className="text-xs text-green-600 mt-1">✓ Format valid</p> : null}
+                ? <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><X className="w-3.5 h-3.5 flex-shrink-0" />Format: ABCDE1234F</p>
+                : form.pan_number ? <p className="text-xs text-green-600 mt-1 flex items-center gap-1"><Check className="w-3.5 h-3.5 flex-shrink-0" />Format valid</p> : null}
             </div>
             <div>
               <label className="label">FSSAI License No.</label>
               <input className="input font-mono" value={form.fssai_number} onChange={set('fssai_number')} placeholder="10020012345678" maxLength={20} />
               {form.fssai_number && form.fssai_number.length !== 14
                 ? <p className="text-xs text-amber-600 mt-1">FSSAI is 14 digits</p>
-                : form.fssai_number ? <p className="text-xs text-green-600 mt-1">✓ Length valid</p> : null}
+                : form.fssai_number ? <p className="text-xs text-green-600 mt-1 flex items-center gap-1"><Check className="w-3.5 h-3.5 flex-shrink-0" />Length valid</p> : null}
             </div>
           </div>
 
@@ -746,17 +747,17 @@ export default function ProfilePage() {
                   <label className="label">Who handles delivery?</label>
                   <div className="grid grid-cols-1 gap-2">
                     {[
-                      { value: 'self',        icon: '🛵', title: 'My own riders',         desc: 'You assign your own delivery staff to each order' },
-                      { value: 'third_party', icon: '📦', title: 'Third-party courier',    desc: 'Dispatch to Dunzo, Porter, Shadowfax, Wefast, etc.' },
-                      { value: 'both',        icon: '🔀', title: 'Both',                   desc: 'Use your own riders or dispatch to a courier — your choice per order' },
-                    ].map(({ value, icon, title, desc }) => (
+                      { value: 'self',        icon: Bike, title: 'My own riders',         desc: 'You assign your own delivery staff to each order' },
+                      { value: 'third_party', icon: Package, title: 'Third-party courier',    desc: 'Dispatch to Dunzo, Porter, Shadowfax, Wefast, etc.' },
+                      { value: 'both',        icon: Shuffle, title: 'Both',                   desc: 'Use your own riders or dispatch to a courier — your choice per order' },
+                    ].map(({ value, icon: Icon, title, desc }) => (
                       <label key={value}
                         className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                           form.delivery_mode === value ? 'border-brand-500 bg-brand-50' : 'border-gray-200 hover:border-gray-300'
                         }`}>
                         <input type="radio" name="delivery_mode" value={value} checked={form.delivery_mode === value}
                           onChange={() => setForm((f) => ({ ...f, delivery_mode: value }))} className="mt-0.5" />
-                        <span className="text-xl">{icon}</span>
+                        <span className="w-8 h-8 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center flex-shrink-0"><Icon className="w-4 h-4" /></span>
                         <div>
                           <p className="text-sm font-medium text-gray-800">{title}</p>
                           <p className="text-xs text-gray-400">{desc}</p>
@@ -821,7 +822,7 @@ export default function ProfilePage() {
 
               return (
                 <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl px-3 py-3 text-xs text-amber-800 mt-2">
-                  <span className="text-base flex-shrink-0 mt-0.5">⚠️</span>
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   <p className="leading-relaxed">{msg}</p>
                 </div>
               );
@@ -844,8 +845,8 @@ export default function ProfilePage() {
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-gray-800 truncate">{r.name}</p>
                         <div className="flex items-center gap-3 mt-0.5">
-                          {r.phone && <p className="text-xs text-gray-400">📞 {r.phone}</p>}
-                          {r.email && <p className="text-xs text-gray-400 truncate">✉️ {r.email}</p>}
+                          {r.phone && <p className="text-xs text-gray-400 flex items-center gap-1"><Phone className="w-3 h-3 flex-shrink-0" />{r.phone}</p>}
+                          {r.email && <p className="text-xs text-gray-400 flex items-center gap-1 min-w-0"><Mail className="w-3 h-3 flex-shrink-0" /><span className="truncate">{r.email}</span></p>}
                           {r.email && (
                             <span className="text-[10px] bg-green-100 text-green-700 font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0">
                               Login enabled
@@ -922,7 +923,7 @@ export default function ProfilePage() {
                       <div className="flex items-center gap-2">
                         <span className={`w-2 h-2 rounded-full ${p.is_active ? 'bg-green-500' : 'bg-gray-300'}`} />
                         <p className="text-sm font-medium text-gray-800 capitalize">{p.platform}</p>
-                        <span className="text-xs text-gray-400">{p.has_api_key ? '🔑 API key set' : '⚠️ No API key'}</span>
+                        <span className="text-xs text-gray-400 inline-flex items-center gap-1">{p.has_api_key ? <><KeyRound className="w-3 h-3" />API key set</> : <><AlertTriangle className="w-3 h-3 text-amber-500" />No API key</>}</span>
                       </div>
                       <button
                         onClick={async () => {
@@ -993,7 +994,7 @@ export default function ProfilePage() {
 
               {/* Aggregator note */}
               <div className="rounded-xl bg-blue-50 border border-blue-200 p-3">
-                <p className="text-xs font-semibold text-blue-700 mb-1">📲 Zomato / Swiggy orders</p>
+                <p className="text-xs font-semibold text-blue-700 mb-1 flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" />Zomato / Swiggy orders</p>
                 <p className="text-xs text-blue-600">
                   Zomato and Swiggy orders come in via UrbanPiper integration — their riders handle delivery automatically.
                   Contact your account manager to get your webhook URL set up.
@@ -1226,7 +1227,9 @@ function DangerZone({ cafe }) {
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-            <p className="text-2xl mb-2 text-center">{action === 'delete' ? '⚠️' : '🔒'}</p>
+            <div className={`w-12 h-12 mx-auto mb-3 rounded-full flex items-center justify-center ${action === 'delete' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
+              {action === 'delete' ? <AlertTriangle className="w-6 h-6" /> : <Lock className="w-6 h-6" />}
+            </div>
             <h3 className="font-bold text-gray-900 text-lg text-center mb-1">
               {action === 'delete' ? 'Delete Café Permanently' : 'Deactivate Café'}
             </h3>

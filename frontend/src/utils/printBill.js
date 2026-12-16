@@ -250,7 +250,7 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
   <div class="footer">
     <p>${escHtml(cafe?.bill_footer || 'Thank you for visiting! See you again.')}</p>
   </div>
-  ${reviewUrl ? `<div class="review"><p>Loved it? Rate us on Google ★</p>${qrSvg(reviewUrl, { size: 120, label: 'Google review QR code' })}</div>` : ''}
+  ${reviewUrl ? `<div class="review"><p>Loved it? Rate us on Google</p>${qrSvg(reviewUrl, { size: 120, label: 'Google review QR code' })}</div>` : ''}
   <p class="powered">Powered by DineVerse</p>
 </body>
 </html>`;

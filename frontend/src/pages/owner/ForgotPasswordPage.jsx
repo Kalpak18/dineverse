@@ -4,6 +4,7 @@ import { forgotPassword, resetPassword } from '../../services/api';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import PasswordInput from '../../components/PasswordInput';
+import { Check, Coffee } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -104,7 +105,7 @@ export default function ForgotPasswordPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-brand-500 flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <span className="text-3xl">☕</span>
+            <Coffee className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900">DineVerse</h1>
           <p className="text-gray-500 text-sm mt-1">Reset your password</p>
@@ -121,7 +122,7 @@ export default function ForgotPasswordPage() {
                     ? 'bg-green-500 text-white'
                     : 'bg-gray-200 text-gray-500'
               }`}>
-                {['otp', 'password'].indexOf(s) < ['email', 'otp', 'password'].indexOf(step) ? '✓' : i + 1}
+                {['otp', 'password'].indexOf(s) < ['email', 'otp', 'password'].indexOf(step) ? <Check className="w-4 h-4" strokeWidth={3} /> : i + 1}
               </div>
               {i < 2 && <div className={`w-8 h-0.5 ${
                 ['otp', 'password'].indexOf(s) < ['email', 'otp', 'password'].indexOf(step) - 1 || step === 'password' && s === 'otp'

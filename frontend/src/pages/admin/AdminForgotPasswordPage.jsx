@@ -4,6 +4,7 @@ import { adminForgotPassword, adminResetPassword } from '../../services/api';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import PasswordInput from '../../components/PasswordInput';
+import { Zap, Check } from 'lucide-react';
 
 export default function AdminForgotPasswordPage() {
   const navigate = useNavigate();
@@ -86,7 +87,7 @@ export default function AdminForgotPasswordPage() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-brand-600 flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <span className="text-3xl">⚡</span>
+            <Zap className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-white">Developer Console</h1>
           <p className="text-gray-400 text-sm mt-1">Reset admin password</p>
@@ -103,7 +104,7 @@ export default function AdminForgotPasswordPage() {
                     ? 'bg-green-600 text-white'
                     : 'bg-gray-800 text-gray-500'
               }`}>
-                {steps.indexOf(s) < steps.indexOf(step) ? '✓' : i + 1}
+                {steps.indexOf(s) < steps.indexOf(step) ? <Check className="w-3.5 h-3.5" /> : i + 1}
               </div>
               {i < 2 && <div className={`w-8 h-0.5 ${steps.indexOf(s) < steps.indexOf(step) ? 'bg-green-600' : 'bg-gray-800'}`} />}
             </div>

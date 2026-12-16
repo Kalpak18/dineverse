@@ -3,16 +3,17 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { getMenuItems, getAreas } from '../services/api';
 import toast from 'react-hot-toast';
+import { AlertTriangle, Armchair, Check, CircleCheck, Info, Megaphone, Palette, PartyPopper, Receipt, Users, Utensils } from 'lucide-react';
 
 // Each step: id, icon, title, why, how (bullet hints), action label, action route, doneCheck fn
 const STEPS = [
   {
     id: 'profile',
-    icon: '🎨',
+    icon: Palette,
     title: 'Complete your profile',
     why: 'Your logo and business name appear on every customer-facing page, printed bill, and the DineVerse Explore listing. Customers trust cafés with complete profiles.',
     hints: [
-      'Upload a square logo (tap ⚙️ Profile → Basic Info)',
+      'Upload a square logo (tap Profile → Basic Info)',
       'Upload a wide cover photo for the Explore listing',
       'Add your café description — tell customers what makes you special',
       'Set GPS coordinates so customers find you on the map',
@@ -20,11 +21,11 @@ const STEPS = [
     action: 'Open Profile →',
     route: '/owner/profile',
     done: (ctx) => !!ctx.cafe?.logo_url,
-    doneLabel: 'Logo uploaded ✓',
+    doneLabel: 'Logo uploaded',
   },
   {
     id: 'tax',
-    icon: '🧾',
+    icon: Receipt,
     title: 'Set up tax & billing details',
     why: 'GSTIN is required to print legal GST invoices. Setting your UPI ID and invoice prefix means bills are print-ready from day one.',
     hints: [
@@ -38,11 +39,11 @@ const STEPS = [
     action: 'Open Tax Settings →',
     route: '/owner/profile',
     done: (ctx) => !!ctx.cafe?.gst_number,
-    doneLabel: 'GSTIN saved ✓',
+    doneLabel: 'GSTIN saved',
   },
   {
     id: 'menu',
-    icon: '🍽️',
+    icon: Utensils,
     title: 'Build your menu',
     why: 'A clear, polished menu helps customers order quickly and reduces questions for staff.',
     hints: [
@@ -55,11 +56,11 @@ const STEPS = [
     action: 'Open Menu →',
     route: '/owner/menu',
     done: (ctx) => ctx.hasMenuItems,
-    doneLabel: 'Menu items added ✓',
+    doneLabel: 'Menu items added',
   },
   {
     id: 'tables',
-    icon: '🪑',
+    icon: Armchair,
     title: 'Set up tables & QR codes',
     why: 'Table QR codes let customers scan and order from their seat — no app download needed. When a customer scans T3, the order arrives tagged as Table 3.',
     hints: [
@@ -71,11 +72,11 @@ const STEPS = [
     action: 'Open Tables →',
     route: '/owner/tables',
     done: (ctx) => ctx.hasTables,
-    doneLabel: 'Tables configured ✓',
+    doneLabel: 'Tables configured',
   },
   {
     id: 'staff',
-    icon: '👥',
+    icon: Users,
     title: 'Add staff accounts (optional)',
     why: 'Give your kitchen team and cashiers their own login. Kitchen staff see only the kitchen display. Cashiers handle orders and billing. No shared passwords.',
     hints: [
@@ -92,7 +93,7 @@ const STEPS = [
   },
   {
     id: 'share',
-    icon: '📢',
+    icon: Megaphone,
     title: 'Share your link & go live',
     why: 'Your café is invisible until you share the link. Toggle Open on the Dashboard, then share your link on WhatsApp, Instagram, Google Business, and printed materials.',
     hints: [
@@ -105,7 +106,7 @@ const STEPS = [
     action: 'Go to Dashboard →',
     route: '/owner/dashboard',
     done: (ctx) => !!ctx.cafe?.is_open,
-    doneLabel: 'Café is live 🟢',
+    doneLabel: 'Café is live',
   },
 ];
 
@@ -153,7 +154,7 @@ export default function SetupWizard({ onComplete, initialStep = 0 }) {
         <div className="bg-gradient-to-r from-brand-500 to-orange-500 text-white px-5 py-4 rounded-t-3xl sm:rounded-t-2xl flex-shrink-0">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <span className="text-2xl">{current.icon}</span>
+              <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0"><current.icon className="w-5 h-5" /></span>
               <span className="font-bold text-lg leading-tight">{current.title}</span>
             </div>
             <button
@@ -180,7 +181,7 @@ export default function SetupWizard({ onComplete, initialStep = 0 }) {
                         : 'w-5 h-5 bg-white/20 text-white/60'
                     }`}
                 >
-                  {done ? '✓' : i + 1}
+                  {done ? <Check className={i === step ? 'w-3.5 h-3.5' : 'w-3 h-3'} strokeWidth={3} /> : i + 1}
                 </button>
               );
             })}
@@ -201,15 +202,15 @@ export default function SetupWizard({ onComplete, initialStep = 0 }) {
               {/* Status badge */}
               {isDone ? (
                 <div className="flex items-center gap-2 bg-green-50 border border-green-200 text-green-700 rounded-xl px-3 py-2 text-sm font-medium">
-                  <span>✅</span> {current.doneLabel}
+                  <CircleCheck className="w-4 h-4 flex-shrink-0" /> {current.doneLabel}
                 </div>
               ) : current.optional ? (
                 <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 text-blue-700 rounded-xl px-3 py-2 text-sm">
-                  <span>ℹ️</span> Optional step — skip if you handle orders solo
+                  <Info className="w-4 h-4 flex-shrink-0" /> Optional step — skip if you handle orders solo
                 </div>
               ) : (
                 <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl px-3 py-2 text-sm font-medium">
-                  <span>⚠️</span> Not done yet
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0" /> Not done yet
                 </div>
               )}
 
@@ -265,9 +266,9 @@ export default function SetupWizard({ onComplete, initialStep = 0 }) {
           ) : (
             <button
               onClick={onComplete}
-              className={`${isDone ? 'flex-1 bg-green-500 hover:bg-green-600 text-white border-0' : ''} px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium transition-colors`}
+              className={`${isDone ? 'flex-1 bg-green-500 hover:bg-green-600 text-white border-0' : ''} inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium transition-colors`}
             >
-              {isDone ? 'Done 🎉' : 'Close'}
+              {isDone ? <><PartyPopper className="w-4 h-4" />Done</> : 'Close'}
             </button>
           )}
         </div>

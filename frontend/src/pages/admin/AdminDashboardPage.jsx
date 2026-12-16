@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { adminGetDashboard } from '../../services/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import toast from 'react-hot-toast';
+import { Store, Package, Wallet, Users, Footprints, Ticket } from 'lucide-react';
 
-function StatCard({ label, value, sub, icon, color }) {
+function StatCard({ label, value, sub, icon: Icon, color }) {
   const colors = {
     orange: 'bg-orange-500/10 text-orange-400',
     green:  'bg-green-500/10 text-green-400',
@@ -14,8 +15,8 @@ function StatCard({ label, value, sub, icon, color }) {
   };
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
-      <div className={`w-10 h-10 rounded-xl ${colors[color]} flex items-center justify-center text-xl mb-3`}>
-        {icon}
+      <div className={`w-10 h-10 rounded-xl ${colors[color]} flex items-center justify-center mb-3`}>
+        <Icon className="w-5 h-5" />
       </div>
       <p className="text-2xl font-bold text-white">{value}</p>
       <p className="text-sm text-gray-400 mt-0.5">{label}</p>
@@ -63,18 +64,18 @@ export default function AdminDashboardPage() {
 
       {/* Primary stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <StatCard icon="🏪" label="Total Cafes" value={fmt(cafes.total)}
+        <StatCard icon={Store} label="Total Cafes" value={fmt(cafes.total)}
           sub={`+${cafes.new_this_month} this month`} color="orange" />
-        <StatCard icon="📦" label="Total Orders" value={fmt(orders.total)}
+        <StatCard icon={Package} label="Total Orders" value={fmt(orders.total)}
           sub={`${fmt(orders.paid)} paid`} color="blue" />
-        <StatCard icon="💰" label="Platform Revenue"
+        <StatCard icon={Wallet} label="Platform Revenue"
           value={fmtMoney(orders.total_revenue)}
           sub={`Commission: ${fmtMoney(commission.total)}`} color="green" />
-        <StatCard icon="👥" label="Unique Customers" value={fmt(orders.unique_customers)}
+        <StatCard icon={Users} label="Unique Customers" value={fmt(orders.unique_customers)}
           sub="by phone number" color="purple" />
-        <StatCard icon="🚶" label="Total Visits" value={fmt(orders.total_visits)}
+        <StatCard icon={Footprints} label="Total Visits" value={fmt(orders.total_visits)}
           sub="sessions (1 customer/day = 1 visit)" color="teal" />
-        <StatCard icon="🎫" label="Open Tickets" value={fmt(tickets.open)}
+        <StatCard icon={Ticket} label="Open Tickets" value={fmt(tickets.open)}
           sub={`${tickets.in_progress} in progress`} color="yellow" />
       </div>
 

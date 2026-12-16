@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Check, Bell } from 'lucide-react';
 import { getKitchenOrders, getOrderById, updateOrderStatus, updateItemStatus, acceptOrder, rejectOrder, acceptItem, rejectItem, cancelOrderItem, setItemPrepTime } from '../../services/api';
 import { itemRemainingMins, orderEtaMins, orderHasPrepTime, fmtMins } from '../../utils/prepTime';
 import { useAuth } from '../../context/AuthContext';
@@ -89,7 +90,7 @@ function printKitchenToken(order, cafeName, servedItems = null) {
   <hr class="sep-solid"/>
   <table><tbody>${itemRows}</tbody></table>
   <hr class="sep"/>
-  ${order.notes ? `<div class="notes">📝 ${esc(order.notes)}</div>` : ''}
+  ${order.notes ? `<div class="notes">${esc(order.notes)}</div>` : ''}
 </body>
 </html>`;
 
@@ -820,8 +821,8 @@ function EtaPill({ mins, compact = false }) {
       ? 'bg-red-600/80 text-white animate-pulse'
       : 'bg-orange-600/60 text-orange-100';
   return (
-    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap ${cls}`}>
-      {done ? '✓ Ready' : `${mins}m`}
+    <span className={`inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap ${cls}`}>
+      {done ? <><Check className="w-2.5 h-2.5" strokeWidth={3.5} />Ready</> : `${mins}m`}
     </span>
   );
 }
@@ -902,7 +903,7 @@ export default function KitchenPage() {
       setOrders(data.orders.filter((o) => KITCHEN_STATUSES.includes(o.status)));
       setStations(data.stations || []);
       setLastSync(Date.now());
-      if (isRefresh) toast('Orders refreshed', { icon: '✓', style: { background: '#1f2937', color: '#fff' } });
+      if (isRefresh) toast('Orders refreshed', { icon: <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" strokeWidth={3} />, style: { background: '#1f2937', color: '#fff' } });
     } catch (err) { if (!isStale(err)) toast.error(`Couldn't load orders: ${getApiError(err)}`); }
     finally { setLoading(false); setRefreshing(false); }
   }, [latest]);
@@ -948,7 +949,7 @@ export default function KitchenPage() {
         clearTimeout(newBurstTimer.current);
         newBurstTimer.current = setTimeout(() => { newBurstRef.current = 0; }, 4000);
         toast(newBurstRef.current > 1 ? `${newBurstRef.current} new orders` : 'New order!',
-          { id: 'kds-new-order', icon: '🔔', position: 'bottom-center', duration: 4000, style: { background: '#1f2937', color: '#fff' } });
+          { id: 'kds-new-order', icon: <Bell className="w-4 h-4 text-amber-400 flex-shrink-0" />, position: 'bottom-center', duration: 4000, style: { background: '#1f2937', color: '#fff' } });
         announceNewOrder(order);
       }
       setLastSync(Date.now());

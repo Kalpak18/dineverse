@@ -1,27 +1,28 @@
 import { useEffect } from 'react';
+import { UtensilsCrossed, Armchair, CircleCheck } from 'lucide-react';
 import DineLogo from './DineLogo';
 
 const STEPS = [
   {
-    icon: '🍽️',
+    icon: UtensilsCrossed,
     title: 'Add your menu',
     desc: 'Upload your dishes, categories, and prices. Customers will browse and order from this.',
     color: 'bg-orange-50 border-orange-100',
-    iconBg: 'bg-orange-100',
+    iconBg: 'bg-orange-100 text-orange-600',
   },
   {
-    icon: '🪑',
+    icon: Armchair,
     title: 'Set up tables & QR',
     desc: 'Create your table layout and generate QR codes. Customers scan to view your menu instantly.',
     color: 'bg-blue-50 border-blue-100',
-    iconBg: 'bg-blue-100',
+    iconBg: 'bg-blue-100 text-blue-600',
   },
   {
-    icon: '🟢',
+    icon: CircleCheck,
     title: 'Go live',
     desc: 'Toggle your café Open and share your menu link. You\'re ready to accept orders.',
     color: 'bg-green-50 border-green-100',
-    iconBg: 'bg-green-100',
+    iconBg: 'bg-green-100 text-green-600',
   },
 ];
 
@@ -71,8 +72,8 @@ export default function WelcomeModal({ cafeName, cafeId, onSetup, onDismiss }) {
         <div className="px-6 py-5 space-y-3">
           {STEPS.map((step, i) => (
             <div key={i} className={`flex items-start gap-4 rounded-2xl border p-4 ${step.color}`}>
-              <div className={`w-10 h-10 rounded-xl ${step.iconBg} flex items-center justify-center text-xl flex-shrink-0`}>
-                {step.icon}
+              <div className={`w-10 h-10 rounded-xl ${step.iconBg} flex items-center justify-center flex-shrink-0`}>
+                <step.icon className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <p className="font-semibold text-gray-900 text-sm">

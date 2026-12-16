@@ -48,7 +48,7 @@ test('menu switches to Hindi and the choice sticks', async ({ page }) => {
   const c = await seedCafe();
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
   await page.getByRole('combobox', { name: 'Language' }).selectOption({ label: 'हिन्दी' });
-  await expect(page.getByRole('button', { name: '📅 पहले से टेबल बुक करें' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'पहले से टेबल बुक करें' })).toBeVisible();
   await expect(page.getByRole('navigation').getByText('बुकिंग')).toBeVisible();
   await page.getByRole('button', { name: 'मेन्यू देखें →' }).click();
   await expect(page.getByRole('button', { name: /^शाकाहारी/ })).toBeVisible();
@@ -112,10 +112,10 @@ test('call waiter and request bill reach floor staff live', async ({ page, brows
   await waiter.goto('/owner/waiter');
   const panel = waiter.getByRole('region', { name: 'Table requests' });
 
-  await page.getByRole('button', { name: '🙋 Call waiter' }).click();
+  await page.getByRole('button', { name: 'Call waiter' }).click();
   await expect(panel).toContainText('Calling a waiter');
   await expect(panel).toContainText('Table 1');
-  await page.getByRole('button', { name: '🧾 Request bill' }).click();
+  await page.getByRole('button', { name: 'Request bill' }).click();
   await expect(panel).toContainText('Wants the bill');
 
   await panel.getByRole('button', { name: 'On my way' }).first().click();

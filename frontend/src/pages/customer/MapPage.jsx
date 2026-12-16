@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { getNearbyCafes } from '../../services/api';
 import { useGoogleMaps } from '../../hooks/useGoogleMaps';
 import toast from 'react-hot-toast';
+import { Map as MapIcon, List, TriangleExclamationPoint as AlertTriangle, Coffee, Star } from 'lucide-react';
 
 const RADIUS_OPTIONS = [3, 5, 10, 20, 50];
 const INDIA_CENTER   = { lat: 20.5937, lng: 78.9629 };
@@ -204,7 +205,7 @@ export default function MapPage() {
             ${cafe.address ? `<p style="margin:0;font-size:11px;color:#9ca3af;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${cafe.address}</p>` : ''}
           </div>
         </div>
-        ${dist ? `<p style="font-size:11px;font-weight:700;color:#ea580c;margin-bottom:8px">📍 ${dist} away</p>` : ''}
+        ${dist ? `<p style="font-size:11px;font-weight:700;color:#ea580c;margin-bottom:8px">${dist} away</p>` : ''}
         <a href="/cafe/${cafe.slug}" style="display:block;text-align:center;background:#f97316;color:#fff;padding:8px 14px;border-radius:10px;text-decoration:none;font-size:12px;font-weight:700">View Menu →</a>
       </div>
     `);
@@ -320,9 +321,9 @@ export default function MapPage() {
           {!mapsUnavailable && (
             <div className="flex md:hidden border border-gray-200 rounded-xl overflow-hidden flex-shrink-0">
               {['map', 'list'].map((v) => (
-                <button key={v} onClick={() => setMobileTab(v)}
-                  className={`px-3 py-2 text-xs font-semibold transition-colors ${mobileTab === v ? 'bg-brand-500 text-white' : 'bg-white text-gray-500'}`}>
-                  {v === 'map' ? '🗺' : '☰'}
+                <button key={v} onClick={() => setMobileTab(v)} aria-label={v === 'map' ? 'Map view' : 'List view'}
+                  className={`px-3 py-2 flex items-center justify-center text-xs font-semibold transition-colors ${mobileTab === v ? 'bg-brand-500 text-white' : 'bg-white text-gray-500'}`}>
+                  {v === 'map' ? <MapIcon className="w-4 h-4" /> : <List className="w-4 h-4" />}
                 </button>
               ))}
             </div>
@@ -331,7 +332,7 @@ export default function MapPage() {
 
         {geoError && (
           <div className="bg-amber-50 border-t border-amber-100 px-4 py-2 flex items-center gap-2">
-            <span className="text-amber-500 text-sm">⚠️</span>
+            <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
             <p className="text-xs text-amber-700">
               {geoError === 'denied'
                 ? 'Location access denied — search a city or area above to find cafés.'
@@ -376,7 +377,7 @@ export default function MapPage() {
             )}
             {!loading && filteredCafes.length === 0 && (
               <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-                <div className="text-3xl mb-3">☕</div>
+                <div className="w-14 h-14 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mb-3"><Coffee className="w-7 h-7" /></div>
                 <p className="text-sm font-bold text-gray-700 mb-1">
                   {q ? `No cafés match "${q}"` : 'No cafés in this radius'}
                 </p>
@@ -409,7 +410,7 @@ export default function MapPage() {
             {/* Map unavailable banner — shown while SDK loading or if key bad */}
             {mapsUnavailable && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-100 z-10">
-                <p className="text-4xl mb-3">🗺️</p>
+                <div className="w-14 h-14 rounded-full bg-white text-gray-500 flex items-center justify-center mb-3"><MapIcon className="w-7 h-7" /></div>
                 <p className="text-sm font-bold text-gray-700 mb-1">Map unavailable</p>
                 <p className="text-xs text-gray-400 text-center max-w-xs">
                   Google Maps API key not configured. Browse the list on the left to find and visit cafés.
@@ -520,8 +521,8 @@ function SidebarCard({ cafe, selected, searchQuery, onSelect, onNavigate }) {
             <span className="text-[11px] font-bold bg-orange-100 text-orange-600 px-2 py-0.5 rounded-full">{distLabel}</span>
           )}
           {cafe.avg_rating != null && (
-            <span className="text-[11px] font-bold bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">
-              ★ {parseFloat(cafe.avg_rating).toFixed(1)} <span className="font-normal opacity-70">({cafe.rating_count})</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">
+              <Star className="w-3 h-3" fill="currentColor" />{parseFloat(cafe.avg_rating).toFixed(1)} <span className="font-normal opacity-70">({cafe.rating_count})</span>
             </span>
           )}
           <button onClick={(e) => { e.stopPropagation(); onNavigate(); }}

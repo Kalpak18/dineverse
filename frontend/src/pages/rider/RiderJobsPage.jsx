@@ -11,19 +11,23 @@ import { getApiError } from '../../utils/apiError';
 import { fmtCurrency } from '../../utils/formatters';
 import DeliveryMap from '../../components/DeliveryMap';
 import { playNotificationSound } from '../../hooks/useSocketIO';
+import {
+  ClipboardList, Package, Scooter, CheckCircle2, XCircle, Check, ChefHat, Navigation, Phone,
+  Home, StickyNote, Banknote, AlertTriangle, Search, ShoppingBag, Wallet, User, MapPin,
+} from 'lucide-react';
 
 const STATUS_LABELS = {
-  assigned:        { label: 'Assigned',    color: 'bg-yellow-100 text-yellow-700', icon: '📋' },
-  picked_up:       { label: 'Picked up',   color: 'bg-blue-100 text-blue-700',     icon: '🥡' },
-  out_for_delivery:{ label: 'On the way',  color: 'bg-purple-100 text-purple-700', icon: '🛵' },
-  delivered:       { label: 'Delivered',   color: 'bg-green-100 text-green-700',   icon: '✅' },
-  failed:          { label: 'Failed',      color: 'bg-red-100 text-red-700',       icon: '❌' },
+  assigned:        { label: 'Assigned',    color: 'bg-yellow-100 text-yellow-700', icon: ClipboardList },
+  picked_up:       { label: 'Picked up',   color: 'bg-blue-100 text-blue-700',     icon: Package },
+  out_for_delivery:{ label: 'On the way',  color: 'bg-purple-100 text-purple-700', icon: Scooter },
+  delivered:       { label: 'Delivered',   color: 'bg-green-100 text-green-700',   icon: CheckCircle2 },
+  failed:          { label: 'Failed',      color: 'bg-red-100 text-red-700',       icon: XCircle },
 };
 
 const NEXT_STATUS = {
-  assigned:         { next: 'picked_up',        label: '✓ Mark Picked Up'   },
-  picked_up:        { next: 'out_for_delivery', label: '🛵 Out for Delivery' },
-  out_for_delivery: { next: 'delivered',        label: '✅ Mark Delivered'   },
+  assigned:         { next: 'picked_up',        label: 'Mark Picked Up',   icon: Check },
+  picked_up:        { next: 'out_for_delivery', label: 'Out for Delivery', icon: Scooter },
+  out_for_delivery: { next: 'delivered',        label: 'Mark Delivered',   icon: CheckCircle2 },
 };
 
 function mapsNavUrl(toLat, toLng, toAddr) {
@@ -75,7 +79,7 @@ export default function RiderJobsPage() {
           playNotificationSound();
           navigator.vibrate?.([250, 100, 250]);
           toast(fresh.length > 1 ? `${fresh.length} new deliveries` : `New delivery — Order #${fresh[0].order_number}`,
-            { id: 'rider-new-job', icon: '🛵', duration: 5000 });
+            { id: 'rider-new-job', duration: 5000 });
         }
       }
       knownIds.current = new Set(list.map((j) => j.id));
@@ -93,7 +97,7 @@ export default function RiderJobsPage() {
     } catch (err) {
       const msg = getApiError(err);
       if (msg.includes('base location')) {
-        toast('Set your base location in profile to see nearby orders', { icon: '📍' });
+        toast('Set your base location in profile to see nearby orders');
       } else if (err.response?.status !== 401) {
         toast.error(msg);
       }
@@ -162,7 +166,7 @@ export default function RiderJobsPage() {
     try {
       const { data } = await riderToggleAvailability(!(profile?.is_online));
       setProfile((p) => ({ ...(p || {}), is_online: data.is_online }));
-      toast.success(data.is_online ? 'You are now online 🟢' : 'You are offline');
+      toast.success(data.is_online ? 'You are now online' : 'You are offline');
     } catch (err) { toast.error(getApiError(err)); }
     finally { setTogglingOnline(false); }
   };
@@ -203,7 +207,7 @@ export default function RiderJobsPage() {
     setAccepting(order.id);
     try {
       await riderAcceptNearbyOrder(order.id);
-      toast.success(`Accepted order #${order.order_number} from ${order.cafe_name} 🎉`);
+      toast.success(`Accepted order #${order.order_number} from ${order.cafe_name}`);
       setNearby((prev) => prev.filter((o) => o.id !== order.id));
       setTab('active');
       loadJobs();
@@ -305,7 +309,7 @@ export default function RiderJobsPage() {
           <>
             {jobs.length === 0 ? (
               <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center mt-4">
-                <div className="text-5xl mb-3">🌴</div>
+                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center"><Scooter className="w-7 h-7" /></div>
                 <p className="font-bold text-gray-700">No active deliveries</p>
                 {independent ? (<>
                   <p className="text-xs text-gray-400 mt-1 mb-4">Browse nearby orders and accept one to get started</p>
@@ -321,6 +325,8 @@ export default function RiderJobsPage() {
               jobs.map((job) => {
                 const badge    = STATUS_LABELS[job.delivery_status] || STATUS_LABELS.assigned;
                 const target   = NEXT_STATUS[job.delivery_status];
+                const BadgeIcon  = badge.icon;
+                const TargetIcon = target?.icon;
                 const fullAddr = [job.delivery_address, job.delivery_address2, job.delivery_city, job.delivery_zipcode].filter(Boolean).join(', ');
                 const mapOpen  = expandedMap === job.id;
                 const navUrl   = mapsNavUrl(job.delivery_lat, job.delivery_lng, fullAddr);
@@ -334,13 +340,15 @@ export default function RiderJobsPage() {
                         <p className="font-black text-gray-900">Order #{job.order_number}</p>
                         <p className="text-xs text-gray-400">{new Date(job.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
                       </div>
-                      <span className={`text-xs px-2.5 py-1 rounded-full font-bold ${badge.color}`}>{badge.icon} {badge.label}</span>
+                      <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-bold ${badge.color}`}><BadgeIcon className="w-3.5 h-3.5" />{badge.label}</span>
                     </div>
 
                     {/* Kitchen status: only pick up food that is ready */}
                     {job.delivery_status === 'assigned' && (
-                      <p className={`mx-3 my-3 rounded-xl px-3 py-2 text-sm font-bold ${kitchenReady(job) ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800'}`}>
-                        {kitchenReady(job) ? '✅ Food is ready — collect it at the counter' : '🍳 Kitchen is still preparing — wait at the café'}
+                      <p className={`mx-3 my-3 rounded-xl px-3 py-2 text-sm font-bold flex items-center gap-2 ${kitchenReady(job) ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800'}`}>
+                        {kitchenReady(job)
+                          ? <><CheckCircle2 className="w-4 h-4 flex-shrink-0" />Food is ready — collect it at the counter</>
+                          : <><ChefHat className="w-4 h-4 flex-shrink-0" />Kitchen is still preparing — wait at the café</>}
                       </p>
                     )}
 
@@ -360,7 +368,7 @@ export default function RiderJobsPage() {
                           {navUrl && (
                             <a href={navUrl} target="_blank" rel="noopener noreferrer"
                               className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 bg-white rounded-xl shadow px-3 py-2 text-xs font-bold text-blue-600 border border-blue-100">
-                              🗺️ Navigate
+                              <Navigation className="w-3.5 h-3.5" />Navigate
                             </a>
                           )}
                           <button onClick={() => setExpandedMap(null)}
@@ -377,26 +385,26 @@ export default function RiderJobsPage() {
 
                     {/* Pickup */}
                     <div className="px-4 py-3 bg-orange-50/40 border-b border-gray-100">
-                      <p className="text-[10px] font-bold text-orange-600 uppercase tracking-wider mb-1">📦 Pick up</p>
+                      <p className="text-[10px] font-bold text-orange-600 uppercase tracking-wider mb-1 flex items-center gap-1"><Package className="w-3 h-3" />Pick up</p>
                       <p className="text-sm font-bold text-gray-900">{job.cafe_name}</p>
                       {job.cafe_address && <p className="text-xs text-gray-500 mt-0.5">{job.cafe_address}</p>}
                       <div className="flex gap-2 mt-2">
-                        {pickNav && <a href={pickNav} target="_blank" rel="noopener noreferrer" className="flex-1 min-h-[44px] flex items-center justify-center rounded-xl bg-orange-500 text-white text-sm font-bold">🗺️ Navigate</a>}
-                        {job.cafe_phone && <button onClick={() => { window.location.href = `tel:${job.cafe_phone}`; }} className="flex-1 min-h-[44px] rounded-xl bg-white border border-orange-200 text-orange-700 text-sm font-semibold">📞 Call</button>}
+                        {pickNav && <a href={pickNav} target="_blank" rel="noopener noreferrer" className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-orange-500 text-white text-sm font-bold"><Navigation className="w-4 h-4" />Navigate</a>}
+                        {job.cafe_phone && <button onClick={() => { window.location.href = `tel:${job.cafe_phone}`; }} className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white border border-orange-200 text-orange-700 text-sm font-semibold"><Phone className="w-4 h-4" />Call</button>}
                       </div>
                     </div>
 
                     {/* Dropoff */}
                     <div className="px-4 py-3 border-b border-gray-100">
-                      <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1">🏠 Deliver to</p>
+                      <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1 flex items-center gap-1"><Home className="w-3 h-3" />Deliver to</p>
                       <p className="text-sm font-bold text-gray-900">{job.customer_name}</p>
                       {fullAddr && <p className="text-xs text-gray-500 mt-0.5">{fullAddr}</p>}
                       {job.delivery_instructions && (
-                        <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-1.5 mt-2">📝 {job.delivery_instructions}</p>
+                        <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-1.5 mt-2 flex items-start gap-1.5"><StickyNote className="w-3.5 h-3.5 flex-shrink-0 mt-px" />{job.delivery_instructions}</p>
                       )}
                       <div className="flex gap-2 mt-2">
-                        {navUrl && <a href={navUrl} target="_blank" rel="noopener noreferrer" className="flex-1 min-h-[44px] flex items-center justify-center rounded-xl bg-blue-500 text-white text-sm font-bold">🗺️ Navigate</a>}
-                        {job.delivery_phone && <button onClick={() => { window.location.href = `tel:${job.delivery_phone}`; }} className="flex-1 min-h-[44px] rounded-xl bg-white border border-blue-200 text-blue-700 text-sm font-semibold">📞 Call</button>}
+                        {navUrl && <a href={navUrl} target="_blank" rel="noopener noreferrer" className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-blue-500 text-white text-sm font-bold"><Navigation className="w-4 h-4" />Navigate</a>}
+                        {job.delivery_phone && <button onClick={() => { window.location.href = `tel:${job.delivery_phone}`; }} className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white border border-blue-200 text-blue-700 text-sm font-semibold"><Phone className="w-4 h-4" />Call</button>}
                       </div>
                     </div>
 
@@ -414,7 +422,7 @@ export default function RiderJobsPage() {
                         <span className="text-sm font-black text-gray-900">{fmt(job.final_amount)}</span>
                       </div>
                       {owesCash(job) && (
-                        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-2 py-1 font-bold mt-2">💵 Collect cash: {fmt(job.final_amount)}</p>
+                        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-2 py-1 font-bold mt-2 flex items-center gap-1.5"><Banknote className="w-4 h-4 flex-shrink-0" />Collect cash: {fmt(job.final_amount)}</p>
                       )}
                     </div>
 
@@ -424,8 +432,8 @@ export default function RiderJobsPage() {
                         <>
                           <button onClick={() => advance(job)}
                             disabled={updating === job.id || (target.next === 'picked_up' && !kitchenReady(job))}
-                            className="flex-1 py-3.5 rounded-2xl bg-green-500 hover:bg-green-600 disabled:bg-gray-300 disabled:text-gray-600 text-white font-bold text-sm transition-colors">
-                            {updating === job.id ? 'Saving…' : target.next === 'picked_up' && !kitchenReady(job) ? 'Waiting for the kitchen…' : target.label}
+                            className="flex-1 py-3.5 rounded-2xl bg-green-500 hover:bg-green-600 disabled:bg-gray-300 disabled:text-gray-600 text-white font-bold text-sm transition-colors inline-flex items-center justify-center gap-1.5">
+                            {updating === job.id ? 'Saving…' : target.next === 'picked_up' && !kitchenReady(job) ? 'Waiting for the kitchen…' : <><TargetIcon className="w-4 h-4" />{target.label}</>}
                           </button>
                           <button onClick={() => { setFailModal(job); setFailReason('Customer unreachable'); }}
                             className="px-4 py-3.5 rounded-2xl border-2 border-red-200 text-red-600 font-bold text-sm flex-shrink-0">
@@ -449,7 +457,7 @@ export default function RiderJobsPage() {
             {/* Online gate */}
             {!profile?.is_online && (
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
-                <span className="text-xl flex-shrink-0">⚠️</span>
+                <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p className="text-sm font-bold text-amber-800">You're offline</p>
                   <p className="text-xs text-amber-700 mt-0.5 mb-3">Go online to browse and accept nearby delivery orders.</p>
@@ -473,7 +481,7 @@ export default function RiderJobsPage() {
 
             {!loadingNearby && nearby.length === 0 && (
               <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
-                <div className="text-5xl mb-3">🔍</div>
+                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center"><Search className="w-7 h-7" /></div>
                 <p className="font-bold text-gray-700">No orders nearby right now</p>
                 <p className="text-xs text-gray-400 mt-1">New orders will appear here automatically. Pull to refresh.</p>
               </div>
@@ -504,21 +512,21 @@ export default function RiderJobsPage() {
                       <p className="text-sm font-semibold text-gray-800">{order.customer_name}</p>
                       {order.delivery_address && <p className="text-xs text-gray-500">{order.delivery_address}{order.delivery_city ? `, ${order.delivery_city}` : ''}</p>}
                       {order.delivery_instructions && (
-                        <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-2 py-1 mt-1">📝 {order.delivery_instructions}</p>
+                        <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-2 py-1 mt-1 flex items-start gap-1.5"><StickyNote className="w-3.5 h-3.5 flex-shrink-0 mt-px" />{order.delivery_instructions}</p>
                       )}
                     </div>
 
                     {/* Order info row */}
                     <div className="flex items-center gap-3 pt-1">
                       <div className="flex items-center gap-1 text-xs text-gray-500">
-                        <span>🛒</span><span>{order.item_count} item{order.item_count !== 1 ? 's' : ''}</span>
+                        <ShoppingBag className="w-3.5 h-3.5" /><span>{order.item_count} item{order.item_count !== 1 ? 's' : ''}</span>
                       </div>
                       <div className="flex items-center gap-1 text-xs text-gray-500">
-                        <span>💰</span><span>{fmt(order.final_amount)}</span>
+                        <Wallet className="w-3.5 h-3.5" /><span>{fmt(order.final_amount)}</span>
                       </div>
                       {order.delivery_fee > 0 && (
                         <div className="flex items-center gap-1 text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
-                          <span>🛵</span><span>+{fmt(order.delivery_fee)}</span>
+                          <Scooter className="w-3.5 h-3.5" /><span>+{fmt(order.delivery_fee)}</span>
                         </div>
                       )}
                       {order.payment_mode === 'cash' && (
@@ -532,14 +540,14 @@ export default function RiderJobsPage() {
                     {cafeNavUrl && (
                       <a href={cafeNavUrl} target="_blank" rel="noopener noreferrer"
                         className="px-3 py-3 rounded-xl border border-gray-200 text-gray-600 text-xs font-semibold hover:bg-gray-50 flex items-center gap-1 flex-shrink-0">
-                        🗺️ Café
+                        <MapPin className="w-3.5 h-3.5" />Café
                       </a>
                     )}
                     <button onClick={() => handleAccept(order)} disabled={isAccepting}
-                      className="flex-1 py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-black text-sm transition-colors">
+                      className="flex-1 py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-black text-sm transition-colors inline-flex items-center justify-center gap-1.5">
                       {isAccepting
                         ? <span className="flex items-center justify-center gap-2"><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Accepting…</span>
-                        : '✓ Accept Order'
+                        : <><Check className="w-4 h-4" />Accept Order</>
                       }
                     </button>
                   </div>
@@ -604,17 +612,17 @@ export default function RiderJobsPage() {
       <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 safe-area-bottom z-10">
         <div className="max-w-lg mx-auto flex">
           {[
-            { key: 'active',  icon: '📋', label: 'Jobs',     badge: jobs.length   },
-            ...(independent ? [{ key: 'nearby',  icon: '🔍', label: 'Nearby',   badge: null }] : []),
-            { key: 'earnings',icon: '💰', label: 'Earnings', badge: null, path: '/rider/earnings' },
-            { key: 'profile', icon: '👤', label: 'Profile',  badge: null, path: '/rider/profile'  },
-          ].map(({ key, icon, label, badge, path }) => (
+            { key: 'active',  icon: ClipboardList, label: 'Jobs',     badge: jobs.length   },
+            ...(independent ? [{ key: 'nearby',  icon: Search, label: 'Nearby',   badge: null }] : []),
+            { key: 'earnings',icon: Wallet, label: 'Earnings', badge: null, path: '/rider/earnings' },
+            { key: 'profile', icon: User, label: 'Profile',  badge: null, path: '/rider/profile'  },
+          ].map(({ key, icon: NavIcon, label, badge, path }) => (
             <button key={key}
               onClick={() => path ? navigate(path) : setTab(key)}
               className={`flex-1 flex flex-col items-center gap-0.5 py-3 text-[10px] font-bold transition-colors relative ${
                 (path ? false : tab === key) ? 'text-orange-600' : 'text-gray-400 hover:text-gray-600'
               }`}>
-              <span className="text-lg leading-none">{icon}</span>
+              <NavIcon className="w-5 h-5" />
               {label}
               {badge != null && badge > 0 && (
                 <span className="absolute top-1.5 right-1/4 translate-x-3 w-4 h-4 bg-orange-500 text-white text-[8px] font-black rounded-full flex items-center justify-center">{badge}</span>

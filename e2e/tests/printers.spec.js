@@ -54,10 +54,10 @@ test('KOT goes straight to a Bluetooth-classic / serial printer on 58 mm paper',
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
 
-  await page.getByRole('button', { name: '📋 KOT' }).click();
+  await page.getByRole('button', { name: 'KOT' }).click();
   const preview = page.getByRole('dialog', { name: 'KOT preview' });
   await expect(preview.getByText(/Printer: Bluetooth \(classic\) \/ USB-serial · 58 mm/)).toBeVisible();
-  await preview.getByRole('button', { name: '🖨️ Print' }).click();
+  await preview.getByRole('button', { name: 'Print', exact: true }).click();
   await expect(page.getByText('Sent to the printer')).toBeVisible();
 
   const text = await printedText(page);
@@ -76,9 +76,9 @@ test('bill goes to a Bluetooth (BLE) printer in small packets, ₹ as Rs.', asyn
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
 
-  await page.getByRole('button', { name: '💵 Bill / Pay' }).click();
-  await page.getByRole('button', { name: '🖨️ Print Draft Bill' }).click();
-  await page.getByRole('dialog', { name: 'Bill preview' }).getByRole('button', { name: '🖨️ Print' }).click();
+  await page.getByRole('button', { name: 'Bill / Pay' }).click();
+  await page.getByRole('button', { name: 'Print Draft Bill' }).click();
+  await page.getByRole('dialog', { name: 'Bill preview' }).getByRole('button', { name: 'Print', exact: true }).click();
   await expect(page.getByText('Sent to the printer')).toBeVisible();
 
   const text = await printedText(page);
@@ -98,8 +98,8 @@ test('printer not reachable: clear message and one tap to the print screen', asy
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
 
-  await page.getByRole('button', { name: '📋 KOT' }).click();
-  await page.getByRole('dialog', { name: 'KOT preview' }).getByRole('button', { name: '🖨️ Print' }).click();
+  await page.getByRole('button', { name: 'KOT' }).click();
+  await page.getByRole('dialog', { name: 'KOT preview' }).getByRole('button', { name: 'Print', exact: true }).click();
   await expect(page.getByText(/Printer: Printer is off/)).toBeVisible();
   await page.getByRole('button', { name: 'Use print screen' }).click();
   await expect.poll(() => page.evaluate(() => window.__printed)).toBe(1);
@@ -112,7 +112,7 @@ test('printer setup: choose the connection and paper, test print, saved on this 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
 
-  await page.getByRole('button', { name: '📋 KOT' }).click();
+  await page.getByRole('button', { name: 'KOT' }).click();
   await page.getByRole('dialog', { name: 'KOT preview' }).getByRole('button', { name: 'Printer setup' }).click();
   const setup = page.getByRole('dialog', { name: 'Printer setup' });
   await setup.getByText('Bluetooth printer (BLE)').click();
@@ -133,9 +133,9 @@ test('unpaid bill prints a real UPI QR (exact amount) on the receipt printer', a
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
 
-  await page.getByRole('button', { name: '💵 Bill / Pay' }).click();
-  await page.getByRole('button', { name: '🖨️ Print Draft Bill' }).click();
-  await page.getByRole('dialog', { name: 'Bill preview' }).getByRole('button', { name: '🖨️ Print' }).click();
+  await page.getByRole('button', { name: 'Bill / Pay' }).click();
+  await page.getByRole('button', { name: 'Print Draft Bill' }).click();
+  await page.getByRole('dialog', { name: 'Bill preview' }).getByRole('button', { name: 'Print', exact: true }).click();
   await expect(page.getByText('Sent to the printer')).toBeVisible();
 
   const text = await printedText(page);

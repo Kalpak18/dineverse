@@ -7,6 +7,7 @@ import { fmtToken, fmtTime } from '../../utils/formatters';
 import PageHint from '../../components/PageHint';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import toast from 'react-hot-toast';
+import { ConciergeBell, CookingPot, UtensilsCrossed, StickyNote, CircleDot, Zap, CircleCheck } from 'lucide-react';
 import { TableStatusBadge, TableConfirmButton } from '../../components/TableConfirm';
 import ServiceRequestsPanel from '../../components/ServiceRequestsPanel';
 import { tableName } from '../../utils/tableName';
@@ -28,7 +29,7 @@ const STATUS_LABEL = {
   pending:   { text: 'Waiting',   color: 'text-yellow-400 bg-yellow-900/40' },
   confirmed: { text: 'Accepted',  color: 'text-blue-400   bg-blue-900/40'   },
   preparing: { text: 'Cooking',   color: 'text-orange-400 bg-orange-900/40' },
-  ready:     { text: '🛎️ READY',   color: 'text-teal-300  bg-teal-900/60 font-bold' },
+  ready:     { text: 'READY',      color: 'text-teal-300  bg-teal-900/60 font-bold' },
 };
 
 // "3" → "TABLE 3"; "Table 3" / "Patio — Table 3" stay as they are (no "TABLE Table 3")
@@ -78,7 +79,7 @@ export default function WaiterPage() {
     playNotificationSound();
     navigator.vibrate?.([200, 100, 200]);
     toast(b.ready.length > 1 ? `Ready to serve: ${b.ready.join(', ')}` : `${name} is ready to serve`,
-      { id: 'waiter-ready', icon: '🛎️', position: 'bottom-center', duration: 6000, style: { background: '#0f766e', color: '#fff', fontWeight: 700 } });
+      { id: 'waiter-ready', icon: <ConciergeBell className="w-5 h-5 flex-shrink-0" />, position: 'bottom-center', duration: 6000, style: { background: '#0f766e', color: '#fff', fontWeight: 700 } });
   };
 
   useSocketIO(
@@ -95,7 +96,7 @@ export default function WaiterPage() {
         burst.current.fresh += 1;
         resetBurstSoon();
         toast(burst.current.fresh > 1 ? `${burst.current.fresh} new orders sent to the kitchen` : 'New order sent to the kitchen',
-          { id: 'waiter-new', icon: '🍳', position: 'bottom-center', duration: 3000 });
+          { id: 'waiter-new', icon: <CookingPot className="w-5 h-5 flex-shrink-0 text-orange-500" />, position: 'bottom-center', duration: 3000 });
       }
     },
     (updated) => {
@@ -175,11 +176,11 @@ export default function WaiterPage() {
         storageKey="dv_hint_waiter"
         title="Waiter View — track all live orders and mark ready dishes as served"
         items={[
-          { icon: '🛎️', text: 'Ready orders glow teal at the top — these need to be delivered now. Tap "✅ Mark All Served" once you\'ve placed everything on the table.' },
-          { icon: '🍳', text: 'In-progress orders (Accepted / Cooking) are shown below so you know what\'s coming and can plan your trips.' },
-          { icon: '🍽️', text: 'Kitchen Pro: tap "Serve" on individual items if only part of an order is ready. The order closes automatically when everything is served.' },
-          { icon: '📝', text: 'Check the amber notes box for special requests (extra spice, allergies) before delivering.' },
-          { icon: '🔴', text: 'Red border = order waiting over 25 minutes. Prioritise these.' },
+          { icon: ConciergeBell, text: 'Ready orders glow teal at the top — these need to be delivered now. Tap "Mark All Served" once you\'ve placed everything on the table.' },
+          { icon: CookingPot, text: 'In-progress orders (Accepted / Cooking) are shown below so you know what\'s coming and can plan your trips.' },
+          { icon: UtensilsCrossed, text: 'Kitchen Pro: tap "Serve" on individual items if only part of an order is ready. The order closes automatically when everything is served.' },
+          { icon: StickyNote, text: 'Check the amber notes box for special requests (extra spice, allergies) before delivering.' },
+          { icon: CircleDot, text: 'Red border = order waiting over 25 minutes. Prioritise these.' },
         ]}
         tip="Keep this page open on your floor device. Orders update in real time — you\'ll see them the moment kitchen marks them ready."
       />
@@ -187,7 +188,7 @@ export default function WaiterPage() {
       {/* Header */}
       <div className="px-3 py-2 bg-gray-900 border-b border-gray-800 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-lg">🍽️</span>
+          <UtensilsCrossed className="w-5 h-5 text-brand-400" />
           <h1 className="font-bold text-sm md:text-base">Waiter</h1>
           <span className="hidden sm:inline text-xs text-gray-500">{cafe?.name}</span>
         </div>
@@ -220,7 +221,7 @@ export default function WaiterPage() {
 
       {orders.length === 0 ? (
         <div className="flex flex-col items-center justify-center flex-1 py-24 text-gray-600">
-          <span className="text-6xl mb-4 opacity-20">🍽️</span>
+          <div className="w-16 h-16 rounded-full bg-gray-800 text-gray-500 flex items-center justify-center mb-4"><UtensilsCrossed className="w-8 h-8" /></div>
           <p className="text-lg font-medium text-gray-500">All clear — no active orders</p>
           <p className="text-sm text-gray-600 mt-1">Orders appear here as soon as they come in.</p>
           <button type="button" onClick={() => setPad({})} className="mt-5 min-h-[48px] px-6 rounded-xl bg-brand-500 text-white font-bold">＋ Take an order</button>
@@ -231,7 +232,7 @@ export default function WaiterPage() {
           {/* ── Ready to serve ── */}
           {readyOrders.length > 0 && (
             <section>
-              <p className="text-xs font-bold text-teal-400 uppercase tracking-widest mb-2 px-1">🛎️ Ready to Serve ({readyOrders.length})</p>
+              <p className="text-xs font-bold text-teal-400 uppercase tracking-widest mb-2 px-1 flex items-center gap-1.5"><ConciergeBell className="w-3.5 h-3.5" />Ready to Serve ({readyOrders.length})</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {readyOrders.map((order) => {
                   const overdue = (now - new Date(order.created_at).getTime()) > OVERDUE_MS;
@@ -247,8 +248,8 @@ export default function WaiterPage() {
                         <span className="font-bold text-white text-xl">
                           {order.order_type === 'dine-in' ? tableLabel(order.table_number) : fmtToken(order.daily_order_number, order.order_type)}
                         </span>
-                        <span className="text-[10px] text-teal-300 bg-teal-900/60 px-2 py-0.5 rounded-full font-bold">
-                          🛎️ READY
+                        <span className="inline-flex items-center gap-1 text-[10px] text-teal-300 bg-teal-900/60 px-2 py-0.5 rounded-full font-bold">
+                          <ConciergeBell className="w-3 h-3" />READY
                         </span>
                       </div>
                       <div className="flex items-center gap-2 mb-3">
@@ -281,16 +282,16 @@ export default function WaiterPage() {
                       </div>
 
                       {order.notes && (
-                        <p className="text-xs text-amber-400 mb-2 bg-amber-950/30 rounded px-2 py-1">📝 {order.notes}</p>
+                        <p className="text-xs text-amber-400 mb-2 bg-amber-950/30 rounded px-2 py-1"><StickyNote className="inline-block w-3.5 h-3.5 mr-1 -mt-0.5 align-middle" />{order.notes}</p>
                       )}
 
                       {/* Mark All Served — always shown for ready orders regardless of kitchen mode */}
                       <button
                         onClick={() => handleOrderServe(order.id)}
                         disabled={isServingThis}
-                        className="w-full min-h-[48px] rounded-lg text-base font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white transition-colors"
+                        className="w-full min-h-[48px] rounded-lg text-base font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white transition-colors inline-flex items-center justify-center gap-2"
                       >
-                        {isServingThis ? '…' : order.order_type === 'dine-in' ? '✅ Mark All Served' : '✅ Handed over'}
+                        {isServingThis ? '…' : <><CircleCheck className="w-5 h-5" />{order.order_type === 'dine-in' ? 'Mark All Served' : 'Handed over'}</>}
                       </button>
                     </div>
                   );
@@ -302,7 +303,7 @@ export default function WaiterPage() {
           {/* ── Partial ready (individual KDS — some items at the pass, rest still cooking) ── */}
           {partialOrders.length > 0 && (
             <section>
-              <p className="text-xs font-bold text-orange-400 uppercase tracking-widest mb-2 px-1">⚡ Items Ready — Deliver Now ({partialOrders.length})</p>
+              <p className="text-xs font-bold text-orange-400 uppercase tracking-widest mb-2 px-1 flex items-center gap-1.5"><Zap className="w-3.5 h-3.5" />Items Ready — Deliver Now ({partialOrders.length})</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {partialOrders.map((order) => {
                   const overdue = (now - new Date(order.created_at).getTime()) > OVERDUE_MS;
@@ -363,7 +364,7 @@ export default function WaiterPage() {
                       )}
 
                       {order.notes && (
-                        <p className="text-xs text-amber-400 mt-1 bg-amber-950/30 rounded px-2 py-1">📝 {order.notes}</p>
+                        <p className="text-xs text-amber-400 mt-1 bg-amber-950/30 rounded px-2 py-1"><StickyNote className="inline-block w-3.5 h-3.5 mr-1 -mt-0.5 align-middle" />{order.notes}</p>
                       )}
                     </div>
                   );
@@ -375,7 +376,7 @@ export default function WaiterPage() {
           {/* ── In kitchen ── */}
           {inKitchenOrders.length > 0 && (
             <section>
-              <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 px-1">🍳 In Kitchen ({inKitchenOrders.length})</p>
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 px-1 flex items-center gap-1.5"><CookingPot className="w-3.5 h-3.5" />In Kitchen ({inKitchenOrders.length})</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {inKitchenOrders.map((order) => {
                   const overdue = (now - new Date(order.created_at).getTime()) > OVERDUE_MS;
@@ -408,7 +409,7 @@ export default function WaiterPage() {
                         ))}
                       </div>
                       {order.notes && (
-                        <p className="text-xs text-amber-500 mt-2 bg-amber-950/20 rounded px-2 py-1">📝 {order.notes}</p>
+                        <p className="text-xs text-amber-500 mt-2 bg-amber-950/20 rounded px-2 py-1"><StickyNote className="inline-block w-3.5 h-3.5 mr-1 -mt-0.5 align-middle" />{order.notes}</p>
                       )}
                     </div>
                   );

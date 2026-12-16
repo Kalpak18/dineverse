@@ -37,14 +37,14 @@ test('walk-in takeaway pays first, keeps cooking, then more items are added and 
 
   // Still on the Orders tab for the kitchen, marked paid
   const card = page.locator('div', { hasText: 'Ravi' }).filter({ has: page.getByRole('button', { name: /Add items/ }) }).last();
-  await expect(card.getByText(/✓ Paid · Cash/)).toBeVisible();
+  await expect(card.getByText(/Paid · Cash/)).toBeVisible();
 
   // More items after paying → a new round, due on its own
   await card.getByRole('button', { name: /Add items/ }).click();
   const add = page.getByRole('dialog', { name: 'Add items' });
   await addDish(add, 'Paneer Tikka');
   await add.getByRole('button', { name: 'Send to kitchen' }).click();
-  await expect(page.getByText(/➕ Added to TK/).first()).toBeVisible();
+  await expect(page.getByText(/Added to TK/).first()).toBeVisible();
   const round = await orderRow('added_to_order_id = $1', [first.id]);
   expect(round).toMatchObject({ status: 'confirmed', amount_paid: 0, final_amount: 220 });
   first = await orderRow('id = $1', [first.id]);
@@ -77,7 +77,7 @@ test('dine-in counter order goes to the chosen table; a dish with sizes asks for
   await page.goto('/owner/orders');
 
   const pad = await openPad(page);
-  await pad.getByRole('button', { name: '🍽️ Dine-in' }).click();
+  await pad.getByRole('button', { name: 'Dine-in' }).click();
   await pad.getByRole('combobox', { name: 'Table' }).selectOption({ label: 'Table 2' });
   await addDish(pad, 'Chicken Biryani');
   const sizes = page.getByRole('dialog', { name: 'Chicken Biryani options' });

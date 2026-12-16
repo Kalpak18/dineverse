@@ -17,15 +17,20 @@ import { canUpiPay } from '../../utils/upiPay';
 import { useT } from '../../i18n';
 import DiscountLines from '../../components/DiscountLines';
 import { getCustomer } from '../../utils/customerAccount';
+import {
+  Hourglass, CircleCheck, ChefHat, BellRing, UtensilsCrossed, BadgeCheck, CircleX, Check, X, PartyPopper, Timer,
+  TriangleExclamationPoint as AlertTriangle, Receipt, HandHeart, Motorbike, Package, Lock, CreditCard, Smartphone,
+  Banknote, Coins, Star, ShoppingBag, MessageCircle, Phone, Divide,
+} from 'lucide-react';
 
 const STATUS_LABELS = {
-  pending:   { label: 'Order Received', color: 'text-yellow-600 bg-yellow-50', icon: '⏳' },
-  confirmed: { label: 'Accepted',       color: 'text-blue-600 bg-blue-50',    icon: '✅' },
-  preparing: { label: 'Preparing',      color: 'text-orange-600 bg-orange-50', icon: '👨‍🍳' },
-  ready:     { label: 'Ready!',         color: 'text-teal-600 bg-teal-50',    icon: '🔔' },
-  served:    { label: 'Served',         color: 'text-green-600 bg-green-50',  icon: '🍽️' },
-  paid:      { label: 'Paid',           color: 'text-purple-600 bg-purple-50', icon: '💜' },
-  cancelled: { label: 'Cancelled',      color: 'text-red-600 bg-red-50',      icon: '❌' },
+  pending:   { label: 'Order Received', color: 'text-yellow-600 bg-yellow-50', icon: Hourglass },
+  confirmed: { label: 'Accepted',       color: 'text-blue-600 bg-blue-50',    icon: CircleCheck },
+  preparing: { label: 'Preparing',      color: 'text-orange-600 bg-orange-50', icon: ChefHat },
+  ready:     { label: 'Ready!',         color: 'text-teal-600 bg-teal-50',    icon: BellRing },
+  served:    { label: 'Served',         color: 'text-green-600 bg-green-50',  icon: UtensilsCrossed },
+  paid:      { label: 'Paid',           color: 'text-purple-600 bg-purple-50', icon: BadgeCheck },
+  cancelled: { label: 'Cancelled',      color: 'text-red-600 bg-red-50',      icon: CircleX },
 };
 
 // Swiggy-style tracker: where the order is, at a glance
@@ -66,7 +71,7 @@ function OrderProgress({ order }) {
             {i > 0 && <span className={`absolute top-3 right-1/2 w-full h-0.5 ${done || current ? 'bg-green-500' : 'bg-gray-200'}`} aria-hidden="true" />}
             <span className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black ${
               done ? 'bg-green-500 text-white' : current ? 'bg-white border-2 border-green-500 text-green-600 animate-pulse' : 'bg-gray-200 text-gray-400'}`}>
-              {done ? '✓' : i + 1}
+              {done ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : i + 1}
             </span>
             <span className={`mt-1 text-[10px] leading-tight ${current ? 'font-extrabold text-gray-900' : done ? 'text-gray-600' : 'text-gray-400'}`}>{label}</span>
           </li>
@@ -77,11 +82,11 @@ function OrderProgress({ order }) {
 }
 
 const ITEM_STATUS_LABELS = {
-  pending:   { label: 'Queued',    color: 'bg-gray-100 text-gray-500',         icon: '⏳' },
-  preparing: { label: 'Preparing', color: 'bg-orange-100 text-orange-700',     icon: '👨‍🍳' },
-  ready:     { label: 'Ready',     color: 'bg-teal-100 text-teal-700',         icon: '🔔' },
-  served:    { label: 'Served',    color: 'bg-green-100 text-green-700',       icon: '✓' },
-  cancelled: { label: 'Unavailable', color: 'bg-red-100 text-red-600',         icon: '✕' },
+  pending:   { label: 'Queued',    color: 'bg-gray-100 text-gray-500',         icon: Hourglass },
+  preparing: { label: 'Preparing', color: 'bg-orange-100 text-orange-700',     icon: ChefHat },
+  ready:     { label: 'Ready',     color: 'bg-teal-100 text-teal-700',         icon: BellRing },
+  served:    { label: 'Served',    color: 'bg-green-100 text-green-700',       icon: Check },
+  cancelled: { label: 'Unavailable', color: 'bg-red-100 text-red-600',         icon: X },
 };
 
 const POLL_MS      = 10000;               // fallback poll every 10s (socket handles real-time)
@@ -241,7 +246,7 @@ export default function OrderConfirmation() {
       );
       upsertOrder(slug, { ...target, items: updatedItems });
       setOrders(loadOrders(slug));
-      toast(`${itemName || 'An item'} is unavailable — ${reason}`, { icon: '⚠️', duration: 8000 });
+      toast(`${itemName || 'An item'} is unavailable — ${reason}`, { duration: 8000 });
     };
     socket.on('item_cancelled', onItemCancelled);
 
@@ -261,11 +266,11 @@ export default function OrderConfirmation() {
         setOrders(loadOrders(slug));
       }
       if (update.delivery_status === 'delivered') {
-        toast.success('Your order has been delivered! 🛵');
+        toast.success('Your order has been delivered!');
       } else if (update.delivery_status === 'out_for_delivery') {
-        toast('Your order is on the way! 🛵', { icon: '🛵' });
+        toast('Your order is on the way!');
       } else if (update.delivery_status === 'assigned') {
-        toast('Driver assigned — getting ready to pick up your order', { icon: '🏍️' });
+        toast('Driver assigned — getting ready to pick up your order');
       }
     };
     socket.on('delivery_updated', onDeliveryUpdated);
@@ -278,8 +283,8 @@ export default function OrderConfirmation() {
 
     // 5e. Bill reminder from owner
     socket.on('bill_reminder', () => {
-      toast('💵 Time to pay your bill!', { duration: 8000, icon: '🧾' });
-      pushNotification(slug, { title: 'Bill Ready 🧾', body: 'Your table bill is ready. Please proceed to payment.', type: 'order' });
+      toast('Time to pay your bill!', { duration: 8000 });
+      pushNotification(slug, { title: 'Bill Ready', body: 'Your table bill is ready. Please proceed to payment.', type: 'order' });
     });
 
     // 6. Join a room for every currently active order
@@ -422,7 +427,7 @@ export default function OrderConfirmation() {
               });
               upsertOrder(slug, verifyRes.data.order);
               setOrders(loadOrders(slug));
-              toast.success('Payment successful! 🎉');
+              toast.success('Payment successful!');
               resolve();
             } catch (verifyErr) {
               const status = verifyErr?.response?.status;
@@ -466,7 +471,7 @@ export default function OrderConfirmation() {
         if (data.order?.payment_verified) {
           upsertOrder(slug, data.order);
           setOrders(loadOrders(slug));
-          toast.success('Payment successful! 🎉', { id: toastId });
+          toast.success('Payment successful!', { id: toastId });
           return true;
         }
       } catch { /* keep trying */ }
@@ -518,8 +523,8 @@ export default function OrderConfirmation() {
           onClick={() => setShowSuccessFlash(false)}
         >
           <div className="bg-white rounded-3xl shadow-2xl px-8 py-10 text-center max-w-xs mx-4 animate-scale-in">
-            <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-5xl">🎉</span>
+            <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+              <PartyPopper className="w-10 h-10" />
             </div>
             <h2 className="text-2xl font-black text-gray-900 mb-1">Order Placed!</h2>
             <p className="text-gray-500 text-sm">
@@ -533,7 +538,7 @@ export default function OrderConfirmation() {
               const maxWait = minWait + 5;
               return (
                 <div className="mt-3 inline-flex items-center gap-1.5 bg-green-50 text-green-700 text-xs font-semibold px-3 py-1.5 rounded-full">
-                  <span>⏱</span>
+                  <Timer className="w-3.5 h-3.5" />
                   <span>Est. wait: {minWait}–{maxWait} min</span>
                 </div>
               );
@@ -548,7 +553,7 @@ export default function OrderConfirmation() {
         {/* Lost-connection warning — shown when socket exhausted all reconnect attempts */}
         {lostConnection && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-start gap-3">
-            <span className="text-amber-500 text-lg flex-shrink-0">⚠️</span>
+            <AlertTriangle className="w-5 h-5 text-amber-500 flex-shrink-0" />
             <div>
               <p className="text-amber-800 text-sm font-medium">Live updates paused</p>
               <p className="text-amber-600 text-xs mt-0.5">
@@ -571,13 +576,13 @@ export default function OrderConfirmation() {
             <>
               {orders.every((o) => o.status === 'cancelled') ? (
                 <>
-                  <div className="text-5xl mb-2">🧾</div>
+                  <div className="w-16 h-16 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center mx-auto mb-2"><Receipt className="w-8 h-8" /></div>
                   <h1 className="m-title text-2xl text-gray-900">Order cancelled</h1>
                   <p className="text-gray-500 text-sm mt-1">Nothing to pay. Want to order something else?</p>
                 </>
               ) : (
                 <>
-                  <div className="text-5xl mb-2">🙏</div>
+                  <div className="w-16 h-16 rounded-full bg-green-50 text-green-600 flex items-center justify-center mx-auto mb-2"><HandHeart className="w-8 h-8" /></div>
                   <h1 className="m-title text-2xl text-gray-900">Thank You!</h1>
                   <p className="text-gray-500 text-sm mt-1">All done! We hope you had a great experience.</p>
                 </>
@@ -591,7 +596,7 @@ export default function OrderConfirmation() {
             </>
           ) : (
             <>
-              <div className="text-5xl mb-2">🎉</div>
+              <div className="w-16 h-16 rounded-full bg-green-50 text-green-600 flex items-center justify-center mx-auto mb-2"><PartyPopper className="w-8 h-8" /></div>
               <h1 className="m-title text-2xl text-gray-900">{t('order.title')}</h1>
               <p className="text-gray-500 text-sm mt-1">
                 {activeCount} active order{activeCount !== 1 ? 's' : ''} ·{' '}
@@ -603,9 +608,9 @@ export default function OrderConfirmation() {
                 <button
                   onClick={handleShowTableBill}
                   disabled={loadingBill}
-                  className="mt-3 px-4 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-600 text-xs font-semibold hover:bg-gray-50 transition-colors disabled:opacity-60"
+                  className="mt-3 px-4 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-600 text-xs font-semibold hover:bg-gray-50 transition-colors disabled:opacity-60 inline-flex items-center gap-1.5"
                 >
-                  {loadingBill ? '…' : t('order.viewTableBill')}
+                  {loadingBill ? '…' : <><Receipt className="w-3.5 h-3.5" />{t('order.viewTableBill')}</>}
                 </button>
               )}
               {/* Call waiter / request bill for the latest open dine-in order */}
@@ -625,9 +630,9 @@ export default function OrderConfirmation() {
               ? 'ready'
               : order.status;
           const stage = order.order_type === 'delivery' && order.status !== 'cancelled' ? deliveryStage(order) : null;
-          const statusInfo = stage === 'on_way' ? { icon: '🛵', color: 'text-blue-700 bg-blue-50' }
-            : stage === 'delivered' && order.status !== 'paid' ? { icon: '✅', color: 'text-green-700 bg-green-50' }
-            : stage === 'ready' ? { icon: '📦', color: 'text-teal-700 bg-teal-50' }
+          const statusInfo = stage === 'on_way' ? { icon: Motorbike, color: 'text-blue-700 bg-blue-50' }
+            : stage === 'delivered' && order.status !== 'paid' ? { icon: CircleCheck, color: 'text-green-700 bg-green-50' }
+            : stage === 'ready' ? { icon: Package, color: 'text-teal-700 bg-teal-50' }
             : STATUS_LABELS[displayStatus] || STATUS_LABELS.pending;
           const statusText = stage === 'on_way' ? 'On the way'
             : stage === 'delivered' && order.status !== 'paid' ? 'Delivered'
@@ -655,8 +660,8 @@ export default function OrderConfirmation() {
                   <p className="text-xs text-gray-400 font-medium tracking-wide">TOKEN</p>
                   <p className="font-black text-gray-900 text-3xl leading-none">{fmtToken(order.daily_order_number, order.order_type)}</p>
                 </div>
-                <span className={`badge ${statusInfo.color} px-3 py-1.5 text-sm`}>
-                  {statusInfo.icon} {statusText}
+                <span className={`badge ${statusInfo.color} px-3 py-1.5 text-sm inline-flex items-center gap-1.5`}>
+                  <statusInfo.icon className="w-4 h-4 flex-shrink-0" />{statusText}
                 </span>
               </div>
 
@@ -698,7 +703,7 @@ export default function OrderConfirmation() {
                     etaMins <= 5 ? 'bg-orange-50 text-orange-700 border border-orange-200' :
                     'bg-blue-50 text-blue-700 border border-blue-100'
                   }`}>
-                    <span className="text-base">{etaMins <= 0 ? '🔔' : '⏱'}</span>
+                    {etaMins <= 0 ? <BellRing className="w-4 h-4 flex-shrink-0" /> : <Timer className="w-4 h-4 flex-shrink-0" />}
                     <span>{etaMins <= 0 ? 'Your order is almost ready!' : `Ready in ~${etaMins} min`}</span>
                   </div>
                 );
@@ -727,8 +732,8 @@ export default function OrderConfirmation() {
                         <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
                           {itemStatusCfg && (
                             <>
-                              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${itemStatusCfg.color}`}>
-                                {itemStatusCfg.icon} {itemStatusCfg.label}
+                              <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${itemStatusCfg.color}`}>
+                                <itemStatusCfg.icon className="w-3 h-3" />{itemStatusCfg.label}
                               </span>
                               {isCancelled && item.cancellation_reason && (
                                 <span className="text-[11px] text-red-500">— {item.cancellation_reason}</span>
@@ -741,7 +746,7 @@ export default function OrderConfirmation() {
                               itemRemaining <= 3 ? 'bg-red-100 text-red-600' :
                               'bg-orange-100 text-orange-600'
                             }`}>
-                              {itemRemaining <= 0 ? '✓ Almost ready' : `~${itemRemaining}m`}
+                              {itemRemaining <= 0 ? <span className="inline-flex items-center gap-0.5"><Check className="w-3 h-3" />Almost ready</span> : `~${itemRemaining}m`}
                             </span>
                           )}
                         </div>
@@ -797,7 +802,7 @@ export default function OrderConfirmation() {
                 )}
                 {parseFloat(order.delivery_fee || 0) > 0 && (
                   <div className="flex justify-between text-gray-500 text-xs">
-                    <span>🛵 Delivery fee</span>
+                    <span className="inline-flex items-center gap-1"><Motorbike className="w-3.5 h-3.5" />Delivery fee</span>
                     <span>{c(order.delivery_fee)}</span>
                   </div>
                 )}
@@ -862,10 +867,11 @@ export default function OrderConfirmation() {
 
               {/* Ready banners — only for non-delivery orders */}
               {isReady && order.order_type !== 'delivery' && (
-                <div className="mt-3 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2 text-xs text-teal-800 font-medium">
+                <div className="mt-3 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2 text-xs text-teal-800 font-medium flex items-center gap-1.5">
+                  <BellRing className="w-3.5 h-3.5 flex-shrink-0" />
                   {order.order_type === 'takeaway'
-                    ? '🔔 Your order is ready! Please collect at the counter.'
-                    : '🔔 Food is ready — your waiter is on the way!'}
+                    ? 'Your order is ready! Please collect at the counter.'
+                    : 'Food is ready — your waiter is on the way!'}
                 </div>
               )}
 
@@ -892,7 +898,7 @@ export default function OrderConfirmation() {
                     onClick={() => isPending && setConfirmCancel(order.id)}
                     disabled={isAccepted || cancelling === order.id}
                     title={isAccepted ? 'Order already accepted — cannot cancel' : ''}
-                    className={`w-full min-h-[44px] rounded-xl border text-sm font-medium transition-colors
+                    className={`w-full min-h-[44px] rounded-xl border text-sm font-medium transition-colors inline-flex items-center justify-center gap-1.5
                       ${isAccepted
                         ? 'border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed'
                         : 'border-red-300 text-red-600 bg-white hover:bg-red-50 disabled:opacity-50'
@@ -902,16 +908,16 @@ export default function OrderConfirmation() {
                       ? 'Cancelling…'
                       : isAccepted
                         ? (order.status === 'confirmed'
-                            ? '🔒 Cannot cancel — the café has accepted it'
-                            : '🔒 Cannot cancel — order is being prepared')
+                            ? <><Lock className="w-4 h-4" />Cannot cancel — the café has accepted it</>
+                            : <><Lock className="w-4 h-4" />Cannot cancel — order is being prepared</>)
                         : 'Cancel Order'}
                   </button>
                 )}
 
                 {/* Paid online, waiting for staff to close the order */}
                 {(order.payment_verified || parseFloat(order.amount_paid) >= parseFloat(order.final_amount || order.total_amount)) && order.status !== 'paid' && order.status !== 'cancelled' && (
-                  <p role="status" className="rounded-xl bg-green-50 border border-green-200 text-green-700 text-sm font-semibold text-center px-3 py-2.5">
-                    💳 {t('order.paidOnline')}
+                  <p role="status" className="rounded-xl bg-green-50 border border-green-200 text-green-700 text-sm font-semibold text-center px-3 py-2.5 flex items-center justify-center gap-1.5">
+                    <CreditCard className="w-4 h-4 flex-shrink-0" />{t('order.paidOnline')}
                   </p>
                 )}
 
@@ -923,7 +929,7 @@ export default function OrderConfirmation() {
                       {cafeInfo?.logo_url ? (
                         <img src={cafeInfo.logo_url} alt={cafeInfo.name} className="w-8 h-8 rounded-lg object-cover flex-shrink-0" />
                       ) : (
-                        <span className="text-green-600 text-xl flex-shrink-0">🔒</span>
+                        <Lock className="w-5 h-5 text-green-600 flex-shrink-0" />
                       )}
                       <div>
                         <p className="text-xs text-green-700">Payment goes to</p>
@@ -943,7 +949,7 @@ export default function OrderConfirmation() {
                           </svg>
                           Processing…
                         </>
-                      ) : `📱 Pay ${c(order.final_amount || order.total_amount)} via UPI`}
+                      ) : <><Smartphone className="w-5 h-5" />{`Pay ${c(order.final_amount || order.total_amount)} via UPI`}</>}
                     </button>
                     <p className="text-[11px] text-center text-gray-500 mt-1.5">GPay · PhonePe · Paytm · BHIM · any UPI app</p>
                     <button
@@ -963,8 +969,8 @@ export default function OrderConfirmation() {
                   canUpiPay(cafeInfo, parseFloat(order.final_amount || order.total_amount)) ? (
                     <UpiPayBox slug={slug} cafe={cafeInfo} order={order} />
                   ) : (
-                    <p className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold text-center px-3 py-2.5">
-                      💵 {t(order.order_type === 'delivery' ? 'order.payRider' : 'order.payAtCounter', { amount: c(order.final_amount || order.total_amount) })}
+                    <p className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold text-center px-3 py-2.5 flex items-center justify-center gap-1.5">
+                      <Banknote className="w-4 h-4 flex-shrink-0" />{t(order.order_type === 'delivery' ? 'order.payRider' : 'order.payAtCounter', { amount: c(order.final_amount || order.total_amount) })}
                     </p>
                   )
                 )}
@@ -972,13 +978,13 @@ export default function OrderConfirmation() {
                 {/* Cashback: what this order earned (or what a free account would have) */}
                 {order.status === 'paid' && parseFloat(order.credits_earned || 0) > 0 && (
                   <p className="rounded-xl bg-green-50 border border-green-200 text-green-800 text-sm font-semibold text-center px-3 py-2.5">
-                    💰 You earned {c(order.credits_earned)} DineVerse credits — use them at any café
+                    <Coins className="w-4 h-4 inline-block align-[-3px] mr-1.5" />You earned {c(order.credits_earned)} DineVerse credits — use them at any café
                   </p>
                 )}
                 {order.status === 'paid' && !getCustomer() && cafeInfo?.growth?.cashback && (
                   <Link to={`/account?from=${slug}&mode=signup`}
                     className="block rounded-xl bg-green-50 border border-green-200 text-green-800 text-sm text-center px-3 py-2.5">
-                    💰 Sign up and get <b>{cafeInfo.growth.cashback.percent}% back</b> on every order at any DineVerse café →
+                    <Coins className="w-4 h-4 inline-block align-[-3px] mr-1.5" />Sign up and get <b>{cafeInfo.growth.cashback.percent}% back</b> on every order at any DineVerse café →
                   </Link>
                 )}
 
@@ -986,9 +992,9 @@ export default function OrderConfirmation() {
                 {order.status === 'paid' && (
                   <button
                     onClick={() => setReceiptOrder(order)}
-                    className="w-full py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold transition-colors"
+                    className="w-full py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
                   >
-                    🧾 View Receipt
+                    <Receipt className="w-3.5 h-3.5" />View Receipt
                   </button>
                 )}
 
@@ -996,9 +1002,9 @@ export default function OrderConfirmation() {
                 {order.status === 'paid' && !rated.has(order.id) && (
                   <button
                     onClick={() => setRatingOrder(order)}
-                    className="w-full py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold hover:bg-amber-100 transition-colors"
+                    className="w-full py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold hover:bg-amber-100 transition-colors inline-flex items-center justify-center gap-1.5"
                   >
-                    ⭐ Rate your experience
+                    <Star className="w-3.5 h-3.5" fill="currentColor" />Rate your experience
                   </button>
                 )}
 
@@ -1073,7 +1079,7 @@ export default function OrderConfirmation() {
                 <span>{new Date(receiptOrder.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
               </div>
               <div className="flex justify-between text-xs text-gray-500">
-                <span>{receiptOrder.order_type === 'takeaway' ? '🥡 Takeaway' : `🍽️ ${receiptOrder.table_number}`}</span>
+                <span className="inline-flex items-center gap-1">{receiptOrder.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : <><UtensilsCrossed className="w-3.5 h-3.5" />{receiptOrder.table_number}</>}</span>
                 <span>Customer: {receiptOrder.customer_name}</span>
               </div>
 
@@ -1143,7 +1149,7 @@ export default function OrderConfirmation() {
 
               <div className="text-center pt-2">
                 <div className="inline-flex items-center gap-1.5 bg-green-50 border border-green-200 rounded-full px-4 py-1.5">
-                  <span className="text-green-600 font-bold text-xs">✓ PAID</span>
+                  <span className="text-green-600 font-bold text-xs inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" />PAID</span>
                 </div>
                 <p className="text-xs text-gray-400 mt-3">Thank you for dining with us!</p>
               </div>
@@ -1171,7 +1177,7 @@ export default function OrderConfirmation() {
                 <h3 className="font-bold text-gray-900">Table Bill</h3>
                 <p className="text-xs text-gray-400">{tableBill.table_number} · {tableBill.cafe_name}</p>
               </div>
-              <button onClick={() => setTableBill(null)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400">✕</button>
+              <button onClick={() => setTableBill(null)} aria-label="Close" className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400"><X className="w-5 h-5" /></button>
             </div>
             <div className="overflow-y-auto flex-1 px-5 pb-4 space-y-3">
               {(tableBill.orders || []).map((order, i) => (
@@ -1290,7 +1296,7 @@ function SplitCalculator({ total, mine, tableLabel, cafeName, c }) {
   };
   return (
     <div className="mt-4 rounded-xl border border-gray-200 p-3 space-y-3">
-      <p className="text-sm font-bold text-gray-800">{t('split.title')}</p>
+      <p className="text-sm font-bold text-gray-800 flex items-center gap-1.5"><Divide className="w-4 h-4" />{t('split.title')}</p>
       <div className="flex items-center justify-between">
         <span className="text-sm text-gray-600">{t('split.people')}</span>
         <div className="flex items-center gap-2">
@@ -1372,7 +1378,7 @@ function CustomerChatWidget({ order, slug, socketRef }) {
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 min-h-[40px] text-xs font-medium text-gray-500 hover:text-brand-600 transition-colors"
       >
-        <span>💬 Chat with café</span>
+        <span className="inline-flex items-center gap-1.5"><MessageCircle className="w-3.5 h-3.5" />Chat with café</span>
         {unread > 0 && (
           <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
             {unread}
@@ -1429,18 +1435,18 @@ function CustomerChatWidget({ order, slug, socketRef }) {
 
 // ─── Delivery Status Bar ───────────────────────────────────────
 const DELIVERY_STEPS = [
-  { key: 'pending',          icon: '⏳', label: 'Order received'    },
-  { key: 'assigned',         icon: '🏍️', label: 'Driver assigned'   },
-  { key: 'picked_up',        icon: '📦', label: 'Picked up'         },
-  { key: 'out_for_delivery', icon: '🛵', label: 'On the way'        },
-  { key: 'delivered',        icon: '✅', label: 'Delivered'         },
+  { key: 'pending',          icon: Hourglass, label: 'Order received'    },
+  { key: 'assigned',         icon: Motorbike, label: 'Driver assigned'   },
+  { key: 'picked_up',        icon: Package, label: 'Picked up'         },
+  { key: 'out_for_delivery', icon: Motorbike, label: 'On the way'        },
+  { key: 'delivered',        icon: CircleCheck, label: 'Delivered'         },
 ];
 
 function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredAt, deliveryFailedReason, deliveryAddress }) {
   if (!deliveryStatus) {
     return (
-      <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs text-blue-700">
-        🛵 Delivery order · {deliveryAddress || 'Address on file'}
+      <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs text-blue-700 flex items-center gap-1.5">
+        <Motorbike className="w-3.5 h-3.5 flex-shrink-0" />Delivery order · {deliveryAddress || 'Address on file'}
       </div>
     );
   }
@@ -1448,7 +1454,7 @@ function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredA
   if (deliveryStatus === 'failed') {
     return (
       <div className="mt-3 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700">
-        <p className="font-semibold">❌ Delivery could not be completed</p>
+        <p className="font-semibold flex items-center gap-1.5"><CircleX className="w-3.5 h-3.5 flex-shrink-0" />Delivery could not be completed</p>
         {deliveryFailedReason && <p className="mt-0.5">{deliveryFailedReason}</p>}
       </div>
     );
@@ -1465,7 +1471,7 @@ function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredA
             <div className={`w-7 h-7 rounded-full flex items-center justify-center text-sm transition-all ${
               i <= currentIdx ? 'bg-brand-500 text-white' : 'bg-gray-200 text-gray-400'
             }`}>
-              {step.icon}
+              <step.icon className="w-4 h-4" />
             </div>
             <span className={`text-[9px] text-center leading-tight ${i <= currentIdx ? 'text-brand-700 font-semibold' : 'text-gray-400'}`}>
               {step.label}
@@ -1486,10 +1492,10 @@ function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredA
       {/* Driver info — show once assigned */}
       {driverName && (
         <div className="mt-2 flex items-center justify-between bg-white rounded-lg px-3 py-2 text-xs">
-          <span className="text-gray-600">🏍️ <span className="font-medium">{driverName}</span> · your rider</span>
+          <span className="text-gray-600 inline-flex items-center gap-1.5"><Motorbike className="w-3.5 h-3.5 flex-shrink-0" /><span><span className="font-medium">{driverName}</span> · your rider</span></span>
           {driverPhone && deliveryStatus !== 'delivered' && (
-            <a href={`tel:${driverPhone}`} className="px-3 py-2 -my-1 rounded-lg bg-brand-500 text-white font-semibold">
-              📞 Call
+            <a href={`tel:${driverPhone}`} className="px-3 py-2 -my-1 rounded-lg bg-brand-500 text-white font-semibold inline-flex items-center gap-1.5">
+              <Phone className="w-3.5 h-3.5" />Call
             </a>
           )}
         </div>
@@ -1525,7 +1531,7 @@ function RatingModal({ order, slug, onDone, onSkip }) {
         <div className="h-1 bg-gradient-to-r from-yellow-400 to-orange-400 rounded-t-2xl" />
         <div className="p-6 space-y-4">
           <div className="text-center">
-            <p className="text-3xl mb-2">⭐</p>
+            <div className="w-14 h-14 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-2"><Star className="w-7 h-7" fill="currentColor" /></div>
             <h3 className="font-bold text-gray-900 text-lg">How was your experience?</h3>
             <p className="text-sm text-gray-500 mt-1">Rate your order {fmtToken(order.daily_order_number, order.order_type)}</p>
           </div>
@@ -1538,15 +1544,16 @@ function RatingModal({ order, slug, onDone, onSkip }) {
                 onMouseEnter={() => setHovered(star)}
                 onMouseLeave={() => setHovered(0)}
                 onClick={() => setRating(star)}
+                aria-label={`${star} star${star !== 1 ? 's' : ''}`}
                 className="text-4xl transition-transform hover:scale-110 active:scale-95"
               >
-                <span className={(hovered || rating) >= star ? 'text-yellow-400' : 'text-gray-200'}>★</span>
+                <Star className={`w-9 h-9 ${(hovered || rating) >= star ? 'text-yellow-400' : 'text-gray-200'}`} fill="currentColor" />
               </button>
             ))}
           </div>
           {rating > 0 && (
             <p className="text-center text-sm font-medium text-gray-600">
-              {['', 'Poor 😞', 'Fair 😐', 'Good 🙂', 'Great 😄', 'Excellent! 🤩'][rating]}
+              {['', 'Poor', 'Fair', 'Good', 'Great', 'Excellent!'][rating]}
             </p>
           )}
 

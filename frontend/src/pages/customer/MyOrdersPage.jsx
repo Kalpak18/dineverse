@@ -14,26 +14,30 @@ import { loadOrders, upsertOrder, removeOrder } from '../../utils/cafeOrderStora
 import { loadReservations, upsertReservation, removeReservation } from '../../utils/cafeReservationStorage';
 import { getOrderStatus, cancelOrder, getCafeBySlug, getCustomerMessages, postCustomerMessage } from '../../services/api';
 import toast from 'react-hot-toast';
+import {
+  Hourglass, CircleCheck, ChefHat, BellRing, UtensilsCrossed, BadgeCheck, CircleX, Clock, CircleQuestionMark,
+  HandHeart, ClipboardList, CalendarDays, Receipt, ShoppingBag, Timer, Check, Motorbike, RotateCcw, MapPin, MessageCircle,
+} from 'lucide-react';
 import { pushNotification } from '../../utils/customerNotifications';
 import { isInclusiveTax, feeLabel } from '../../utils/billDisplay';
 import DiscountLines from '../../components/DiscountLines';
 
 const ORDER_STATUS = {
-  pending:   { label: 'Waiting',   color: 'bg-yellow-100 text-yellow-800 border-yellow-200', dot: 'bg-yellow-400', icon: '⏳' },
-  confirmed: { label: 'Accepted',  color: 'bg-blue-100 text-blue-800 border-blue-200',       dot: 'bg-blue-400',   icon: '✅' },
-  preparing: { label: 'Preparing', color: 'bg-orange-100 text-orange-800 border-orange-200', dot: 'bg-orange-400', icon: '👨‍🍳' },
-  ready:     { label: 'Ready!',    color: 'bg-teal-100 text-teal-800 border-teal-200',        dot: 'bg-teal-400',   icon: '🔔' },
-  served:    { label: 'Served',    color: 'bg-green-100 text-green-800 border-green-200',     dot: 'bg-green-400',  icon: '🍽️' },
-  paid:      { label: 'Paid',      color: 'bg-purple-100 text-purple-800 border-purple-200',  dot: 'bg-purple-400', icon: '💜' },
-  cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-800 border-red-200',           dot: 'bg-red-400',    icon: '❌' },
+  pending:   { label: 'Waiting',   color: 'bg-yellow-100 text-yellow-800 border-yellow-200', dot: 'bg-yellow-400', icon: Hourglass },
+  confirmed: { label: 'Accepted',  color: 'bg-blue-100 text-blue-800 border-blue-200',       dot: 'bg-blue-400',   icon: CircleCheck },
+  preparing: { label: 'Preparing', color: 'bg-orange-100 text-orange-800 border-orange-200', dot: 'bg-orange-400', icon: ChefHat },
+  ready:     { label: 'Ready!',    color: 'bg-teal-100 text-teal-800 border-teal-200',        dot: 'bg-teal-400',   icon: BellRing },
+  served:    { label: 'Served',    color: 'bg-green-100 text-green-800 border-green-200',     dot: 'bg-green-400',  icon: UtensilsCrossed },
+  paid:      { label: 'Paid',      color: 'bg-purple-100 text-purple-800 border-purple-200',  dot: 'bg-purple-400', icon: BadgeCheck },
+  cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-800 border-red-200',           dot: 'bg-red-400',    icon: CircleX },
 };
 
 const RES_STATUS = {
-  pending:   { label: 'Awaiting Confirmation', color: 'bg-yellow-100 text-yellow-800', icon: '⏳' },
-  confirmed: { label: 'Confirmed',             color: 'bg-green-100 text-green-800',   icon: '✅' },
-  cancelled: { label: 'Cancelled',             color: 'bg-red-100 text-red-800',       icon: '❌' },
-  completed: { label: 'Completed',             color: 'bg-gray-100 text-gray-600',     icon: '🍽️' },
-  no_show:   { label: 'Expired',               color: 'bg-gray-100 text-gray-500',     icon: '🕐' },
+  pending:   { label: 'Awaiting Confirmation', color: 'bg-yellow-100 text-yellow-800', icon: Hourglass },
+  confirmed: { label: 'Confirmed',             color: 'bg-green-100 text-green-800',   icon: CircleCheck },
+  cancelled: { label: 'Cancelled',             color: 'bg-red-100 text-red-800',       icon: CircleX },
+  completed: { label: 'Completed',             color: 'bg-gray-100 text-gray-600',     icon: UtensilsCrossed },
+  no_show:   { label: 'Expired',               color: 'bg-gray-100 text-gray-500',     icon: Clock },
 };
 
 const TABS = { ACTIVE: 'active', RESERVATIONS: 'reservations', HISTORY: 'history' };
@@ -113,11 +117,11 @@ export default function MyOrdersPage() {
       upsertOrder(slug, updated);
       refreshOrders();
       if (updated.status === 'ready') {
-        toast('🔔 Your order is ready!', { duration: 6000 });
-        pushNotification(slug, { title: 'Order Ready! 🔔', body: 'Your order is ready for pickup / serving.', type: 'order' });
+        toast('Your order is ready!', { duration: 6000 });
+        pushNotification(slug, { title: 'Order Ready!', body: 'Your order is ready for pickup / serving.', type: 'order' });
       }
       if (updated.status === 'confirmed') {
-        pushNotification(slug, { title: 'Order Confirmed ✅', body: 'The café has accepted your order.', type: 'order' });
+        pushNotification(slug, { title: 'Order Confirmed', body: 'The café has accepted your order.', type: 'order' });
       }
       if (updated.status === 'cancelled') {
         toast.error('Order cancelled by café.');
@@ -129,8 +133,8 @@ export default function MyOrdersPage() {
       upsertReservation(slug, updated);
       refreshRes();
       if (updated.status === 'confirmed') {
-        toast.success('Table reservation confirmed! ✅', { duration: 6000 });
-        pushNotification(slug, { title: 'Reservation Confirmed ✅', body: `Your table is confirmed for ${updated.reserved_time ? updated.reserved_time.slice(0, 5) : 'your slot'}.`, type: 'reservation' });
+        toast.success('Table reservation confirmed!', { duration: 6000 });
+        pushNotification(slug, { title: 'Reservation Confirmed', body: `Your table is confirmed for ${updated.reserved_time ? updated.reserved_time.slice(0, 5) : 'your slot'}.`, type: 'reservation' });
       }
       if (updated.status === 'cancelled') {
         toast.error('Reservation cancelled by café.');
@@ -139,8 +143,8 @@ export default function MyOrdersPage() {
     });
 
     socket.on('bill_reminder', () => {
-      toast('💵 Time to pay your bill!', { duration: 8000, icon: '🧾' });
-      pushNotification(slug, { title: 'Bill Ready 🧾', body: 'Your table bill is ready. Please proceed to payment.', type: 'order' });
+      toast('Time to pay your bill!', { duration: 8000 });
+      pushNotification(slug, { title: 'Bill Ready', body: 'Your table bill is ready. Please proceed to payment.', type: 'order' });
     });
 
     // Fallback polling — stops after 2h or when all orders reach terminal state
@@ -304,7 +308,7 @@ export default function MyOrdersPage() {
             {activeOrders.length === 0 ? (
               allDone ? (
                 <div className="text-center py-12 px-4">
-                  <div className="text-5xl mb-3">🙏</div>
+                  <div className="w-16 h-16 rounded-full bg-green-50 text-green-600 flex items-center justify-center mx-auto mb-3"><HandHeart className="w-8 h-8" /></div>
                   <h2 className="font-bold text-gray-900 text-lg">All done!</h2>
                   <p className="text-gray-500 text-sm mt-1 mb-5">Your orders are complete. Hope you enjoyed!</p>
                   <button
@@ -315,7 +319,7 @@ export default function MyOrdersPage() {
                   </button>
                 </div>
               ) : (
-                <EmptyState icon="📋" title="No active orders" sub="Place a new order from the menu." action={{ label: 'View Menu', to: `/cafe/${slug}/menu` }} />
+                <EmptyState icon={ClipboardList} title="No active orders" sub="Place a new order from the menu." action={{ label: 'View Menu', to: `/cafe/${slug}/menu` }} />
               )
             ) : (
               activeOrders.map((order) => (
@@ -337,7 +341,7 @@ export default function MyOrdersPage() {
         {activeTab === TABS.RESERVATIONS && (
           <>
             {reservations.length === 0 ? (
-              <EmptyState icon="📅" title="No bookings" sub="Book a table from the café page." action={{ label: 'Book a Table', to: `/cafe/${slug}` }} />
+              <EmptyState icon={CalendarDays} title="No bookings" sub="Book a table from the café page." action={{ label: 'Book a Table', to: `/cafe/${slug}` }} />
             ) : (
               reservations.map((r) => (
                 <ReservationCard key={r.id} res={r} onDismiss={handleDismissRes} />
@@ -350,7 +354,7 @@ export default function MyOrdersPage() {
         {activeTab === TABS.HISTORY && (
           <>
             {historyOrders.length === 0 ? (
-              <EmptyState icon="🧾" title="No past orders" sub="Completed orders will appear here." />
+              <EmptyState icon={Receipt} title="No past orders" sub="Completed orders will appear here." />
             ) : (
               groupByDate(historyOrders.filter((o) => o.created_at)).map(({ label, orders: dayOrders }) => (
                 <div key={label}>
@@ -400,7 +404,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
       {/* Status bar */}
       <div className={`flex items-center gap-2 px-4 py-2.5 border-b border-gray-50 ${cfg.color} bg-opacity-60`}>
-        <span className="text-base">{cfg.icon}</span>
+        <cfg.icon className="w-4 h-4 flex-shrink-0" />
         <span className="text-xs font-bold tracking-wide">{cfg.label}</span>
         <div className={`ml-auto w-2 h-2 rounded-full ${cfg.dot} ${!isTerminal ? 'animate-pulse' : ''}`} />
       </div>
@@ -418,8 +422,8 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
           </div>
           <div className="text-right">
             <p className="text-xs text-gray-400">{fmtTime(order.created_at)}</p>
-            <p className="text-xs font-medium text-gray-600 mt-0.5">
-              {order.order_type === 'takeaway' ? '🥡 Takeaway' : `🍽️ ${order.table_number}`}
+            <p className="text-xs font-medium text-gray-600 mt-0.5 inline-flex items-center gap-1">
+              {order.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : <><UtensilsCrossed className="w-3.5 h-3.5" />{order.table_number}</>}
             </p>
           </div>
         </div>
@@ -431,7 +435,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
             etaMins <= 5 ? 'bg-orange-50 text-orange-700 border border-orange-200' :
             'bg-blue-50 text-blue-700 border border-blue-100'
           }`}>
-            <span className="text-base">{etaMins <= 0 ? '🔔' : '⏱'}</span>
+            {etaMins <= 0 ? <BellRing className="w-4 h-4 flex-shrink-0" /> : <Timer className="w-4 h-4 flex-shrink-0" />}
             <span>
               {etaMins <= 0 ? 'Your order is almost ready!' : `Ready in ~${etaMins} min`}
             </span>
@@ -459,11 +463,14 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
                       item.item_status === 'cancelled' ? 'bg-red-100 text-red-700' :
                       'bg-gray-100 text-gray-600'
                     }`}>
-                      {item.item_status === 'pending' ? '⏳' :
-                       item.item_status === 'preparing' ? '👨‍🍳' :
-                       item.item_status === 'ready' ? '🔔' :
-                       item.item_status === 'served' ? '✅' :
-                       item.item_status === 'cancelled' ? '❌' : '❓'}
+                      {(() => {
+                        const ItemIcon = item.item_status === 'pending' ? Hourglass :
+                          item.item_status === 'preparing' ? ChefHat :
+                          item.item_status === 'ready' ? BellRing :
+                          item.item_status === 'served' ? CircleCheck :
+                          item.item_status === 'cancelled' ? CircleX : CircleQuestionMark;
+                        return <ItemIcon className="w-3 h-3" />;
+                      })()}
                       {item.item_status}
                     </span>
                     {itemRemaining !== null && (
@@ -472,7 +479,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
                         itemRemaining <= 3 ? 'bg-red-100 text-red-600' :
                         'bg-orange-100 text-orange-600'
                       }`}>
-                        {itemRemaining <= 0 ? '✓ Ready' : `~${itemRemaining}m`}
+                        {itemRemaining <= 0 ? <span className="inline-flex items-center gap-0.5"><Check className="w-3 h-3" />Ready</span> : `~${itemRemaining}m`}
                       </span>
                     )}
                     {item.cancellation_reason && (
@@ -532,7 +539,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
           )}
           {parseFloat(order.delivery_fee || 0) > 0 && (
             <div className="flex justify-between text-gray-500 text-xs">
-              <span>🛵 Delivery fee</span>
+              <span className="inline-flex items-center gap-1"><Motorbike className="w-3.5 h-3.5" />Delivery fee</span>
               <span>{c(order.delivery_fee)}</span>
             </div>
           )}
@@ -566,10 +573,11 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
 
         {/* Ready banner */}
         {isReady && (
-          <div className="mt-2.5 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2 text-xs text-teal-800 font-medium">
+          <div className="mt-2.5 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2 text-xs text-teal-800 font-medium flex items-center gap-1.5">
+            <BellRing className="w-3.5 h-3.5 flex-shrink-0" />
             {order.order_type === 'takeaway'
-              ? '🔔 Ready! Please collect at the counter.'
-              : '🔔 Food is ready — your waiter is on the way!'}
+              ? 'Ready! Please collect at the counter.'
+              : 'Food is ready — your waiter is on the way!'}
           </div>
         )}
 
@@ -586,17 +594,17 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
           {order.status === 'paid' && (
             <button
               onClick={() => setReceiptOrder(order)}
-              className="flex-1 py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold transition-colors"
+              className="flex-1 py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
             >
-              🧾 View Receipt
+              <Receipt className="w-3.5 h-3.5" />View Receipt
             </button>
           )}
           {order.status === 'paid' && onReorder && (order.items || []).length > 0 && (
             <button
               onClick={() => onReorder(order)}
-              className="flex-1 py-2 rounded-xl border border-brand-200 text-brand-600 text-xs font-semibold hover:bg-brand-50 transition-colors"
+              className="flex-1 py-2 rounded-xl border border-brand-200 text-brand-600 text-xs font-semibold hover:bg-brand-50 transition-colors inline-flex items-center justify-center gap-1.5"
             >
-              🔄 Re-order
+              <RotateCcw className="w-3.5 h-3.5" />Re-order
             </button>
           )}
           {isTerminal && (
@@ -641,7 +649,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
                 <span>{new Date(receiptOrder.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
               </div>
               <div className="flex justify-between text-xs text-gray-500">
-                <span>{receiptOrder.order_type === 'takeaway' ? '🥡 Takeaway' : `🍽️ ${receiptOrder.table_number}`}</span>
+                <span className="inline-flex items-center gap-1">{receiptOrder.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : <><UtensilsCrossed className="w-3.5 h-3.5" />{receiptOrder.table_number}</>}</span>
                 <span>Customer: {receiptOrder.customer_name}</span>
               </div>
 
@@ -697,7 +705,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
                 )}
                 {parseFloat(receiptOrder.delivery_fee || 0) > 0 && (
                   <div className="flex justify-between text-gray-500">
-                    <span>🛵 Delivery fee</span>
+                    <span className="inline-flex items-center gap-1"><Motorbike className="w-3.5 h-3.5" />Delivery fee</span>
                     <span>{c(receiptOrder.delivery_fee)}</span>
                   </div>
                 )}
@@ -715,7 +723,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
 
               <div className="text-center pt-2">
                 <div className="inline-flex items-center gap-1.5 bg-green-50 border border-green-200 rounded-full px-4 py-1.5">
-                  <span className="text-green-600 font-bold text-xs">✓ PAID</span>
+                  <span className="text-green-600 font-bold text-xs inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" />PAID</span>
                 </div>
                 <p className="text-xs text-gray-400 mt-3">Thank you for dining with us!</p>
               </div>
@@ -746,7 +754,7 @@ function ReservationCard({ res, onDismiss }) {
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
       {/* Status bar */}
       <div className={`flex items-center gap-2 px-4 py-2.5 ${cfg.color}`}>
-        <span>{cfg.icon}</span>
+        <cfg.icon className="w-4 h-4 flex-shrink-0" />
         <span className="text-xs font-bold">{cfg.label}</span>
         {res.status === 'pending' && (
           <span className="ml-auto w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
@@ -763,27 +771,27 @@ function ReservationCard({ res, onDismiss }) {
               {res.notes ? ` · ${res.notes}` : ''}
             </p>
             {(res.area_name || res.table_label) && (
-              <p className="text-xs text-brand-600 font-medium mt-1">
-                📍 {[res.area_name, res.table_label ? `Table ${res.table_label}` : null].filter(Boolean).join(' · ')}
+              <p className="text-xs text-brand-600 font-medium mt-1 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />{[res.area_name, res.table_label ? `Table ${res.table_label}` : null].filter(Boolean).join(' · ')}
               </p>
             )}
           </div>
-          <span className="text-2xl">📅</span>
+          <span className="w-10 h-10 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0"><CalendarDays className="w-5 h-5" /></span>
         </div>
 
         {res.status === 'confirmed' && (
-          <div className="bg-green-50 border border-green-200 rounded-xl px-3 py-2 text-xs text-green-700 font-medium">
-            ✅ Your table is confirmed! See you then.
+          <div className="bg-green-50 border border-green-200 rounded-xl px-3 py-2 text-xs text-green-700 font-medium flex items-center gap-1.5">
+            <CircleCheck className="w-3.5 h-3.5 flex-shrink-0" />Your table is confirmed! See you then.
           </div>
         )}
         {res.status === 'pending' && (
-          <p className="text-xs text-yellow-700 bg-yellow-50 rounded-xl px-3 py-2">
-            ⏳ Waiting for the café to confirm your booking…
+          <p className="text-xs text-yellow-700 bg-yellow-50 rounded-xl px-3 py-2 flex items-center gap-1.5">
+            <Hourglass className="w-3.5 h-3.5 flex-shrink-0" />Waiting for the café to confirm your booking…
           </p>
         )}
         {res.status === 'cancelled' && (
-          <p className="text-xs text-red-600 bg-red-50 rounded-xl px-3 py-2">
-            ❌ This booking was cancelled. Please contact the café or book again.
+          <p className="text-xs text-red-600 bg-red-50 rounded-xl px-3 py-2 flex items-center gap-1.5">
+            <CircleX className="w-3.5 h-3.5 flex-shrink-0" />This booking was cancelled. Please contact the café or book again.
           </p>
         )}
 
@@ -851,7 +859,7 @@ function CustomerChatInline({ order, slug, socketRef, open, onToggle }) {
         onClick={onToggle}
         className="flex items-center gap-2 text-xs font-medium text-gray-500 hover:text-brand-600 transition-colors w-full"
       >
-        <span>💬 Chat with café</span>
+        <span className="inline-flex items-center gap-1.5"><MessageCircle className="w-3.5 h-3.5" />Chat with café</span>
         {unread > 0 && (
           <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{unread}</span>
         )}
@@ -903,10 +911,10 @@ function CustomerChatInline({ order, slug, socketRef, open, onToggle }) {
 }
 
 // ─── Empty State ──────────────────────────────────────────────
-function EmptyState({ icon, title, sub, action }) {
+function EmptyState({ icon: Icon, title, sub, action }) {
   return (
     <div className="text-center py-16">
-      <p className="text-5xl mb-3">{icon}</p>
+      <div className="w-16 h-16 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3"><Icon className="w-8 h-8" /></div>
       <p className="font-semibold text-gray-700">{title}</p>
       <p className="text-sm text-gray-400 mt-1 mb-4">{sub}</p>
       {action && (

@@ -5,6 +5,7 @@ import { fmtCurrency } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
 import PageHint from '../../components/PageHint';
 import toast from 'react-hot-toast';
+import { ChartColumn, ClipboardList, Download, Medal, Receipt, ShoppingBag, TrendingDown, TrendingUp, Utensils, Wallet } from 'lucide-react';
 
 const PERIODS = [
   { key: 'daily',   label: 'Today' },
@@ -33,7 +34,7 @@ function getPeriodRange(period) {
   return '';
 }
 
-function SummaryCard({ label, value, icon, color, sub }) {
+function SummaryCard({ label, value, icon: Icon, color, sub }) {
   const colors = {
     blue:   'bg-blue-50 text-blue-600',
     green:  'bg-green-50 text-green-600',
@@ -42,8 +43,8 @@ function SummaryCard({ label, value, icon, color, sub }) {
   };
   return (
     <div className="card">
-      <div className={`w-10 h-10 rounded-lg ${colors[color]} flex items-center justify-center text-xl mb-3`}>
-        {icon}
+      <div className={`w-10 h-10 rounded-lg ${colors[color]} flex items-center justify-center mb-3`}>
+        <Icon className="w-5 h-5" />
       </div>
       <p className="text-2xl font-bold text-gray-900">{value}</p>
       <p className="text-xs text-gray-500 mt-0.5">{label}</p>
@@ -210,11 +211,11 @@ export default function AnalyticsPage() {
         storageKey="dv_hint_analytics"
         title="Analytics — understand your revenue, costs, and best-sellers"
         items={[
-          { icon: '📊', text: 'Switch periods: Today / This Week / This Month / This Year to compare performance' },
-          { icon: '💰', text: 'Revenue shows only paid orders. Profit = Revenue − Expenses you log here.' },
-          { icon: '🧾', text: 'Add expenses (rent, salaries, ingredients) using the form below — this gives you real profit numbers' },
-          { icon: '🥇', text: 'Top Items table shows what\'s selling — use it to decide what to promote or remove' },
-          { icon: '⬇', text: 'Export CSV sends order data to a spreadsheet — useful for monthly tax filing' },
+          { icon: ChartColumn, text: 'Switch periods: Today / This Week / This Month / This Year to compare performance' },
+          { icon: Wallet, text: 'Revenue shows only paid orders. Profit = Revenue − Expenses you log here.' },
+          { icon: Receipt, text: 'Add expenses (rent, salaries, ingredients) using the form below — this gives you real profit numbers' },
+          { icon: Medal, text: 'Top Items table shows what\'s selling — use it to decide what to promote or remove' },
+          { icon: Download, text: 'Export CSV sends order data to a spreadsheet — useful for monthly tax filing' },
         ]}
         tip="Log expenses regularly (weekly) to keep your profit calculation accurate."
       />
@@ -222,8 +223,8 @@ export default function AnalyticsPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-gray-900">Analytics</h1>
         <div className="flex gap-2">
-          <button onClick={handleExport} disabled={exporting} className="btn-secondary text-sm">
-            {exporting ? 'Exporting…' : '⬇ Export CSV'}
+          <button onClick={handleExport} disabled={exporting} className="btn-secondary text-sm inline-flex items-center gap-1.5">
+            {exporting ? 'Exporting…' : <><Download className="w-4 h-4" />Export CSV</>}
           </button>
           <button onClick={load} className="btn-secondary text-sm">↻ Refresh</button>
         </div>
@@ -256,7 +257,7 @@ export default function AnalyticsPage() {
             <SummaryCard
               label="Orders Received"
               value={data.summary.total_orders}
-              icon="📋"
+              icon={ClipboardList}
               color="blue"
               sub={data.summary.cancelled_orders > 0
                 ? `${data.summary.cancelled_orders} cancelled · ${data.summary.paid_orders} paid`
@@ -265,7 +266,7 @@ export default function AnalyticsPage() {
             <SummaryCard
               label="Your Revenue"
               value={c(data.summary.total_revenue)}
-              icon="💰"
+              icon={Wallet}
               color="green"
               sub={[
                 'After DineVerse fee · your share only',
@@ -278,13 +279,13 @@ export default function AnalyticsPage() {
             <SummaryCard
               label="Expenses"
               value={c(data.summary.total_expenses)}
-              icon="🧾"
+              icon={Receipt}
               color="red"
             />
             <SummaryCard
               label="Profit"
               value={c(data.summary.profit)}
-              icon={data.summary.profit >= 0 ? '📈' : '📉'}
+              icon={data.summary.profit >= 0 ? TrendingUp : TrendingDown}
               color={data.summary.profit >= 0 ? 'purple' : 'red'}
               sub="Revenue − Expenses"
             />
@@ -298,8 +299,8 @@ export default function AnalyticsPage() {
                 {data.orderTypeBreakdown.map((t) => (
                   <div key={t.order_type} className="flex-1 bg-gray-50 rounded-xl p-4 text-center">
                     <p className="text-2xl font-bold text-gray-900">{t.count}</p>
-                    <p className="text-xs text-gray-500 mt-0.5 capitalize">
-                      {t.order_type === 'dine-in' ? '🍽️ Dine In' : '🥡 Takeaway'}
+                    <p className="text-xs text-gray-500 mt-0.5 capitalize inline-flex items-center gap-1">
+                      {t.order_type === 'dine-in' ? <><Utensils className="w-3.5 h-3.5" />Dine In</> : <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</>}
                     </p>
                   </div>
                 ))}
@@ -439,8 +440,10 @@ export default function AnalyticsPage() {
                 <div className="flex justify-between text-[9px] text-gray-400 mt-1">
                   <span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span>
                 </div>
-                <p className="text-xs text-gray-400 mt-2">
-                  🔴 peak &nbsp;🟠 busy &nbsp;⬜ quiet
+                <p className="text-xs text-gray-400 mt-2 flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-red-500" aria-hidden="true" />peak</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-orange-500" aria-hidden="true" />busy</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-slate-300" aria-hidden="true" />quiet</span>
                 </p>
               </div>
             );

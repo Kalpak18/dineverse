@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import PageHint from '../../components/PageHint';
 import PasswordInput from '../../components/PasswordInput';
+import { Briefcase, ChefHat, KeyRound, Lock, Power, Trash2, Users, Utensils, Wallet } from 'lucide-react';
 
 const ROLES = [
   { value: 'cashier',  label: 'Cashier',  desc: 'Takes orders and processes payments' },
@@ -127,12 +128,12 @@ export default function StaffPage() {
         storageKey="dv_hint_staff"
         title="Staff — give your team their own logins with the right level of access"
         items={[
-          { icon: '💰', text: 'Cashier: Orders, Bills, Messages, Shifts. Accepts orders, collects payment, prints bills.' },
-          { icon: '🍳', text: 'Kitchen: Kitchen display only. Advances orders Confirmed → Preparing → Ready (and per-item in KDS mode).' },
-          { icon: '🍽️', text: 'Waiter: Waiter view only. Marks ready dishes as served once delivered to the table.' },
-          { icon: '🧑‍💼', text: 'Manager: Full access like owner — Orders, Kitchen, Analytics, Menu, Staff, and more.' },
-          { icon: '🔐', text: 'Staff log in at the same /owner/login page with their own email + password.' },
-          { icon: '🔴', text: 'Deactivate a staff account instantly — they lose access immediately. Re-enable anytime.' },
+          { icon: Wallet, text: 'Cashier: Orders, Bills, Messages, Shifts. Accepts orders, collects payment, prints bills.' },
+          { icon: ChefHat, text: 'Kitchen: Kitchen display only. Advances orders Confirmed → Preparing → Ready (and per-item in KDS mode).' },
+          { icon: Utensils, text: 'Waiter: Waiter view only. Marks ready dishes as served once delivered to the table.' },
+          { icon: Briefcase, text: 'Manager: Full access like owner — Orders, Kitchen, Analytics, Menu, Staff, and more.' },
+          { icon: Lock, text: 'Staff log in at the same /owner/login page with their own email + password.' },
+          { icon: Power, text: 'Deactivate a staff account instantly — they lose access immediately. Re-enable anytime.' },
         ]}
         tip="Never share the owner password. Create individual staff accounts so you can track and revoke access per person."
       />
@@ -159,7 +160,7 @@ export default function StaffPage() {
 
       {staff.length === 0 ? (
         <div className="text-center py-16 text-gray-400 bg-gray-50 rounded-2xl">
-          <div className="text-4xl mb-3">👥</div>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Users className="w-6 h-6" /></div>
           <p className="font-medium text-gray-600">No staff accounts yet</p>
           <p className="text-sm mt-1">Add staff so your team can manage orders without sharing your login.</p>
         </div>
@@ -203,7 +204,7 @@ export default function StaffPage() {
                 title={member.is_active ? 'Disable access' : 'Enable access'}
                 className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors disabled:opacity-50"
               >
-                {member.is_active ? '🟢' : '🔴'}
+                <Power className={`w-4 h-4 ${member.is_active ? 'text-green-500' : 'text-red-500'}`} />
               </button>
               {/* Reset password */}
               <button
@@ -211,7 +212,7 @@ export default function StaffPage() {
                 title="Reset password"
                 className="p-1.5 rounded-lg hover:bg-amber-50 text-gray-300 hover:text-amber-500 transition-colors"
               >
-                🔑
+                <KeyRound className="w-4 h-4" />
               </button>
               {/* Delete */}
               <button
@@ -220,7 +221,7 @@ export default function StaffPage() {
                 title="Delete"
                 className="p-1.5 rounded-lg hover:bg-red-50 text-gray-300 hover:text-red-500 transition-colors disabled:opacity-50"
               >
-                🗑️
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
           ))}

@@ -18,7 +18,7 @@ test('sold out: one tap on the Orders screen takes the dish off an open customer
   const owner = await ownerCtx.newPage();
   await signIn(owner, c.cafe.email);
   await owner.goto('/owner/orders');
-  await owner.getByRole('button', { name: '🚫 Sold out' }).click();
+  await owner.getByRole('button', { name: 'Sold out' }).click();
   const sheet = owner.getByRole('dialog', { name: /Sold out/ });
   await sheet.getByRole('searchbox', { name: 'Search menu items' }).fill('coffee');
   await sheet.getByRole('button', { name: 'Cold Coffee: mark sold out' }).click();
@@ -52,9 +52,9 @@ test('RUSH from the Orders screen and allergy notes show in red on the kitchen s
 
   await page.goto('/owner/kitchen');
   const badges = page.getByTestId('kitchen-badges').first();
-  await expect(badges).toContainText('⚡ RUSH');
+  await expect(badges).toContainText('RUSH');
   await expect(badges).toContainText('ALLERGY');
-  await expect(page.getByText('⚠ Allergy: peanuts please').first()).toBeVisible();
+  await expect(page.getByText('Allergy: peanuts please').first()).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -66,7 +66,7 @@ test('receipt: second print says DUPLICATE COPY; paid receipts carry the Google 
   await advance(token, order.id, 'ready');
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
-  await page.getByRole('button', { name: '💵 Bill / Pay' }).click();
+  await page.getByRole('button', { name: 'Bill / Pay' }).click();
   await page.getByRole('button', { name: 'Mark Paid' }).click();
   await page.getByRole('button', { name: /Print Bill & Done/ }).click();
   const preview = page.getByRole('dialog', { name: 'Receipt preview' });
@@ -79,7 +79,7 @@ test('receipt: second print says DUPLICATE COPY; paid receipts carry the Google 
 
   // Reprint from History
   await page.getByRole('button', { name: /^History/ }).click();
-  await page.getByRole('button', { name: '🖨️ Print' }).first().click();
+  await page.getByRole('button', { name: 'Print', exact: true }).first().click();
   await expect(preview.frameLocator('iframe').locator('.dup')).toHaveText('DUPLICATE COPY · PRINT #2');
   expect((await q('SELECT receipt_prints FROM orders WHERE id = $1', [order.id]))[0].receipt_prints).toBe(2);
 });
@@ -93,7 +93,7 @@ test("today's summary goes to WhatsApp; demo mode adds sample orders and clears 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
 
-  await page.getByRole('button', { name: '📊 Today' }).click();
+  await page.getByRole('button', { name: 'Today' }).click();
   const summary = page.getByTestId('day-summary');
   await expect(summary).toContainText('Orders');
   await expect(summary).toContainText('1');
@@ -102,7 +102,7 @@ test("today's summary goes to WhatsApp; demo mode adds sample orders and clears 
   expect(decodeURIComponent(wa)).toContain('Cold Coffee × 1');
   await page.getByRole('dialog', { name: "Today's summary" }).getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: '🎬 Demo' }).click();
+  await page.getByRole('button', { name: 'Demo' }).click();
   // A sample order card shows up on the Orders screen
   const demoCards = page.getByRole("main").getByText(/\(demo\)/).filter({ visible: true });
   await expect(demoCards.first()).toBeVisible({ timeout: 10000 });
@@ -138,7 +138,7 @@ test('table cards print with a QR per table and a short address', async ({ page 
   await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
   await signIn(page, c.cafe.email);
   await page.goto('/owner/tables');
-  await page.getByRole('button', { name: '⚙️ Setup' }).click();
+  await page.getByRole('button', { name: 'Setup' }).click();
   await page.getByRole('button', { name: /Print table cards/ }).click();
   await expect.poll(() => page.evaluate(() => window.__printed || 0)).toBe(1);
   const root = page.locator('#dv-print-root');

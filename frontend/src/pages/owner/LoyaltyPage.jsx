@@ -7,6 +7,7 @@ import {
   getLoyaltyProgram, saveLoyaltyProgram,
   getLoyaltyCustomers, adjustLoyaltyPoints, getLoyaltyTransactions,
 } from '../../services/api';
+import { ClipboardList, Gift, RefreshCw, Settings, Users } from 'lucide-react';
 
 const TABS = ['Program', 'Customers', 'Transactions'];
 
@@ -19,18 +20,18 @@ export default function LoyaltyPage() {
     <div className="max-w-3xl mx-auto p-4 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-gray-900">Loyalty Program</h1>
-        <span className="text-2xl">🎁</span>
+        <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Gift className="w-5 h-5" /></div>
       </div>
 
       <PageHint
         storageKey="dv_hint_loyalty"
         title="Loyalty — reward repeat customers and bring them back more often"
         items={[
-          { icon: '🎁', text: 'Customers earn points on every paid order automatically. They can redeem points for a discount on future visits.' },
-          { icon: '⚙️', text: 'Program tab: set how many points per ₹1 spent, the rupee value per point, and a max redeem % to protect your margins.' },
-          { icon: '👥', text: 'Customers tab: see each member\'s point balance. Use "Adjust" to manually credit/deduct points (e.g. for a complaint or birthday gift).' },
-          { icon: '📋', text: 'Transactions tab: search by phone to see a customer\'s full earn and redeem history.' },
-          { icon: '🔄', text: 'Points are awarded automatically when cashier marks an order paid — no manual step needed at the counter.' },
+          { icon: Gift, text: 'Customers earn points on every paid order automatically. They can redeem points for a discount on future visits.' },
+          { icon: Settings, text: 'Program tab: set how many points per ₹1 spent, the rupee value per point, and a max redeem % to protect your margins.' },
+          { icon: Users, text: 'Customers tab: see each member\'s point balance. Use "Adjust" to manually credit/deduct points (e.g. for a complaint or birthday gift).' },
+          { icon: ClipboardList, text: 'Transactions tab: search by phone to see a customer\'s full earn and redeem history.' },
+          { icon: RefreshCw, text: 'Points are awarded automatically when cashier marks an order paid — no manual step needed at the counter.' },
         ]}
         tip="Simple rule that works: ₹1 = 1 point, 100 points = ₹10 off. Easy for customers to understand and motivating enough to return."
       />
@@ -226,7 +227,7 @@ function CustomersTab({ c }) {
         <div className="text-center py-8 text-gray-400">Loading…</div>
       ) : customers.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
-          <p className="text-3xl mb-2">🎁</p>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Gift className="w-6 h-6" /></div>
           <p>No loyalty members yet</p>
           <p className="text-xs mt-1">Points are awarded automatically when customers pay</p>
         </div>
