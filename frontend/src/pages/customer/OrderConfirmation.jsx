@@ -30,15 +30,29 @@ const STATUS_LABELS = {
 const PROGRESS_STEPS = {
   'dine-in':  [['pending', 'Placed'], ['confirmed', 'Accepted'], ['preparing', 'Cooking'], ['ready', 'Ready'], ['served', 'Served']],
   takeaway:   [['pending', 'Placed'], ['confirmed', 'Accepted'], ['preparing', 'Cooking'], ['ready', 'Ready for pickup']],
-  delivery:   [['pending', 'Placed'], ['confirmed', 'Accepted'], ['preparing', 'Cooking'], ['ready', 'Packed'], ['served', 'Delivered']],
+  delivery:   [['pending', 'Placed'], ['confirmed', 'Accepted'], ['preparing', 'Cooking'], ['ready', 'Packed'], ['on_way', 'On the way'], ['served', 'Delivered']],
 };
-const STEP_RANK = { pending: 0, confirmed: 1, preparing: 2, ready: 3, served: 4, paid: 5 };
+const STEP_RANK = { pending: 0, confirmed: 1, preparing: 2, ready: 3, on_way: 3.5, served: 4, paid: 5 };
+const RIDER_MOVING = ['picked_up', 'out_for_delivery'];
+
+// Delivery orders follow the rider once the food leaves the kitchen —
+// the kitchen's "ready/served/paid" alone says nothing about the doorstep
+function deliveryStage(order) {
+  const ds = order.delivery_status;
+  if (ds === 'delivered') return 'delivered';
+  if (RIDER_MOVING.includes(ds)) return 'on_way';
+  if (order.status === 'paid' && !ds) return 'delivered';
+  if (['served', 'paid'].includes(order.status)) return 'ready';
+  return order.status;
+}
 
 function OrderProgress({ order }) {
   if (order.status === 'cancelled') return null;
   const steps = PROGRESS_STEPS[order.order_type] || PROGRESS_STEPS['dine-in'];
-  const rank = STEP_RANK[order.status] ?? 0;
-  const doneAll = order.status === 'paid';
+  const isDelivery = order.order_type === 'delivery';
+  const stage = isDelivery ? deliveryStage(order) : order.status;
+  const rank = STEP_RANK[stage] ?? 0;
+  const doneAll = isDelivery ? stage === 'delivered' : order.status === 'paid';
   return (
     <ol className="flex items-start mb-4" aria-label="Order progress">
       {steps.map(([key, label], i) => {
@@ -601,8 +615,15 @@ export default function OrderConfirmation() {
             order.order_type === 'takeaway' && order.status === 'served'
               ? 'ready'
               : order.status;
-          const statusInfo = STATUS_LABELS[displayStatus] || STATUS_LABELS.pending;
-          const statusText = t(`status.${STATUS_LABELS[displayStatus] ? displayStatus : 'pending'}`);
+          const stage = order.order_type === 'delivery' && order.status !== 'cancelled' ? deliveryStage(order) : null;
+          const statusInfo = stage === 'on_way' ? { icon: '🛵', color: 'text-blue-700 bg-blue-50' }
+            : stage === 'delivered' && order.status !== 'paid' ? { icon: '✅', color: 'text-green-700 bg-green-50' }
+            : stage === 'ready' ? { icon: '📦', color: 'text-teal-700 bg-teal-50' }
+            : STATUS_LABELS[displayStatus] || STATUS_LABELS.pending;
+          const statusText = stage === 'on_way' ? 'On the way'
+            : stage === 'delivered' && order.status !== 'paid' ? 'Delivered'
+            : stage === 'ready' ? (order.driver_name ? 'Packed · rider coming' : 'Packed')
+            : t(`status.${STATUS_LABELS[displayStatus] ? displayStatus : 'pending'}`);
           const isPending    = order.status === 'pending';
           const isAccepted   = ['confirmed', 'preparing', 'ready', 'served'].includes(order.status);
           const isTerminal   = ['paid', 'cancelled'].includes(order.status);
@@ -638,6 +659,12 @@ export default function OrderConfirmation() {
                   <span className="text-gray-400">Name</span>
                   <p className="font-medium">{order.customer_name}</p>
                 </div>
+                {order.order_type === 'delivery' ? (
+                  <div className="min-w-0 flex-1">
+                    <span className="text-gray-400">Deliver to</span>
+                    <p className="font-medium truncate">{order.delivery_address || '—'}</p>
+                  </div>
+                ) : (
                 <div>
                   <span className="text-gray-400">Table</span>
                   <p className="font-medium">{order.table_number}</p>
@@ -645,6 +672,7 @@ export default function OrderConfirmation() {
                     <p className="text-[11px] text-amber-700 mt-0.5">{t('order.staffConfirm')}</p>
                   )}
                 </div>
+                )}
                 <div>
                   <span className="text-gray-400">Time</span>
                   <p className="font-medium">{fmtTime(order.created_at)}</p>
@@ -860,7 +888,7 @@ export default function OrderConfirmation() {
                     onClick={() => isPending && setConfirmCancel(order.id)}
                     disabled={isAccepted || cancelling === order.id}
                     title={isAccepted ? 'Order already accepted — cannot cancel' : ''}
-                    className={`w-full py-2 rounded-xl border text-xs font-medium transition-colors
+                    className={`w-full min-h-[44px] rounded-xl border text-sm font-medium transition-colors
                       ${isAccepted
                         ? 'border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed'
                         : 'border-red-300 text-red-600 bg-white hover:bg-red-50 disabled:opacity-50'
@@ -932,7 +960,7 @@ export default function OrderConfirmation() {
                     <UpiPayBox slug={slug} cafe={cafeInfo} order={order} />
                   ) : (
                     <p className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold text-center px-3 py-2.5">
-                      💵 {t('order.payAtCounter', { amount: c(order.final_amount || order.total_amount) })}
+                      💵 {t(order.order_type === 'delivery' ? 'order.payRider' : 'order.payAtCounter', { amount: c(order.final_amount || order.total_amount) })}
                     </p>
                   )
                 )}
@@ -1335,7 +1363,7 @@ function CustomerChatWidget({ order, slug, socketRef }) {
     <div className="mt-3 border-t border-dashed border-gray-200 pt-3">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 text-xs font-medium text-gray-500 hover:text-brand-600 transition-colors"
+        className="flex items-center gap-2 min-h-[40px] text-xs font-medium text-gray-500 hover:text-brand-600 transition-colors"
       >
         <span>💬 Chat with café</span>
         {unread > 0 && (
@@ -1423,8 +1451,8 @@ function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredA
 
   return (
     <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl px-3 py-3">
-      {/* Step dots */}
-      <div className="flex items-center justify-between mb-3">
+      {/* Steps live in the progress bar above; this card is the rider */}
+      <div className="hidden">
         {DELIVERY_STEPS.map((step, i) => (
           <div key={step.key} className="flex flex-col items-center gap-0.5 flex-1">
             <div className={`w-7 h-7 rounded-full flex items-center justify-center text-sm transition-all ${
@@ -1441,7 +1469,9 @@ function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredA
 
       {/* Current status message */}
       <p className="text-xs text-blue-800 font-medium text-center">
-        {deliveryStatus === 'delivered'
+        {deliveryStatus === 'assigned' ? 'Rider assigned — will pick up your order soon'
+          : deliveryStatus === 'pending' ? 'Finding a rider…'
+          : deliveryStatus === 'delivered'
           ? `Delivered${deliveredAt ? ` at ${new Date(deliveredAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}!`
           : DELIVERY_STEPS[currentIdx]?.label || deliveryStatus}
       </p>
@@ -1449,10 +1479,10 @@ function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredA
       {/* Driver info — show once assigned */}
       {driverName && (
         <div className="mt-2 flex items-center justify-between bg-white rounded-lg px-3 py-2 text-xs">
-          <span className="text-gray-600">🏍️ <span className="font-medium">{driverName}</span></span>
-          {driverPhone && (
-            <a href={`tel:${driverPhone}`} className="text-brand-600 font-semibold hover:underline">
-              {driverPhone}
+          <span className="text-gray-600">🏍️ <span className="font-medium">{driverName}</span> · your rider</span>
+          {driverPhone && deliveryStatus !== 'delivered' && (
+            <a href={`tel:${driverPhone}`} className="px-3 py-2 -my-1 rounded-lg bg-brand-500 text-white font-semibold">
+              📞 Call
             </a>
           )}
         </div>

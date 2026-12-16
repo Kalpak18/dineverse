@@ -36,6 +36,10 @@ exports.getCafeBySlug = asyncHandler(async (req, res) => {
             -- Must be exposed so the cart shows the SAME rate the backend will
             -- charge — otherwise the displayed total ≠ the billed total.
             COALESCE(c.commission_rate, 2.00)         AS commission_rate,
+            -- Delivery offer: without these the customer app never shows "Delivery"
+            COALESCE(c.delivery_enabled, false)       AS delivery_enabled,
+            c.delivery_fee_base, c.delivery_fee_per_km, c.delivery_min_order,
+            c.delivery_est_mins, c.delivery_radius_km,
             ROUND(AVG(r.rating)::numeric, 1)          AS avg_rating,
             COUNT(r.id)::int                          AS rating_count
      FROM cafes c

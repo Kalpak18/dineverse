@@ -88,24 +88,35 @@ export default function CartPage() {
   void sessionTick;
 
   // Name + phone are collected here when the customer skipped them on entry
+  // Typed details survive "Add more items" and back; the address is kept for
+  // next time on this phone (like every delivery app)
+  const draftKey = `cartdraft_${slug}`;
+  const draft = (() => { try { return JSON.parse(sessionStorage.getItem(draftKey) || '{}'); } catch { return {}; } })();
+  const savedAddr = (() => { try { return JSON.parse(localStorage.getItem('dineverse_delivery_addr') || '{}'); } catch { return {}; } })();
   const [details, setDetails] = useState(() => ({
-    customer_name:  session?.customer_name || '',
-    customer_phone: session?.customer_phone || '',
+    customer_name:  session?.customer_name || draft.customer_name || '',
+    customer_phone: session?.customer_phone || draft.customer_phone || '',
   }));
   const [showDetails] = useState(() => !session?.customer_name || !session?.customer_phone);
 
   // Delivery address form state
-  const [deliveryForm, setDeliveryForm] = useState({
+  const [deliveryForm, setDeliveryForm] = useState(() => ({
     delivery_address:      '',
     delivery_address2:     '',
     delivery_city:         '',
     delivery_zipcode:      '',
-    delivery_phone:        session?.customer_phone || '',
+    delivery_phone:        '',
     delivery_instructions: '',
-  });
+    ...savedAddr,
+    ...(draft.deliveryForm || {}),
+  }));
+  useEffect(() => {
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ ...details, deliveryForm })); } catch { /* storage unavailable */ }
+  }, [draftKey, details, deliveryForm]);
   // Server-computed delivery fee + the exact point it was measured to.
   // source: 'gps' (customer's location) | 'address' (geocoded typed address)
   const [deliveryQuote, setDeliveryQuote] = useState(null);
+  const [addrErr, setAddrErr] = useState(false);
   const [quoting, setQuoting] = useState(false);
 
   const isDelivery = session?.order_type === 'delivery';
@@ -438,8 +449,15 @@ export default function CartPage() {
     } catch { /* storage unavailable */ }
     // Validate delivery form before locking — errors should be retryable
     if (isDelivery) {
-      if (!deliveryForm.delivery_address.trim()) { toast.error('Please enter your delivery address'); return; }
-      if (!deliveryForm.delivery_phone.trim())   { toast.error('Please enter your phone number for delivery'); return; }
+      if (!deliveryForm.delivery_address.trim()) {
+        // Point at the field itself — a toast alone left people hunting for it
+        setAddrErr(true);
+        const el = document.getElementById('delivery-address');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el?.focus({ preventScroll: true });
+        toast.error('Please enter your delivery address', { id: 'addr' });
+        return;
+      }
       if (deliveryMinOrder > 0 && total < deliveryMinOrder) {
         toast.error(`Minimum order for delivery is ${c(deliveryMinOrder)}`);
         return;
@@ -499,7 +517,8 @@ export default function CartPage() {
         delivery_address2:     deliveryForm.delivery_address2.trim() || undefined,
         delivery_city:         deliveryForm.delivery_city.trim() || undefined,
         delivery_zipcode:      deliveryForm.delivery_zipcode.trim() || undefined,
-        delivery_phone:        deliveryForm.delivery_phone.trim(),
+        // The rider calls the number given above unless another one is typed
+        delivery_phone:        deliveryForm.delivery_phone.trim() || details.customer_phone.trim(),
         delivery_instructions: deliveryForm.delivery_instructions.trim() || undefined,
         ...(deliveryQuote?.delivery_lat != null && {
           delivery_lat: deliveryQuote.delivery_lat,
@@ -542,6 +561,13 @@ export default function CartPage() {
               reservation_id: undefined,
             }));
           } catch { /* ignore parse errors */ }
+          try {
+            if (isDelivery) {
+              const { delivery_instructions: _i, ...addr } = deliveryForm;
+              localStorage.setItem('dineverse_delivery_addr', JSON.stringify(addr));
+            }
+            sessionStorage.removeItem(draftKey);
+          } catch { /* storage unavailable */ }
           // Rotate UUID so the next order gets a fresh idempotency key
           const nextId = crypto.randomUUID();
           sessionStorage.setItem(`dv_order_id_${slug}`, nextId);
@@ -632,7 +658,7 @@ export default function CartPage() {
               });
               setShowTableModal(true);
             }}
-            className="text-xs text-brand-600 font-medium hover:underline"
+            className="text-xs text-brand-600 font-medium hover:underline px-2 py-2 -my-2"
           >
             Change
           </button>
@@ -773,12 +799,19 @@ export default function CartPage() {
             📍 {quoting ? 'Checking location…' : deliveryQuote?.source === 'gps' ? 'Using your current location ✓' : t('cart.useLocation')}
           </button>
           <input
-            className="input"
-            placeholder="Street address *"
+            id="delivery-address"
+            aria-label="Street address"
+            aria-invalid={addrErr || undefined}
+            autoComplete="address-line1"
+            className={`input ${addrErr ? 'border-red-400 ring-2 ring-red-200' : ''}`}
+            placeholder="House no., street, area *"
             value={deliveryForm.delivery_address}
-            onChange={(e) => { setDeliveryForm((f) => ({ ...f, delivery_address: e.target.value })); clearAddressQuote(); }}
+            onChange={(e) => { setAddrErr(false); setDeliveryForm((f) => ({ ...f, delivery_address: e.target.value })); clearAddressQuote(); }}
           />
+          {addrErr && <p className="text-xs text-red-600 -mt-1">The rider needs your house number and street</p>}
           <input
+            aria-label="Apartment, floor, landmark"
+            autoComplete="address-line2"
             className="input"
             placeholder="Apartment, floor, landmark (optional)"
             value={deliveryForm.delivery_address2}
@@ -786,12 +819,17 @@ export default function CartPage() {
           />
           <div className="flex flex-col sm:flex-row gap-2">
             <input
+              aria-label="City"
+              autoComplete="address-level2"
               className="input flex-1"
               placeholder="City"
               value={deliveryForm.delivery_city}
               onChange={(e) => { setDeliveryForm((f) => ({ ...f, delivery_city: e.target.value })); clearAddressQuote(); }}
             />
             <input
+              aria-label="Pincode"
+              autoComplete="postal-code"
+              inputMode="numeric"
               className="input sm:w-32"
               placeholder="Pincode"
               value={deliveryForm.delivery_zipcode}
@@ -799,13 +837,15 @@ export default function CartPage() {
             />
           </div>
           <input
+            aria-label="Different phone for the rider"
             className="input"
-            placeholder="Phone for delivery *"
+            placeholder="Different phone for the rider (optional)"
             type="tel"
             value={deliveryForm.delivery_phone}
             onChange={(e) => setDeliveryForm((f) => ({ ...f, delivery_phone: e.target.value }))}
           />
           <input
+            aria-label="Delivery instructions"
             className="input"
             placeholder="Delivery instructions (optional)"
             value={deliveryForm.delivery_instructions}
@@ -984,7 +1024,7 @@ export default function CartPage() {
               key={t}
               type="button"
               onClick={() => setTip(t)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+              className={`px-3 min-h-[40px] rounded-lg text-sm font-medium border transition-colors ${
                 tip === t
                   ? 'bg-brand-500 text-white border-brand-500'
                   : 'bg-white text-gray-600 border-gray-200 hover:border-brand-300'
@@ -997,7 +1037,9 @@ export default function CartPage() {
             type="number"
             min="0"
             placeholder="Custom"
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm w-24 focus:border-brand-400 outline-none"
+            inputMode="numeric"
+            aria-label="Custom tip"
+            className="border border-gray-200 rounded-lg px-3 min-h-[40px] text-sm w-24 focus:border-brand-400 outline-none"
             value={tip > 0 && !TIP_OPTIONS.includes(tip) ? tip : ''}
             onChange={(e) => setTip(Math.max(0, parseFloat(e.target.value) || 0))}
           />
@@ -1047,11 +1089,15 @@ export default function CartPage() {
           <button
             onClick={() => {
               // Validate delivery form before opening confirm modal so errors show inline
-              if (isDelivery) {
-                if (!deliveryForm.delivery_address.trim()) { toast.error('Please enter your delivery address'); return; }
-                if (!deliveryForm.delivery_phone.trim())   { toast.error('Please enter your phone number for delivery'); return; }
-              }
               if (!checkDetails()) return;
+              if (isDelivery && !deliveryForm.delivery_address.trim()) {
+                setAddrErr(true);
+                const el = document.getElementById('delivery-address');
+                el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el?.focus({ preventScroll: true });
+                toast.error('Please enter your delivery address', { id: 'addr' });
+                return;
+              }
               setShowConfirm(true);
             }}
             disabled={loading || offline || !cafeOpen || (isDelivery && deliveryMinOrder > 0 && total < deliveryMinOrder)}
@@ -1078,7 +1124,7 @@ export default function CartPage() {
                 </div>
                 <h3 className="font-bold text-gray-900 text-lg">New Order?</h3>
                 <p className="text-sm text-gray-500 mt-1">
-                  Your previous order was paid. Please confirm where you're sitting for this new order.
+                  {isDelivery ? 'Your previous order is done. Check the order type for this new order.' : "Your previous order was paid. Please confirm where you're sitting for this new order."}
                 </p>
               </div>
 

@@ -114,7 +114,8 @@ async function resolveDelivery(cafe, body) {
   if (distKm > parseFloat(cafe.delivery_radius_km)) {
     return { error: `Delivery is only available within ${parseFloat(cafe.delivery_radius_km)} km of this café (you're about ${distKm.toFixed(1)} km away)` };
   }
-  const fee = parseFloat((base + (parseFloat(cafe.delivery_fee_per_km) || 0) * distKm).toFixed(2));
+  // Whole rupees, like every delivery app — '₹24.29' looks like a glitch
+  const fee = Math.round(base + (parseFloat(cafe.delivery_fee_per_km) || 0) * distKm);
   return { fee, distanceKm: parseFloat(distKm.toFixed(2)), lat: point.lat, lng: point.lng };
 }
 

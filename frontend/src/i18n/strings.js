@@ -90,6 +90,7 @@ export const STRINGS = {
     'upi.notFound': "The café couldn't find this payment. Check the reference and send it again, or show your payment screen at the counter.",
     'upi.orCounter': 'Or pay at the counter: cash, UPI or card',
     'order.payAtCounter': 'Please pay {amount} at the counter (cash, UPI or card)',
+    'order.payRider': 'Pay {amount} to the rider on delivery (cash or UPI)',
     'status.cancelled': 'Cancelled',
     // Split
     'split.title': '➗ Split the bill',
@@ -182,6 +183,7 @@ export const STRINGS = {
     'upi.notFound': 'कैफ़े को यह भुगतान नहीं मिला। संदर्भ जाँचकर फिर भेजें, या काउंटर पर भुगतान स्क्रीन दिखाएँ।',
     'upi.orCounter': 'या काउंटर पर चुकाएँ: नकद, UPI या कार्ड',
     'order.payAtCounter': 'कृपया {amount} काउंटर पर चुकाएँ (नकद, UPI या कार्ड)',
+    'order.payRider': 'डिलीवरी पर राइडर को {amount} दें (नकद या UPI)',
     'status.cancelled': 'रद्द',
     'split.title': '➗ बिल बाँटें',
     'split.people': 'टेबल पर कितने लोग',
@@ -273,6 +275,7 @@ export const STRINGS = {
     'upi.notFound': 'कॅफेला हे पेमेंट सापडले नाही. संदर्भ तपासून पुन्हा पाठवा, किंवा काउंटरवर पेमेंट स्क्रीन दाखवा.',
     'upi.orCounter': 'किंवा काउंटरवर भरा: रोख, UPI किंवा कार्ड',
     'order.payAtCounter': 'कृपया {amount} काउंटरवर भरा (रोख, UPI किंवा कार्ड)',
+    'order.payRider': 'डिलिव्हरीवेळी रायडरला {amount} द्या (रोख किंवा UPI)',
     'status.cancelled': 'रद्द',
     'split.title': '➗ बिल वाटून घ्या',
     'split.people': 'टेबलवर किती जण',

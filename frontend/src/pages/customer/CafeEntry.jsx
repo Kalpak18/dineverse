@@ -753,7 +753,7 @@ export default function CafeEntry() {
                 href={`https://www.google.com/maps?q=${cafe.latitude},${cafe.longitude}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-brand-600 hover:underline font-medium"
+                className="inline-block py-2 text-xs text-brand-600 hover:underline font-medium"
               >
                 Open in Google Maps →
               </a>
