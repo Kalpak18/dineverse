@@ -88,11 +88,11 @@ test('KOT and bill open an in-app preview: Print, WhatsApp, Back/Close stay in t
   const doc = bill.frameLocator('iframe');
   await expect(doc.locator('.cafe-name')).toHaveText('Spice Route');
   await expect(doc.locator('body')).toContainText(/Order\s*#1 · Table 1/);
-  await expect(doc.locator('body')).toContainText(/Platform charge \(2%\)\s*₹6\.80/); // lines add up
+  await expect(doc.locator('body')).not.toContainText(/Platform charge|App fee/); // dine-in: no fee
   await expect(doc.locator('body')).not.toContainText('ORDER TOKEN');
   const wa = await bill.getByRole('link', { name: /WhatsApp/ }).getAttribute('href');
   expect(wa).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
-  expect(decodeURIComponent(wa)).toContain('Total ₹346.80');
+  expect(decodeURIComponent(wa)).toContain('Total ₹340.00');
   await bill.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(bill).toBeHidden();
   await expect(page).toHaveURL(/\/owner\/orders/);
@@ -152,7 +152,7 @@ test('split bill: shares must add up, then the table is paid with the split reco
   await expect(page.getByRole('button', { name: 'Mark Paid' })).toBeDisabled();
 
   const share2 = await page.getByRole('spinbutton', { name: 'Share 2 amount' }).inputValue();
-  await page.getByRole('spinbutton', { name: 'Share 2 amount' }).fill(String((346.8 - 100).toFixed(2)));
+  await page.getByRole('spinbutton', { name: 'Share 2 amount' }).fill(String((340 - 100).toFixed(2)));
   await page.getByRole('combobox', { name: 'Share 2 payment mode' }).selectOption('upi');
   expect(share2).not.toBe('');
   await page.getByRole('button', { name: 'Mark Paid' }).click();
@@ -160,7 +160,7 @@ test('split bill: shares must add up, then the table is paid with the split reco
   await expect.poll(async () => (await q('SELECT status, payment_mode FROM orders WHERE id = $1', [o.id]))[0])
     .toEqual({ status: 'paid', payment_mode: 'split' });
   const [{ payment_splits: splits }] = await q('SELECT payment_splits FROM orders WHERE id = $1', [o.id]);
-  expect(splits).toEqual([{ amount: 100, mode: 'cash' }, { amount: 246.8, mode: 'upi' }]);
+  expect(splits).toEqual([{ amount: 100, mode: 'cash' }, { amount: 240, mode: 'upi' }]);
 });
 
 test('staff move an order to another table', async ({ page }) => {

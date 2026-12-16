@@ -15,7 +15,8 @@ import { loadReservations, upsertReservation, removeReservation } from '../../ut
 import { getOrderStatus, cancelOrder, getCafeBySlug, getCustomerMessages, postCustomerMessage } from '../../services/api';
 import toast from 'react-hot-toast';
 import { pushNotification } from '../../utils/customerNotifications';
-import { isInclusiveTax } from '../../utils/billDisplay';
+import { isInclusiveTax, feeLabel } from '../../utils/billDisplay';
+import DiscountLines from '../../components/DiscountLines';
 
 const ORDER_STATUS = {
   pending:   { label: 'Waiting',   color: 'bg-yellow-100 text-yellow-800 border-yellow-200', dot: 'bg-yellow-400', icon: '⏳' },
@@ -522,12 +523,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
               </>
             );
           })()}
-          {parseFloat(order.discount_amount || 0) > 0 && (
-            <div className="flex justify-between text-green-600 text-xs">
-              <span>Discount</span>
-              <span>−{c(order.discount_amount)}</span>
-            </div>
-          )}
+          <DiscountLines order={order} c={c} small />
           {parseFloat(order.tip_amount || 0) > 0 && (
             <div className="flex justify-between text-gray-500 text-xs">
               <span>Tip</span>
@@ -542,7 +538,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
           )}
           {parseFloat(order.platform_fee || 0) > 0 && (
             <div className="flex justify-between text-gray-500 text-xs">
-              <span>Platform charge ({parseFloat(order.platform_fee_rate || 0)}%)</span>
+              <span>{feeLabel(order.platform_fee_rate)}</span>
               <span>{c(order.platform_fee)}</span>
             </div>
           )}
@@ -692,12 +688,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
                     </>
                   );
                 })()}
-                {parseFloat(receiptOrder.discount_amount || 0) > 0 && (
-                  <div className="flex justify-between text-green-600">
-                    <span>Discount</span>
-                    <span>−{c(receiptOrder.discount_amount)}</span>
-                  </div>
-                )}
+                <DiscountLines order={receiptOrder} c={c} />
                 {parseFloat(receiptOrder.tip_amount || 0) > 0 && (
                   <div className="flex justify-between text-gray-500">
                     <span>Tip</span>
@@ -712,7 +703,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
                 )}
                 {parseFloat(receiptOrder.platform_fee || 0) > 0 && (
                   <div className="flex justify-between text-gray-500">
-                    <span>Platform charge ({parseFloat(receiptOrder.platform_fee_rate || 0)}%)</span>
+                    <span>{feeLabel(receiptOrder.platform_fee_rate)}</span>
                     <span>{c(receiptOrder.platform_fee)}</span>
                   </div>
                 )}

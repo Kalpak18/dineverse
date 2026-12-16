@@ -98,7 +98,7 @@ test("today's summary goes to WhatsApp; demo mode adds sample orders and clears 
   await expect(summary).toContainText('Orders');
   await expect(summary).toContainText('1');
   const wa = await page.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href');
-  expect(decodeURIComponent(wa)).toMatch(/Sales ₹122\.40 · 1 order/);
+  expect(decodeURIComponent(wa)).toMatch(/Sales ₹120\.00 · 1 order/);
   expect(decodeURIComponent(wa)).toContain('Cold Coffee × 1');
   await page.getByRole('dialog', { name: "Today's summary" }).getByRole('button', { name: 'Close' }).click();
 

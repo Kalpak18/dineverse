@@ -48,23 +48,23 @@ test('cash register expects the cash really handed over, including tables that o
   // A ₹120 coffee split ₹60 cash + ₹60 UPI; a UPI-only order adds nothing to the drawer
   const split = (await placeOrder(c.slug, [c.item['Cold Coffee'].id], { table_token: c.tables['2'].qr_token })).order;
   await advance(token, split.id, 'served');
-  await api('POST', `/orders/${split.id}/payment`, { token, body: { payment_mode: 'split', payment_splits: [{ mode: 'cash', amount: 61.2 }, { mode: 'upi', amount: 61.2 }] } });
+  await api('POST', `/orders/${split.id}/payment`, { token, body: { payment_mode: 'split', payment_splits: [{ mode: 'cash', amount: 60 }, { mode: 'upi', amount: 60 }] } });
   const upi = (await placeOrder(c.slug, [c.item['Cold Coffee'].id], { table_token: c.tables['3'].qr_token })).order;
   await advance(token, upi.id, 'served');
   await api('POST', `/orders/${upi.id}/payment`, { token, body: { payment_mode: 'upi' } });
 
-  // 224.40 (220 + 2% platform charge, all in cash) + 61.20 cash share of the split
+  // 220 (all in cash) + 60 cash share of the split — dine-in has no app fee
   const cur = (await api('GET', '/shifts/current', { token })).body.shift;
-  expect(Number(cur.live_cash)).toBeCloseTo(285.6, 2);
+  expect(Number(cur.live_cash)).toBeCloseTo(280, 2);
 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/shift');
   await expect(page.getByText('Expected in drawer')).toBeVisible();
-  await expect(page.getByText('₹785.60')).toBeVisible();
-  await page.getByLabel('Closing Cash (₹)').fill('785.60');
+  await expect(page.getByText('₹780.00')).toBeVisible();
+  await page.getByLabel('Closing Cash (₹)').fill('780.00');
   await page.getByRole('button', { name: /Close Shift/ }).click();
   await expect.poll(async () => (await q(`SELECT status, expected_cash FROM shifts WHERE cafe_id = $1`, [c.cafe.id]))[0])
-    .toMatchObject({ status: 'closed', expected_cash: '785.60' });
+    .toMatchObject({ status: 'closed', expected_cash: '780.00' });
 });
 
 test('laptop sidebar says when more sections are below, and the login form is labelled', async ({ page }, info) => {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { adminGetSettings, adminUpdateSetting, adminBroadcast } from '../../services/api';
+import { adminGetSettings, adminUpdateSetting, adminBroadcast, adminGrowthStats } from '../../services/api';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
 
@@ -334,6 +334,94 @@ function PaymentsSettings({ online, remittance, onSave, saving }) {
   );
 }
 
+// ─── Growth offers: app fee, first visit, cashback, growth fee, budget ────
+const GROWTH_FIELDS = [
+  // [path, label, hint, suffix]
+  ['app_fee',                   'App fee',                    'Per app delivery/takeaway order. Dine-in pays none.', '₹'],
+  ['first_visit.percent',       'First visit discount',       'Off a customer\'s first order at each café (dine-in too)', '%'],
+  ['first_visit.max',           'First visit — max off',      '', '₹'],
+  ['first_visit.min_bill',      'First visit — minimum bill', '', '₹'],
+  ['cashback.percent',          'Cashback as credits',        'Given when an order is paid; usable at any café', '%'],
+  ['cashback.max_per_order',    'Cashback — max per order',   '', '₹'],
+  ['cashback.max_use_pct',      'Credits can pay up to',      'Of a bill', '%'],
+  ['cashback.inactivity_days',  'Credits lapse after',        'Days without any order', 'days'],
+  ['growth_fee_pct',            'Growth fee (café pays)',     'Only on bills where a DineVerse offer or credits were used', '%'],
+  ['monthly_budget',            'Monthly offer budget',       'First-visit discounts + credits issued stop when this is reached', '₹'],
+];
+const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+function setPath(o, p, v) {
+  const keys = p.split('.'); const out = { ...o }; let cur = out;
+  keys.slice(0, -1).forEach((k) => { cur[k] = { ...(cur[k] || {}) }; cur = cur[k]; });
+  cur[keys.at(-1)] = v; return out;
+}
+const inr = (n) => `₹${Math.round(parseFloat(n) || 0).toLocaleString('en-IN')}`;
+
+function GrowthSettings({ initial, onSave, saving }) {
+  const [v, setV] = useState(() => initial || {});
+  const [stats, setStats] = useState(null);
+  useEffect(() => { adminGrowthStats().then(({ data }) => setStats(data)).catch(() => {}); }, []);
+  const m = stats?.month;
+  const income = m ? m.app_fees + m.growth_fees : 0;
+  const spend  = m ? m.first_visit_spent + m.credits_issued : 0;
+  const toggle = (path) => setV((x) => setPath(x, path, !(getPath(x, path) !== false)));
+
+  return (
+    <div className="space-y-6">
+      {m && (
+        <div>
+          <h3 className="text-white font-semibold mb-2">This month</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[
+              ['Earned', inr(income), `app fees ${inr(m.app_fees)} + growth fees ${inr(m.growth_fees)}`, 'text-green-400'],
+              ['Spent on offers', inr(spend), `first visits ${inr(m.first_visit_spent)} · credits ${inr(m.credits_issued)}`, 'text-amber-400'],
+              ['Budget used', `${m.budget > 0 ? Math.round((m.budget_used / m.budget) * 100) : 0}%`, `${inr(m.budget_used)} of ${inr(m.budget)}`, m.budget_used >= m.budget ? 'text-red-400' : 'text-white'],
+              ['Customers', String(stats.accounts), `${stats.new_accounts} new · ${m.account_orders}/${m.all_orders} orders logged in`, 'text-white'],
+            ].map(([k, big, small, tone]) => (
+              <div key={k} className="bg-gray-800 rounded-xl p-3">
+                <p className="text-[11px] text-gray-400">{k}</p>
+                <p className={`text-xl font-bold ${tone}`}>{big}</p>
+                <p className="text-[11px] text-gray-500 mt-0.5">{small}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        {[['first_visit.enabled', 'First visit offer'], ['cashback.enabled', 'Cashback credits']].map(([path, label]) => {
+          const on = getPath(v, path) !== false;
+          return (
+            <button key={path} type="button" role="switch" aria-checked={on} onClick={() => toggle(path)}
+              className={`px-3 py-2 rounded-lg text-sm font-medium border ${on ? 'bg-green-900/40 border-green-700 text-green-300' : 'bg-gray-800 border-gray-700 text-gray-400'}`}>
+              {on ? '● ' : '○ '}{label} {on ? 'on' : 'off'}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {GROWTH_FIELDS.map(([path, label, hint, suffix]) => (
+          <label key={path} className="text-xs text-gray-400">
+            {label} <span className="text-gray-600">({suffix})</span>
+            <input type="number" min="0" inputMode="decimal"
+              className="mt-1 w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white"
+              value={getPath(v, path) ?? ''}
+              onChange={(e) => setV((x) => setPath(x, path, e.target.value === '' ? '' : Number(e.target.value)))} />
+            {hint && <span className="block mt-1 text-[11px] text-gray-500">{hint}</span>}
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-gray-500">
+        Menu prices are never changed: customers pay the café's own price. What DineVerse pays for offers is taken off each café's monthly platform-fee bill.
+      </p>
+      <button onClick={() => onSave(v)} disabled={saving}
+        className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium rounded-lg disabled:opacity-50">
+        {saving ? 'Saving…' : 'Save growth offers'}
+      </button>
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState(null);
@@ -370,6 +458,7 @@ export default function AdminSettingsPage() {
 
   const tabs = [
     { id: 'payments',     label: '💳 Payments' },
+    { id: 'growth',       label: '🎁 Growth' },
     { id: 'emoji',        label: '🍽️ Category Emojis' },
     { id: 'announcement', label: '📢 Announcement' },
     { id: 'broadcast',    label: '📨 Broadcast Email' },
@@ -408,6 +497,13 @@ export default function AdminSettingsPage() {
             remittance={settings?.remittance?.value}
             onSave={handleSave}
             saving={saving}
+          />
+        )}
+        {activeTab === 'growth' && (
+          <GrowthSettings
+            initial={settings?.growth?.value}
+            onSave={(val) => handleSave('growth', val)}
+            saving={saving === 'growth'}
           />
         )}
         {activeTab === 'emoji' && (

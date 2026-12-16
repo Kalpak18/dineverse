@@ -12,5 +12,7 @@ router.get('/me',          publicLimiter, requireCustomer, c.me);
 router.patch('/me',        publicLimiter, requireCustomer, c.updateMe);
 router.get('/orders',      publicLimiter, requireCustomer, c.myOrders);
 router.post('/claim-orders', publicLimiter, requireCustomer, c.claimOrders);
+router.get('/perks/:slug',    publicLimiter, requireCustomer, c.perks);
+router.get('/credits',        publicLimiter, requireCustomer, c.credits);
 
 module.exports = router;

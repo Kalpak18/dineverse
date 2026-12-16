@@ -1,4 +1,4 @@
-import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate, Link } from 'react-router-dom';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
@@ -9,12 +9,14 @@ import DeliveryMap from '../../components/DeliveryMap';
 import { loadRazorpayScript } from '../../utils/razorpayLoader';
 import { loadOrders, upsertOrder, removeOrder } from '../../utils/cafeOrderStorage';
 import { pushNotification } from '../../utils/customerNotifications';
-import { isInclusiveTax } from '../../utils/billDisplay';
+import { isInclusiveTax, feeLabel } from '../../utils/billDisplay';
 import { itemRemainingMins, orderEtaMins, orderHasPrepTime } from '../../utils/prepTime';
 import TableServiceButtons from '../../components/TableServiceButtons';
 import UpiPayBox from '../../components/UpiPayBox';
 import { canUpiPay } from '../../utils/upiPay';
 import { useT } from '../../i18n';
+import DiscountLines from '../../components/DiscountLines';
+import { getCustomer } from '../../utils/customerAccount';
 
 const STATUS_LABELS = {
   pending:   { label: 'Order Received', color: 'text-yellow-600 bg-yellow-50', icon: '⏳' },
@@ -129,7 +131,12 @@ export default function OrderConfirmation() {
   const pollOrder = useCallback(async (order) => {
     try {
       const { data } = await getOrderStatus(slug, order.id);
-      upsertOrder(slug, data.order);
+      const o = data.order;
+      // Cashback lands just after payment: settle once it's there (or clearly none)
+      if (o?.status === 'paid' && (parseFloat(o.credits_earned) > 0 || Date.now() - new Date(o.updated_at).getTime() > 30000)) {
+        o._creditsFinal = true;
+      }
+      upsertOrder(slug, o);
       refresh();
     } catch (err) {
       if (import.meta.env.DEV) console.error('[OrderConfirmation] status poll failed for', order.id, err?.response?.status);
@@ -292,7 +299,9 @@ export default function OrderConfirmation() {
         return;
       }
       const current = loadOrders(slug);
-      const live = current.filter((o) => !['paid', 'cancelled'].includes(o.status));
+      const live = current.filter((o) => !['paid', 'cancelled'].includes(o.status)
+        // logged in: keep checking a just-paid order until its credits show
+        || (o.status === 'paid' && getCustomer() && !o._creditsFinal));
       // All orders reached terminal state — no more polling needed
       if (live.length === 0) {
         clearInterval(pollRef.current);
@@ -779,12 +788,7 @@ export default function OrderConfirmation() {
                     </>
                   );
                 })()}
-                {parseFloat(order.discount_amount || 0) > 0 && (
-                  <div className="flex justify-between text-green-600 text-xs">
-                    <span>Discount</span>
-                    <span>−{c(order.discount_amount)}</span>
-                  </div>
-                )}
+                <DiscountLines order={order} c={c} small />
                 {parseFloat(order.tip_amount || 0) > 0 && (
                   <div className="flex justify-between text-gray-500 text-xs">
                     <span>Tip</span>
@@ -799,7 +803,7 @@ export default function OrderConfirmation() {
                 )}
                 {parseFloat(order.platform_fee || 0) > 0 && (
                   <div className="flex justify-between text-gray-500 text-xs">
-                    <span>Platform charge ({parseFloat(order.platform_fee_rate || 0)}%)</span>
+                    <span>{feeLabel(order.platform_fee_rate)}</span>
                     <span>{c(order.platform_fee)}</span>
                   </div>
                 )}
@@ -965,6 +969,19 @@ export default function OrderConfirmation() {
                   )
                 )}
 
+                {/* Cashback: what this order earned (or what a free account would have) */}
+                {order.status === 'paid' && parseFloat(order.credits_earned || 0) > 0 && (
+                  <p className="rounded-xl bg-green-50 border border-green-200 text-green-800 text-sm font-semibold text-center px-3 py-2.5">
+                    💰 You earned {c(order.credits_earned)} DineVerse credits — use them at any café
+                  </p>
+                )}
+                {order.status === 'paid' && !getCustomer() && cafeInfo?.growth?.cashback && (
+                  <Link to={`/account?from=${slug}&mode=signup`}
+                    className="block rounded-xl bg-green-50 border border-green-200 text-green-800 text-sm text-center px-3 py-2.5">
+                    💰 Sign up and get <b>{cafeInfo.growth.cashback.percent}% back</b> on every order at any DineVerse café →
+                  </Link>
+                )}
+
                 {/* Digital receipt — only after payment */}
                 {order.status === 'paid' && (
                   <button
@@ -1105,12 +1122,7 @@ export default function OrderConfirmation() {
                     </>
                   );
                 })()}
-                {parseFloat(receiptOrder.discount_amount || 0) > 0 && (
-                  <div className="flex justify-between text-green-600">
-                    <span>Discount</span>
-                    <span>−{c(receiptOrder.discount_amount)}</span>
-                  </div>
-                )}
+                <DiscountLines order={receiptOrder} c={c} />
                 {parseFloat(receiptOrder.tip_amount || 0) > 0 && (
                   <div className="flex justify-between text-gray-500">
                     <span>Tip</span>
@@ -1119,7 +1131,7 @@ export default function OrderConfirmation() {
                 )}
                 {parseFloat(receiptOrder.platform_fee || 0) > 0 && (
                   <div className="flex justify-between text-gray-500">
-                    <span>Platform charge ({parseFloat(receiptOrder.platform_fee_rate || 0)}%)</span>
+                    <span>{feeLabel(receiptOrder.platform_fee_rate)}</span>
                     <span>{c(receiptOrder.platform_fee)}</span>
                   </div>
                 )}
@@ -1207,12 +1219,7 @@ export default function OrderConfirmation() {
                         </>
                       );
                     })()}
-                    {parseFloat(order.discount_amount || 0) > 0 && (
-                      <div className="flex justify-between text-green-600 text-xs">
-                        <span>Discount</span>
-                        <span>−{c(order.discount_amount)}</span>
-                      </div>
-                    )}
+                    <DiscountLines order={order} c={c} small />
                     {parseFloat(order.tip_amount || 0) > 0 && (
                       <div className="flex justify-between text-gray-500 text-xs">
                         <span>Tip</span>
@@ -1227,7 +1234,7 @@ export default function OrderConfirmation() {
                     )}
                     {parseFloat(order.platform_fee || 0) > 0 && (
                       <div className="flex justify-between text-gray-500 text-xs">
-                        <span>Platform charge ({parseFloat(order.platform_fee_rate || 0)}%)</span>
+                        <span>{feeLabel(order.platform_fee_rate)}</span>
                         <span>{c(order.platform_fee)}</span>
                       </div>
                     )}

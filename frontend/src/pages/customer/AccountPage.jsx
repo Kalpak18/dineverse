@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import PhoneInput from '../../components/PhoneInput';
 import {
   customerLogin, customerRegister, customerForgot, customerReset,
-  customerMe, customerUpdate, customerOrders, customerClaim,
+  customerMe, customerUpdate, customerOrders, customerClaim, customerCredits,
 } from '../../services/api';
 import { getCustomer, saveCustomer, clearCustomer, deviceOrders } from '../../utils/customerAccount';
 import { upsertOrder } from '../../utils/cafeOrderStorage';
@@ -32,7 +32,19 @@ export default function AccountPage() {
   const back = params.get('from') ? `/cafe/${params.get('from')}` : '/explore';
   const [customer, setCustomer] = useState(getCustomer);
   const [mode, setMode] = useState(params.get('mode') === 'signup' ? 'signup' : 'login');
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', code: '' });
+  // Already typed name/number in this café's cart or entry? Don't ask twice.
+  const [form, setForm] = useState(() => {
+    const from = params.get('from');
+    let known = {};
+    try {
+      if (from) {
+        const d = JSON.parse(sessionStorage.getItem(`cartdraft_${from}`) || '{}');
+        const sess = JSON.parse(localStorage.getItem(`session_${from}`) || '{}');
+        known = { name: d.customer_name || sess.customer_name || '', phone: d.customer_phone || sess.customer_phone || '' };
+      }
+    } catch { /* ignore */ }
+    return { name: known.name || '', email: '', phone: known.phone || '', password: '', code: '' };
+  });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -46,6 +58,8 @@ export default function AccountPage() {
     // Orders this phone placed as a guest join the account
     const mine = deviceOrders();
     if (mine.length) customerClaim(mine).catch(() => {});
+    // Came from a café (mid-order)? Straight back there with the offer applied
+    if (params.get('from') && window.history.length > 1) navigate(-1);
   };
 
   const submit = async (e) => {
@@ -174,6 +188,7 @@ export default function AccountPage() {
 
 function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
   const [orders, setOrders] = useState(null);
+  const [credits, setCredits] = useState(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ name: customer.name, phone: customer.phone || '' });
   const [saving, setSaving] = useState(false);
@@ -186,6 +201,9 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
     customerOrders()
       .then(({ data }) => alive && setOrders(data.orders))
       .catch(() => alive && setOrders([]));
+    customerCredits()
+      .then(({ data }) => alive && setCredits(data))
+      .catch(() => {});
     return () => { alive = false; };
   // Once per visit — onSignedOut is a new function each render
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -246,6 +264,20 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
             </div>
           )}
         </section>
+
+        {credits && (
+          <section className="rounded-2xl bg-gradient-to-br from-green-600 to-emerald-700 text-white p-4">
+            <p className="text-xs uppercase tracking-wide text-green-100 font-semibold">DineVerse credits</p>
+            <p className="text-3xl font-black mt-0.5">{rupees(credits.balance).replace('.00', '')}</p>
+            <p className="text-sm text-green-50 mt-1">
+              {credits.cashback_percent > 0 ? `Earn ${credits.cashback_percent}% back on every order. ` : ''}
+              Spend them at any DineVerse café — dine-in, takeaway or delivery.
+            </p>
+            {credits.balance > 0 && (
+              <p className="text-xs text-green-100 mt-1">Unused credits lapse after {credits.inactivity_days} days without an order.</p>
+            )}
+          </section>
+        )}
 
         <section>
           <h2 className="font-bold text-gray-900 mb-2">Your orders</h2>

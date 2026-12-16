@@ -29,16 +29,16 @@ test('staff take a walk-in takeaway; it pays first and keeps cooking, then is co
   let r = await row(id);
   assert.equal(r.status, 'confirmed');          // straight to the kitchen
   assert.equal(r.source, 'staff');
-  assert.equal(r.final_amount, 204);            // same pricing as a customer order (200 + 2%)
+  assert.equal(r.final_amount, 200);            // staff orders carry no app fee
 
   const paid = await POST(`/orders/${id}/payment`, { payment_mode: 'cash', cash_received: 500 });
   assert.equal(paid.status, 200, JSON.stringify(paid.body));
   r = await row(id);
   assert.equal(r.status, 'confirmed');          // paying first doesn't pull it from the kitchen
-  assert.equal(r.amount_paid, 204);
-  assert.equal(r.change_amount, 296);
+  assert.equal(r.amount_paid, 200);
+  assert.equal(r.change_amount, 300);
   assert.equal(r.commission_status, 'cash_due');
-  assert.equal(r.commission_amount, 4);
+  assert.equal(r.commission_amount, 0);
 
   assert.equal((await POST(`/orders/${id}/payment`, { payment_mode: 'cash' })).status, 409); // never twice
 
@@ -46,7 +46,7 @@ test('staff take a walk-in takeaway; it pays first and keeps cooking, then is co
   assert.equal((await PATCH(`/orders/${id}/status`, { status: 'paid' })).status, 200);   // handed over
   r = await row(id);
   assert.equal(r.status, 'paid');
-  assert.equal(r.amount_paid, 204);             // not charged again
+  assert.equal(r.amount_paid, 200);             // not charged again
 });
 
 test('paying an order that is already ready closes it in one step', async () => {
@@ -70,10 +70,10 @@ test('items added after paying become a new round that is due on its own', async
   assert.equal(round.added_to_order_id, first);
   assert.equal(round.status, 'confirmed');        // new KOT for the kitchen
   assert.equal(round.amount_paid, 0);
-  assert.equal(round.final_amount, 204);          // 2 × 100 + 2%
+  assert.equal(round.final_amount, 200);          // 2 × 100, no fee
   const original = await row(first);
-  assert.equal(original.final_amount, 204);       // the paid order is untouched
-  assert.equal(original.amount_paid, 204);
+  assert.equal(original.final_amount, 200);       // the paid order is untouched
+  assert.equal(original.amount_paid, 200);
 
   // A round of a round still points at the first order
   const again = await POST(`/orders/${added.body.order.id}/add-items`, { items: [item(lassi)] });
@@ -94,16 +94,16 @@ test('an item cancelled after paying shows a refund owed, then recorded', async 
   const { body } = await POST('/orders/staff', { order_type: 'takeaway', items: [item(thali), item(lassi)] });
   const id = body.order.id;
   await POST(`/orders/${id}/payment`, { payment_mode: 'cash' });
-  assert.equal((await row(id)).amount_paid, 306);
+  assert.equal((await row(id)).amount_paid, 300);
   const lassiLine = body.order.items.find((i) => i.menu_item_id === lassi.id);
   assert.equal((await PATCH(`/orders/${id}/items/${lassiLine.id}/cancel`, { reason: 'Out of curd' })).status, 200);
   let r = await row(id);
-  assert.equal(r.final_amount, 204);              // re-priced
-  assert.equal(r.amount_paid - r.final_amount, 102); // refund owed
+  assert.equal(r.final_amount, 200);              // re-priced
+  assert.equal(r.amount_paid - r.final_amount, 100); // refund owed
 
   assert.equal((await POST(`/orders/${id}/cash-refund`)).status, 200);
   r = await row(id);
-  assert.equal(r.amount_paid, 204);
+  assert.equal(r.amount_paid, 200);
   assert.equal((await POST(`/orders/${id}/cash-refund`)).status, 409); // nothing more owed
 });
 
@@ -115,7 +115,7 @@ test('a paid order that is cancelled owes a full refund and no platform fee', as
   let r = await row(id);
   assert.equal(r.commission_status, 'pending'); // not owed
   assert.equal(r.commission_amount, 0);
-  assert.equal(r.amount_paid, 204);
+  assert.equal(r.amount_paid, 200);
   assert.equal((await POST(`/orders/${id}/cash-refund`)).status, 200);
   r = await row(id);
   assert.equal(r.amount_paid, 0);

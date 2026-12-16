@@ -841,3 +841,41 @@ exports.getSettlements = asyncHandler(async (req, res) => {
   );
   ok(res, { settlements: result.rows });
 });
+
+// ─── GET /api/admin/growth/stats — this month's growth-offer economics ───
+// Money in: app fees + growth fees. Money out: first-visit discounts + credits
+// issued (the budget). Plus customer sign-ups and credits still unspent.
+exports.getGrowthStats = asyncHandler(async (req, res) => {
+  const growth = require('../services/growth');
+  const s = await growth.settings();
+  const { rows: [m] } = await db.query(
+    `SELECT
+       COALESCE(SUM(platform_fee) FILTER (WHERE COALESCE(platform_fee_rate, 0) = 0), 0) AS app_fees,
+       COALESCE(SUM(growth_fee) FILTER (WHERE status = 'paid'), 0)                     AS growth_fees,
+       COALESCE(SUM(first_visit_discount), 0)                                           AS first_visit_spent,
+       COUNT(*) FILTER (WHERE first_visit_discount > 0)                                 AS first_visit_orders,
+       COALESCE(SUM(credits_used), 0)                                                   AS credits_spent,
+       COUNT(*) FILTER (WHERE customer_account_id IS NOT NULL)                          AS account_orders,
+       COUNT(*)                                                                         AS all_orders
+     FROM orders
+     WHERE created_at >= DATE_TRUNC('month', NOW()) AND status <> 'cancelled'`
+  );
+  const { rows: [c] } = await db.query(
+    `SELECT
+       (SELECT COALESCE(SUM(amount), 0) FROM customer_credits WHERE kind = 'earn' AND created_at >= DATE_TRUNC('month', NOW())) AS credits_issued,
+       (SELECT COUNT(*) FROM customer_accounts) AS accounts,
+       (SELECT COUNT(*) FROM customer_accounts WHERE created_at >= DATE_TRUNC('month', NOW())) AS new_accounts`
+  );
+  const spent = await growth.spentThisMonth(db);
+  ok(res, {
+    settings: s,
+    month: {
+      app_fees: parseFloat(m.app_fees), growth_fees: parseFloat(m.growth_fees),
+      first_visit_spent: parseFloat(m.first_visit_spent), first_visit_orders: Number(m.first_visit_orders),
+      credits_issued: parseFloat(c.credits_issued), credits_spent: parseFloat(m.credits_spent),
+      budget_used: spent, budget: s.monthly_budget,
+      account_orders: Number(m.account_orders), all_orders: Number(m.all_orders),
+    },
+    accounts: Number(c.accounts), new_accounts: Number(c.new_accounts),
+  });
+});

@@ -622,8 +622,13 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
   const owedToDineverse    = Math.max(0, netSettlement);
   const dineVerseOwesOwner = Math.max(0, -netSettlement);
 
+  const g = await require('../services/growth').settings();
   ok(res, {
     commission_rate: rate,
+    // Current model: flat app fee on app delivery/takeaway; growth fee only on
+    // bills where a DineVerse offer brought the customer
+    app_fee: g.app_fee,
+    growth_fee_pct: g.growth_fee_pct,
 
     // ── All-time ──
     total_gmv:          parseFloat(s.total_gmv),

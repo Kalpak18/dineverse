@@ -438,7 +438,10 @@ export default function CafeEntry() {
       // backend field shows "no platform charge" rather than silently picking
       // a number that may not match what the server will actually charge.
       // The trust-check on the server will reject any drift > ₹1 if rates diverge.
-      platform_fee_rate:  parseFloat(cafe?.commission_rate ?? 0),
+      // App fee + DineVerse offers (the cart re-reads them fresh)
+      growth:             cafe?.growth || null,
+      // When the customer last chose how/where to order (cart skips re-asking)
+      started_at:         Date.now(),
     };
     localStorage.setItem(`session_${slug}`, JSON.stringify(session));
     navigate(`/cafe/${slug}/menu`);
@@ -536,6 +539,19 @@ export default function CafeEntry() {
             </div>
           )}
         </div>
+
+        {/* DineVerse offer — why a guest should make a free account */}
+        {!getCustomer() && cafe?.growth?.first_visit && (
+          <Link to={`/account?from=${slug}&mode=signup`}
+            className="mb-3 flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3">
+            <span className="text-2xl" aria-hidden="true">🎁</span>
+            <span className="flex-1 min-w-0 text-sm text-green-800">
+              <b>{cafe.growth.first_visit.percent}% off your first visit</b> here with a free DineVerse account
+              {cafe.growth.cashback ? <span className="block text-xs text-green-700">+ {cafe.growth.cashback.percent}% back as credits on every order</span> : null}
+            </span>
+            <span className="text-sm font-bold text-green-700 flex-shrink-0">Sign up →</span>
+          </Link>
+        )}
 
         {/* Entry form */}
         <div className="m-card m-shadow p-5">

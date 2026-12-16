@@ -127,7 +127,7 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
     hasGst && !taxInclusive ? row(`CGST @ ${halfRate}%`, `${sym}${fmt(cgst)}`, 'sub') : '',
     hasGst && !taxInclusive ? row(`SGST @ ${halfRate}%`, `${sym}${fmt(sgst)}`, 'sub') : '',
     deliveryFee > 0 ? row('Delivery fee', `${sym}${fmt(deliveryFee)}`) : '',
-    platformFee > 0 ? row(`Platform charge${platformFeeRate > 0 ? ` (${trimRate(platformFeeRate)}%)` : ''}`, `${sym}${fmt(platformFee)}`) : '',
+    platformFee > 0 ? row(platformFeeRate > 0 ? `Platform charge (${trimRate(platformFeeRate)}%)` : 'App fee', `${sym}${fmt(platformFee)}`) : '',
     tipAmt > 0 ? row('Tip', `${sym}${fmt(tipAmt)}`) : '',
   ].join('');
 
@@ -267,7 +267,7 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
     ...(discountAmt > 0 ? [`Discount -${sym}${fmt(discountAmt)}`] : []),
     ...(hasGst ? [`CGST ${sym}${fmt(cgst)} · SGST ${sym}${fmt(sgst)}${taxInclusive ? ' (included)' : ''}`] : []),
     ...(deliveryFee > 0 ? [`Delivery fee ${sym}${fmt(deliveryFee)}`] : []),
-    ...(platformFee > 0 ? [`Platform charge ${sym}${fmt(platformFee)}`] : []),
+    ...(platformFee > 0 ? [`${platformFeeRate > 0 ? 'Platform charge' : 'App fee'} ${sym}${fmt(platformFee)}`] : []),
     ...(tipAmt > 0 ? [`Tip ${sym}${fmt(tipAmt)}`] : []),
     `*Total ${sym}${fmt(total)}*${isPaid ? ` · Paid (${modeLabel})` : ''}`,
     ...(!isPaid && paidSoFar > 0 ? [`Balance due ${sym}${fmt(due)}`] : []),
@@ -303,7 +303,7 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
     hasGst && !taxInclusive && { left: `  CGST @ ${halfRate}%`, right: money(cgst) },
     hasGst && !taxInclusive && { left: `  SGST @ ${halfRate}%`, right: money(sgst) },
     deliveryFee > 0 && { left: 'Delivery fee', right: money(deliveryFee) },
-    platformFee > 0 && { left: `Platform charge${platformFeeRate > 0 ? ` (${trimRate(platformFeeRate)}%)` : ''}`, right: money(platformFee) },
+    platformFee > 0 && { left: platformFeeRate > 0 ? `Platform charge (${trimRate(platformFeeRate)}%)` : 'App fee', right: money(platformFee) },
     tipAmt > 0 && { left: 'Tip', right: money(tipAmt) },
     { rule: '-' },
     { left: 'TOTAL', right: money(total), bold: true },

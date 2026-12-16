@@ -27,6 +27,7 @@ import { KitchenBadges } from '../../components/kds/KitchenFlags';
 import { announceNewOrder } from '../../utils/voiceAlerts';
 import UpiPayQR from '../../components/UpiPayQR';
 import { tableName } from '../../utils/tableName';
+import { feeLabel } from '../../utils/billDisplay';
 
 const QUICK_REASONS = [
   'Item(s) out of stock',
@@ -1731,7 +1732,7 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
           )}
           {bill.platformFee > 0 && (
             <div className="flex justify-between text-gray-500 text-xs">
-              <span>Platform charge ({bill.platformFeeRate}%)</span><span>{c(bill.platformFee)}</span>
+              <span>{feeLabel(bill.platformFeeRate)}</span><span>{c(bill.platformFee)}</span>
             </div>
           )}
           <div className={`flex justify-between font-bold text-gray-900 ${hasBreakdownReceipt ? 'pt-1.5 border-t border-gray-200' : ''}`}>
@@ -1810,7 +1811,7 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
               )}
               {bill.platformFee > 0 && (
                 <div className="flex justify-between text-gray-500 text-xs">
-                  <span>Platform charge ({bill.platformFeeRate}%)</span>
+                  <span>{feeLabel(bill.platformFeeRate)}</span>
                   <span>{c(bill.platformFee)}</span>
                 </div>
               )}
@@ -2442,7 +2443,7 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
             {discountAmount > 0 && <div className="flex justify-between text-green-600"><span>Discount</span><span>− {c(discountAmount)}</span></div>}
             {tipAmount > 0 && <div className="flex justify-between text-gray-500"><span>Tip</span><span>{c(tipAmount)}</span></div>}
             {deliveryFee > 0 && <div className="flex justify-between text-gray-500"><span>🛵 Delivery fee</span><span>{c(deliveryFee)}</span></div>}
-            {platformFee > 0 && <div className="flex justify-between text-gray-500"><span>Platform charge ({platformFeeRate}%)</span><span>{c(platformFee)}</span></div>}
+            {platformFee > 0 && <div className="flex justify-between text-gray-500"><span>{feeLabel(platformFeeRate)}</span><span>{c(platformFee)}</span></div>}
             <div className="flex justify-between font-bold text-gray-900 text-base pt-1.5 border-t border-gray-200">
               <span>Total</span><span>{c(total)}</span>
             </div>

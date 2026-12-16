@@ -3,7 +3,8 @@ import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import SOCKET_URL from '../../utils/socketUrl';
 import { useCart } from '../../context/CartContext';
-import { placeOrder, getCafeBySlug, getDeliveryQuote, previewOffer, validateCoupon, getCafeTables, getUpsellSuggestions, getPublicOffers } from '../../services/api';
+import { placeOrder, getCafeBySlug, getDeliveryQuote, previewOffer, validateCoupon, getCafeTables, getUpsellSuggestions, getPublicOffers, customerPerks } from '../../services/api';
+import { computePerks, appFeeFor } from '../../utils/growthPerks';
 import { getApiError } from '../../utils/apiError';
 import { upsertOrder, loadOrders } from '../../utils/cafeOrderStorage';
 import { fmtCurrency } from '../../utils/formatters';
@@ -147,6 +148,22 @@ export default function CartPage() {
       .catch(() => setAllOffers([]));
   }, [slug]);
 
+  // DineVerse offers: app fee + first-visit offer + credits. Fresh from the
+  // café payload (admin can change them); perks only for logged-in customers.
+  const [growthCfg, setGrowthCfg] = useState(() => session?.growth || null);
+  const [perks, setPerks] = useState(null);
+  const [useCredits, setUseCredits] = useState(true);
+  useEffect(() => {
+    if (!slug) return;
+    getCafeBySlug(slug).then(({ data }) => setGrowthCfg(data.cafe?.growth || null)).catch(() => {});
+    if (account) {
+      customerPerks(slug, details.customer_phone || undefined)
+        .then(({ data }) => setPerks(data.perks))
+        .catch(() => setPerks(null));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
+
   // Upsell suggestions — debounced, only when cart has items
   useEffect(() => {
     if (!items.length) { setSuggestions([]); return; }
@@ -186,7 +203,10 @@ export default function CartPage() {
   const taxInclusive = session?.tax_inclusive === true; // default false — add tax on top
 
   let taxableAmt, totalTax, grandTotal;
-  const discountAmt = offerPreview?.applied ? Math.min(total, Math.max(0, parseFloat(offerPreview.discount_amount || 0))) : 0;
+  const offerAmt = offerPreview?.applied ? Math.min(total, Math.max(0, parseFloat(offerPreview.discount_amount || 0))) : 0;
+  // DineVerse-paid perks come after the café's own offer (same order as the server)
+  const dv = computePerks(perks, Math.max(0, total - offerAmt), useCredits);
+  const discountAmt = offerAmt + dv.firstVisit + dv.credits;
 
   if (hasGst) {
     if (taxInclusive) {
@@ -206,11 +226,8 @@ export default function CartPage() {
     grandTotal = total - discountAmt + tip + (isDelivery ? deliveryFee : 0);
   }
 
-  // Platform charge — transparent DineVerse service fee added on top
-  const platformFeeRate = parseFloat(session?.platform_fee_rate ?? 0);
-  const platformFee = platformFeeRate > 0
-    ? parseFloat((grandTotal * platformFeeRate / 100).toFixed(2))
-    : 0;
+  // App fee — flat, shown openly, only on app delivery/takeaway
+  const platformFee = appFeeFor(growthCfg, session?.order_type);
   grandTotal = parseFloat((grandTotal + platformFee).toFixed(2));
 
   const allOrders    = loadOrders(slug);
@@ -223,7 +240,10 @@ export default function CartPage() {
     .filter((table) => !tableQuery || table.label.toLowerCase().includes(tableQuery))
     .slice(0, 12);
   // Detect "new session" — previous orders exist but all are paid/cancelled
-  const needsTableConfirm = allOrders.length > 0 && activeOrders.length === 0;
+  // …unless they just chose it on the entry screen / scanned the table QR
+  const lastOrderAt = Math.max(0, ...allOrders.map((o) => new Date(o.created_at).getTime() || 0));
+  const choseSince  = (session?.started_at || 0) > lastOrderAt;
+  const needsTableConfirm = allOrders.length > 0 && activeOrders.length === 0 && !choseSince;
 
   // When a new session is needed, init the table form from the current session and open modal
   useEffect(() => {
@@ -500,6 +520,7 @@ export default function CartPage() {
       // Trust check: backend rejects if its computed total drifts > ₹1 from this.
       // Customer is never charged a different amount than what they tapped.
       client_quoted_total: grandTotal,
+      use_credits:        dv.credits > 0 || undefined,
       coupon_code: couponApplied ? couponInput.trim() : null,
       // Scanned table QR → server confirms the table; without it the order is
       // held for staff to confirm (never lands on another table's bill)
@@ -708,6 +729,39 @@ export default function CartPage() {
           ＋ Add more items
         </button>
       </div>
+
+      {/* DineVerse offers — the reason to order through the app, dine-in too */}
+      {!account && growthCfg?.first_visit && (
+        <button type="button" onClick={() => navigate(`/account?from=${slug}&mode=signup`)}
+          className="mx-4 mt-4 w-[calc(100%-2rem)] text-left rounded-xl border border-green-200 bg-green-50 p-3.5 flex items-center gap-3">
+          <span className="text-2xl" aria-hidden="true">🎁</span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold text-green-800 text-sm">
+              Get {growthCfg.first_visit.percent}% off your first visit here
+            </span>
+            <span className="block text-xs text-green-700 mt-0.5">
+              Up to {c(growthCfg.first_visit.max)} off{growthCfg.first_visit.min_bill > 0 ? ` on bills over ${c(growthCfg.first_visit.min_bill)}` : ''}
+              {growthCfg.cashback ? ` · ${growthCfg.cashback.percent}% back as credits on every order` : ''}. Free account, 30 seconds.
+            </span>
+          </span>
+          <span className="text-green-700 font-bold text-sm flex-shrink-0">Sign up →</span>
+        </button>
+      )}
+      {account && perks?.first_visit && dv.firstVisit === 0 && Math.max(0, total - offerAmt) < perks.first_visit.min_bill && (
+        <p className="mx-4 mt-4 rounded-xl border border-green-200 bg-green-50 px-3.5 py-3 text-sm text-green-800">
+          🎁 Add {c(perks.first_visit.min_bill - Math.max(0, total - offerAmt))} more to get <b>{perks.first_visit.percent}% off</b> your first visit here
+        </p>
+      )}
+      {account && perks?.credits > 0 && (
+        <label className="mx-4 mt-4 flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3.5 min-h-[52px] cursor-pointer">
+          <input type="checkbox" className="w-5 h-5 accent-green-600" checked={useCredits} onChange={(e) => setUseCredits(e.target.checked)} />
+          <span className="flex-1 text-sm text-gray-800">
+            Use my DineVerse credits <span className="text-gray-500">(₹{Math.floor(perks.credits)} available)</span>
+          </span>
+          {useCredits && dv.credits > 0 && <span className="text-sm font-bold text-green-700">-{c(dv.credits)}</span>}
+        </label>
+      )}
+      <div className="mb-2" />
 
       {/* Upsell suggestions */}
       {suggestions.length > 0 && (
@@ -984,10 +1038,25 @@ export default function CartPage() {
             </div>
           )}
 
-          {offerPreview?.applied && discountAmt > 0 && (
+          {offerPreview?.applied && offerAmt > 0 && (
             <div className="flex justify-between text-green-600 font-medium">
               <span>🎉 {offerPreview.offer_name || 'Offer applied'}</span>
-              <span>-{c(discountAmt)}</span>
+              <span>-{c(offerAmt)}</span>
+            </div>
+          )}
+
+          {dv.firstVisit > 0 && (
+            <div className="flex justify-between text-green-600 font-medium">
+              <span className="flex items-center gap-1">🎁 First visit {perks.first_visit.percent}% off
+                <span className="text-[10px] bg-green-50 text-green-700 rounded px-1">DineVerse</span></span>
+              <span>-{c(dv.firstVisit)}</span>
+            </div>
+          )}
+
+          {dv.credits > 0 && (
+            <div className="flex justify-between text-green-600 font-medium">
+              <span>💰 DineVerse credits</span>
+              <span>-{c(dv.credits)}</span>
             </div>
           )}
 
@@ -1011,7 +1080,7 @@ export default function CartPage() {
           {platformFee > 0 && (
             <div className="flex justify-between text-gray-500">
               <span className="flex items-center gap-1">
-                Platform charge ({platformFeeRate}%)
+                App fee
                 <span className="text-[10px] bg-gray-100 text-gray-400 rounded px-1">DineVerse</span>
               </span>
               <span>{c(platformFee)}</span>

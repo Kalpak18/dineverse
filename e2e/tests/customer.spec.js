@@ -99,7 +99,7 @@ test('cart survives a reload and quantities/totals stay consistent', async ({ pa
   await expect(page.getByRole('button', { name: /View Cart/ })).toContainText('₹360');
   await page.getByRole('button', { name: /View Cart/ }).click();
   await page.getByRole('button', { name: 'Remove one' }).click();
-  await expect(page.getByText(/Total amount due\s*₹244\.80/)).toBeVisible(); // 240 + 2% platform
+  await expect(page.getByText(/Total amount due\s*₹240\.00/)).toBeVisible(); // dine-in: menu price, no fee
 });
 
 test('call waiter and request bill reach floor staff live', async ({ page, browser }) => {

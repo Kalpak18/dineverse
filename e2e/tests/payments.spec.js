@@ -11,7 +11,7 @@ async function servedOrder(page) {
   const order = await orderViaUi(page, c, { items: ['Paneer Tikka', 'Cold Coffee'] });
   const { token } = await login(c.cafe.email);
   await advance(token, order.id, 'served');
-  const pay = page.getByRole('button', { name: /Pay ₹346\.80 via UPI/ });
+  const pay = page.getByRole('button', { name: /Pay ₹340\.00 via UPI/ });
   await expect(pay).toBeVisible(); // appears live once served
   return { c, order, pay };
 }
@@ -28,7 +28,7 @@ test('pays by UPI once served; the phone keeps showing it was paid', async ({ pa
   await page.reload(); // still says so after the toast is gone
   await expect(page.getByText(/Paid ✓/)).toBeVisible();
 
-  expect(opened).toMatchObject({ amount: 34680, key: 'rzp_test_e2e', method: 'upi' });
+  expect(opened).toMatchObject({ amount: 34000, key: 'rzp_test_e2e', method: 'upi' });
   expect(await row(order.id)).toMatchObject({ status: 'served', payment_verified: true });
   const create = rzpCalls().find((x) => x.call === 'orders.create' && x.id === opened.order_id);
   expect(create.transfers).toBe(1); // the café's share is routed at creation

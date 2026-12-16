@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { razorpay } = require('../services/razorpayClient');
 const db = require('../config/database');
 const logger = require('../utils/logger');
+const growth = require('../services/growth');
 const { ok, fail, validationFail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
 const { applyBestOffer, applyCoupon } = require('./offerController');
@@ -484,6 +485,31 @@ exports.createOrder = asyncHandler(async (req, res) => {
       offerId = null;
     }
 
+    // ── DineVerse perks: first visit at this café + credits (logged-in app
+    // customers only, never staff orders). Paid by DineVerse — they join the
+    // platform-funded discount the café's dues already net off.
+    const growthCfg = await growth.settings();
+    const offerDiscount = discountAmount;
+    const platformOfferPart = offerFundedBy === 'platform' ? discountAmount : 0;
+    let firstVisitDiscount = 0;
+    let creditsUsed = 0;
+    if (req.customer && !staff) {
+      const perks = await growth.perksFor(client, growthCfg, { cafeId, account: req.customer, phone: customer_phone });
+      const base = Math.max(0, total - discountAmount);
+      let d = growth.computeDiscounts(growthCfg, perks, base, req.body.use_credits === true);
+      if (d.firstVisit > 0 && !(await growth.budgetAllows(client, growthCfg, d.firstVisit))) {
+        d = growth.computeDiscounts(growthCfg, { ...perks, first_visit: null }, base, req.body.use_credits === true);
+      }
+      firstVisitDiscount = d.firstVisit;
+      creditsUsed = d.credits;
+    }
+    const dvDiscount = firstVisitDiscount + creditsUsed;
+    discountAmount += dvDiscount;
+    finalAmount    -= dvDiscount;
+    // Café pays the growth fee only when DineVerse brought/kept this customer
+    const growthFee = (dvDiscount > 0 || platformOfferPart > 0)
+      ? growth.r2(total * growthCfg.growth_fee_pct / 100) : 0;
+
     // ── Tax calculation ────────────────────────────────────────
     // tax_inclusive = true  → prices already include GST; extract tax from total
     // tax_inclusive = false → prices are pre-tax; add GST on top
@@ -510,11 +536,10 @@ exports.createOrder = asyncHandler(async (req, res) => {
       trueFinal = finalAmount + tip + deliveryFee;
     }
 
-    // Platform fee — transparent charge shown on customer bill
-    const commissionRate = parseFloat(cafe.commission_rate ?? 2);
-    const platformFee = commissionRate > 0
-      ? parseFloat((trueFinal * commissionRate / 100).toFixed(2))
-      : 0;
+    // App fee — a flat ₹ on app delivery/takeaway, shown on the bill.
+    // QR dine-in and staff orders pay none; menu prices are never changed.
+    const commissionRate = 0;
+    const platformFee = growth.appFeeFor(growthCfg, order_type, !!staff);
     trueFinal = parseFloat((trueFinal + platformFee).toFixed(2));
 
     // ── Trust check: the price the customer was shown must equal what we charge.
@@ -603,7 +628,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
          taxAmount, rate,
          offerId || null,
          platformOfferId || null,
-         offerFundedBy === 'platform' ? discountAmount : 0,
+         platformOfferPart + dvDiscount,
          notes || null, client_order_id || null,
          order_type === 'delivery' ? (delivery_address || null) : null,
          order_type === 'delivery' ? (delivery_address2 || null) : null,
@@ -645,6 +670,18 @@ exports.createOrder = asyncHandler(async (req, res) => {
     // Logged-in customer: the order joins their account (history on any phone)
     if (req.customer && !staff) {
       await client.query('UPDATE orders SET customer_account_id = $1 WHERE id = $2', [req.customer.id, order.id]);
+    }
+    if (dvDiscount > 0 || growthFee > 0) {
+      await client.query(
+        'UPDATE orders SET first_visit_discount = $2, credits_used = $3, growth_fee = $4 WHERE id = $1',
+        [order.id, firstVisitDiscount, creditsUsed, growthFee]
+      );
+      if (creditsUsed > 0) {
+        await client.query(
+          `INSERT INTO customer_credits (account_id, order_id, kind, amount) VALUES ($1, $2, 'use', $3)`,
+          [req.customer.id, order.id, creditsUsed]
+        );
+      }
     }
 
     // Bulk insert order items
@@ -719,19 +756,19 @@ exports.createOrder = asyncHandler(async (req, res) => {
       if (upd.rows.length === 0) {
         // Cap reached between preview and commit — revert the discount on this order
         await client.query(
-          `UPDATE orders SET offer_id = NULL, discount_amount = 0,
+          `UPDATE orders SET offer_id = NULL, discount_amount = discount_amount - $1,
                              final_amount = final_amount + $1
            WHERE id = $2`,
-          [discountAmount, order.id]
+          [offerDiscount, order.id]
         );
         offerId = null;
-        discountAmount = 0;
+        discountAmount -= offerDiscount;
       } else {
         // Log redemption for per-customer tracking
         await client.query(
           `INSERT INTO offer_redemptions (offer_id, order_id, cafe_id, customer_phone, discount_amount)
            VALUES ($1, $2, $3, $4, $5)`,
-          [offerId, order.id, cafeId, customer_phone || null, discountAmount]
+          [offerId, order.id, cafeId, customer_phone || null, offerDiscount]
         );
       }
     } else if (platformOfferId) {
@@ -743,20 +780,20 @@ exports.createOrder = asyncHandler(async (req, res) => {
       );
       if (upd.rows.length === 0) {
         await client.query(
-          `UPDATE orders SET platform_offer_id = NULL, platform_discount_amount = 0,
-                             discount_amount = 0,
+          `UPDATE orders SET platform_offer_id = NULL, platform_discount_amount = platform_discount_amount - $1,
+                             discount_amount = discount_amount - $1,
                              final_amount = final_amount + $1
            WHERE id = $2`,
-          [discountAmount, order.id]
+          [offerDiscount, order.id]
         );
         platformOfferId = null;
-        discountAmount  = 0;
+        discountAmount -= offerDiscount;
       } else {
         // Log redemption for per-customer tracking
         await client.query(
           `INSERT INTO offer_redemptions (platform_offer_id, order_id, cafe_id, customer_phone, discount_amount)
            VALUES ($1, $2, $3, $4, $5)`,
-          [platformOfferId, order.id, cafeId, customer_phone || null, discountAmount]
+          [platformOfferId, order.id, cafeId, customer_phone || null, offerDiscount]
         );
       }
     }
@@ -937,7 +974,7 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
                                ELSE $3::numeric - COALESCE($4::numeric, COALESCE(final_amount, total_amount) - amount_paid) END,
           payment_splits = COALESCE($5::jsonb, payment_splits),
           -- DineVerse's fee: the café collected the money itself
-          commission_amount = COALESCE(platform_fee, 0),
+          commission_amount = COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0),
           commission_status = 'cash_due',
           status = CASE WHEN status IN ('ready', 'served') THEN 'paid' ELSE status END,
           updated_at = NOW()
@@ -1011,6 +1048,7 @@ function onOrderClosed(cafeId, id) {
       if (!o) return;
       logger.info('Order %s paid: ₹%s commission — status=%s mode=%s', id, o.commission_amount, o.commission_status, o.payment_mode);
       require('./loyaltyController').earnPoints(cafeId, id, o.customer_phone, o.final_amount);
+      require('../services/growth').earnCashback(id);
     })
     .catch((e) => logger.warn('post-paid hooks failed for order %s: %s', id, e.message));
 }
@@ -1047,7 +1085,8 @@ exports.getOrders = asyncHandler(async (req, res) => {
               o.tip_amount, o.delivery_fee, o.final_amount,
               -- the bill shows the platform charge line; without these its
               -- lines didn't add up to the total
-              o.platform_fee, o.platform_fee_rate, o.platform_discount_amount,
+              o.platform_fee, o.platform_fee_rate,
+              o.first_visit_discount, o.credits_used, o.credits_earned, o.platform_discount_amount,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
@@ -1265,7 +1304,7 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
     // Money the café collected itself (cash/UPI/card at the counter) leaves
     // the fee due from the café.
     setClauses.push(
-      'commission_amount = COALESCE(platform_fee, 0)',
+      'commission_amount = COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0)',
       `commission_status = CASE WHEN payment_verified THEN 'auto_deducted' ELSE 'cash_due' END`,
     );
   }
@@ -1443,6 +1482,8 @@ exports.getOrderStatus = asyncHandler(async (req, res) => {
             o.status, o.order_type, o.customer_name, o.table_number, o.updated_at,
             o.total_amount, o.tax_amount, o.tax_rate, o.discount_amount,
             o.tip_amount, o.delivery_fee, o.final_amount, o.cancellation_reason,
+            o.platform_fee, o.platform_fee_rate,
+            o.first_visit_discount, o.credits_used, o.credits_earned,
             o.delivery_status, o.delivery_address, o.delivery_lat, o.delivery_lng,
             o.driver_name, o.driver_phone, o.driver_lat, o.driver_lng,
             o.driver_updated_at, o.delivered_at, o.delivery_failed_reason,
@@ -1696,6 +1737,7 @@ async function getOrderWithItems(orderId, cafeId = null) {
               o.total_amount, o.tax_amount, o.tax_rate, o.discount_amount,
               o.tip_amount, o.delivery_fee, o.final_amount,
               o.platform_fee, o.platform_fee_rate,
+              o.first_visit_discount, o.credits_used, o.credits_earned,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.delivery_address, o.delivery_address2, o.delivery_city, o.delivery_zipcode,
@@ -1987,6 +2029,7 @@ async function settleFoodPayment({ id, slug, razorpayOrderId, paymentId, io }) {
     .catch((err) => logger.warn('Could not fetch Route transfer for payment %s: %s', paymentId, err.message));
 
   require('./loyaltyController').earnPoints(cafeId, orderId, customerPhone || null, updatedOrder.final_amount);
+  require('../services/growth').earnCashback(orderId);
 
   if (io) {
     io.to(`cafe:${cafeId}`).emit('order_updated', updatedOrder);
@@ -2235,7 +2278,7 @@ exports.acceptOrder = asyncHandler(async (req, res) => {
 // Prepaid orders are left as charged: their money is returned by refunds.
 async function recalcOrderTotals(orderId) {
   const { rows: [o] } = await db.query(
-    `SELECT total_amount, discount_amount, tip_amount, delivery_fee, tax_rate, platform_fee_rate,
+    `SELECT total_amount, discount_amount, tip_amount, delivery_fee, tax_rate, platform_fee_rate, platform_fee,
             platform_discount_amount, payment_verified, status,
             (SELECT COALESCE(SUM(subtotal), 0) FROM order_items WHERE order_id = $1) AS all_items,
             (SELECT COALESCE(SUM(subtotal), 0) FROM order_items WHERE order_id = $1 AND item_status <> 'cancelled') AS live_items
@@ -2265,7 +2308,10 @@ async function recalcOrderTotals(orderId) {
   } else {
     final = live - discount + extras;
   }
-  const platformFee = r2(final * parseFloat(o.platform_fee_rate || 0) / 100);
+  // Old orders: % of the bill. App orders now: a flat fee that doesn't change.
+  const platformFee = parseFloat(o.platform_fee_rate || 0) > 0
+    ? r2(final * parseFloat(o.platform_fee_rate) / 100)
+    : r2(parseFloat(o.platform_fee || 0));
   final = r2(final + platformFee);
 
   await db.query(

@@ -26,7 +26,7 @@ test('bill: exact-amount UPI QR on screen and on the bill, in a compact preview 
   await page.getByRole('button', { name: '💵 Bill / Pay' }).click();
   await page.getByRole('button', { name: '📱 UPI' }).click();
   const qr = page.getByTestId('upi-qr');
-  await expect(qr).toContainText('Scan & pay ₹346.80');
+  await expect(qr).toContainText('Scan & pay ₹340.00');
   await expect(qr).toContainText(`UPI: ${VPA}`);
   await expect(qr.locator('svg')).toBeVisible();
 
@@ -35,10 +35,10 @@ test('bill: exact-amount UPI QR on screen and on the bill, in a compact preview 
   const preview = page.getByRole('dialog', { name: 'Bill preview' });
   const doc = preview.frameLocator('iframe');
   await expect(doc.locator('.cafe-name')).toHaveText('Spice Route');
-  await expect(doc.locator('body')).toContainText('Scan & pay ₹346.80');
+  await expect(doc.locator('body')).toContainText('Scan & pay ₹340.00');
   await expect(doc.locator('body')).toContainText(`UPI: ${VPA}`);
   await expect(doc.locator('.upi svg')).toBeVisible();
-  await expect(doc.locator('body')).toContainText('TOTAL₹346.80');
+  await expect(doc.locator('body')).toContainText('TOTAL₹340.00');
 
   // Compact sheet: on a phone a bottom sheet under 90% of the screen; on a
   // big screen a small card (not the whole window). Print stays on screen.
@@ -62,7 +62,7 @@ test('bill: exact-amount UPI QR on screen and on the bill, in a compact preview 
 
   // WhatsApp bill carries the pay line
   const wa = await preview.getByRole('link', { name: /WhatsApp/ }).getAttribute('href');
-  expect(decodeURIComponent(wa)).toContain(`Pay ₹346.80 by UPI to ${VPA}`);
+  expect(decodeURIComponent(wa)).toContain(`Pay ₹340.00 by UPI to ${VPA}`);
 
   // Tapping outside or Close stays in the app; nothing printed
   await preview.getByRole('button', { name: 'Close', exact: true }).click();
@@ -96,13 +96,13 @@ test('customer pays by UPI from their phone, cashier confirms, both sides update
   const { token } = await login(c.cafe.email);
   await advance(token, order.id, 'confirmed');
 
-  // Exact balance in the UPI link (₹120 + 2% platform charge)
-  const pay = page.getByRole('link', { name: /Pay ₹122\.40 by UPI/ });
+  // Exact balance in the UPI link (₹120 menu price, no fee on dine-in)
+  const pay = page.getByRole('link', { name: /Pay ₹120\.00 by UPI/ });
   await expect(pay).toBeVisible();
   const href = await pay.getAttribute('href');
   const link = new URL(href.replace('upi://pay', 'https://x/pay'));
   expect(link.searchParams.get('pa')).toBe(VPA);
-  expect(link.searchParams.get('am')).toBe('122.40');
+  expect(link.searchParams.get('am')).toBe('120.00');
 
   // The cashier has the Orders screen open on another device
   const ownerCtx = await browser.newContext();
@@ -119,22 +119,22 @@ test('customer pays by UPI from their phone, cashier confirms, both sides update
   await expect(page.getByRole('alert')).toBeVisible();
   await utr.fill('4123 5678 9012');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.getByText(/The café is checking your payment of ₹122\.40/)).toBeVisible();
+  await expect(page.getByText(/The café is checking your payment of ₹120\.00/)).toBeVisible();
   // Nothing is paid on the customer's word alone
   expect(Number((await q('SELECT amount_paid FROM orders WHERE id = $1', [order.id]))[0].amount_paid)).toBe(0);
 
   // Cashier sees it live with the reference, and confirms
   const requests = owner.getByRole('region', { name: 'Table requests' });
   await expect(requests).toContainText('Says paid by UPI');
-  await expect(requests).toContainText('₹122.40');
+  await expect(requests).toContainText('₹120.00');
   await expect(requests).toContainText('UTR 412356789012');
   await requests.getByRole('button', { name: 'Received', exact: true }).click();
-  await expect(owner.getByText('₹122.40 received by UPI')).toBeVisible();
+  await expect(owner.getByText('₹120.00 received by UPI')).toBeVisible();
   await expect(requests).toBeHidden();
 
   const [o] = await q('SELECT amount_paid, payment_mode FROM orders WHERE id = $1', [order.id]);
   expect(o.payment_mode).toBe('upi');
-  expect(Number(o.amount_paid)).toBe(122.4);
+  expect(Number(o.amount_paid)).toBe(120);
 
   // …and the customer's phone shows it's paid, without a refresh
   await expect(page.getByText('Paid ✓ — nothing more to pay')).toBeVisible();

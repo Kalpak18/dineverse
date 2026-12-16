@@ -11,8 +11,8 @@ let srv;
 before(async () => { srv = await startServer(); });
 after(async () => { await srv.stop(); });
 
-async function paidCashOrder(cafe, item, owner) {
-  const order = await placeOrder(srv.base, cafe.slug, item.id);
+async function paidCashOrder(cafe, item, owner, extra = {}) {
+  const order = await placeOrder(srv.base, cafe.slug, item.id, extra);
   for (const status of ['confirmed', 'preparing', 'ready', 'served', 'paid']) {
     const r = await api(srv.base, 'PATCH', `/orders/${order.id}/status`, { token: owner, body: { status, payment_mode: 'cash' } });
     assert.equal(r.status, 200, `${status}: ${JSON.stringify(r.body)}`);
@@ -56,18 +56,19 @@ test('counter payments leave the platform fee due; owner sees it and how to pay'
   const cafe = await createCafe(srv.db);
   const item = await createMenuItem(srv.db, cafe.id, 'Thali', 200);
   const { token } = await login(srv.base, cafe.email);
-  await paidCashOrder(cafe, item, token);
-  await paidCashOrder(cafe, item, token);
+  // App takeaway orders carry the ₹5 app fee (dine-in carries none)
+  await paidCashOrder(cafe, item, token, { order_type: 'takeaway' });
+  await paidCashOrder(cafe, item, token, { order_type: 'takeaway' });
 
   const rows = (await srv.db.query('SELECT commission_status, commission_amount::float AS c FROM orders WHERE cafe_id = $1', [cafe.id])).rows;
-  assert.deepEqual(rows.map((r) => [r.commission_status, r.c]), [['cash_due', 4], ['cash_due', 4]]); // 2% of ₹200
+  assert.deepEqual(rows.map((r) => [r.commission_status, r.c]), [['cash_due', 5], ['cash_due', 5]]); // ₹5 app fee each
 
   await api(srv.base, 'PUT', '/admin/settings/remittance', {
     token: adminToken(), body: { value: { upi_id: 'dineverse@okaxis', payee_name: 'DineVerse' } },
   });
   const summary = await api(srv.base, 'GET', '/payments/commission', { token });
   assert.equal(summary.status, 200);
-  assert.equal(summary.body.cash_commission_owed, 8);
+  assert.equal(summary.body.cash_commission_owed, 10);
   assert.equal(summary.body.commission_rate, 2);
   assert.equal(summary.body.remit.details.upi_id, 'dineverse@okaxis');
 });
@@ -76,9 +77,10 @@ test('owner reports a UPI payment; admin confirms it with the reference', async 
   const cafe = await createCafe(srv.db);
   const item = await createMenuItem(srv.db, cafe.id, 'Thali', 500);
   const { token } = await login(srv.base, cafe.email);
-  await paidCashOrder(cafe, item, token);
+  await paidCashOrder(cafe, item, token, { order_type: 'takeaway' });
+  await paidCashOrder(cafe, item, token, { order_type: 'takeaway' });
   // One order used a ₹4 DineVerse-funded discount: DineVerse owes that back
-  await srv.db.query(`UPDATE orders SET platform_discount_amount = 4 WHERE cafe_id = $1`, [cafe.id]);
+  await srv.db.query(`UPDATE orders SET platform_discount_amount = 4 WHERE id = (SELECT id FROM orders WHERE cafe_id = $1 LIMIT 1)`, [cafe.id]);
 
   const bad = await api(srv.base, 'POST', '/payments/commission/notify', { token, body: { amount: 6, reference: '' } });
   assert.equal(bad.status, 400);
@@ -87,7 +89,7 @@ test('owner reports a UPI payment; admin confirms it with the reference', async 
   const ticket = (await srv.db.query('SELECT subject, message FROM support_tickets WHERE cafe_id = $1', [cafe.id])).rows[0];
   assert.match(ticket.subject, /Platform fee paid: ₹6\.00/);
   assert.match(ticket.message, /UTR123456/);
-  assert.match(ticket.message, /Outstanding when reported: ₹6\.00/); // ₹10 fee − ₹4 credit
+  assert.match(ticket.message, /Outstanding when reported: ₹6\.00/); // 2 × ₹5 fee − ₹4 credit
 
   const report = await api(srv.base, 'GET', '/admin/commission', { token: adminToken() });
   assert.equal(report.body.cafes.find((c) => c.id === cafe.id).cash_commission_owed, 6);

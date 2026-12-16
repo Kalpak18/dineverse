@@ -6,9 +6,12 @@ const { onlineOrderPaymentsEnabled } = require('../utils/platformSettings');
 
 // Customers may pay online only when the platform switch is on AND the café's
 // Razorpay Route account is active; otherwise they pay at the counter
+const growth = require('../services/growth');
 const withPaymentMode = async (cafe) => ({
   ...cafe,
   online_payments: !!cafe.razorpay_route_enabled && await onlineOrderPaymentsEnabled(),
+  // App fee + DineVerse offers (admin settings; not part of the café cache)
+  growth: growth.publicView(await growth.settings()),
 });
 
 // Public: get café by slug (for customer-facing pages)

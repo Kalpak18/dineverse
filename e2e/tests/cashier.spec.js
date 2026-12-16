@@ -27,7 +27,7 @@ test('cashier shift: pay-first cash counts in the drawer, UPI claim on Bills, cl
   await pad.getByRole('button', { name: 'Place & take payment' }).click();
   await page.getByRole('group', { name: 'Quick cash amounts' }).getByRole('button', { name: '₹500' }).click();
   await expect(page.getByLabel('Cash Received')).toHaveValue('500');
-  await expect(page.getByText('₹255.20')).toBeVisible(); // change
+  await expect(page.getByText('₹260.00')).toBeVisible(); // change
   await page.getByRole('button', { name: /Mark Paid/ }).click();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
   await expect(page.getByText(/^New order TK/)).toHaveCount(0); // no echo of the order just placed here
@@ -52,16 +52,16 @@ test('cashier shift: pay-first cash counts in the drawer, UPI claim on Bills, cl
   await claims.getByRole('button', { name: 'Received', exact: true }).click();
   await expect.poll(async () => (await q('SELECT status FROM orders WHERE id = $1', [t[2].id]))[0].status).toBe('paid');
 
-  // Drawer: 1000 float + 244.80 cash (the walk-in, though it's still cooking)
+  // Drawer: 1000 float + 240 cash (the walk-in, though it's still cooking)
   await page.goto('/owner/shift');
-  await expect(page.locator('p', { hasText: 'Expected in drawer' })).toContainText('1244.80');
-  await page.getByLabel('Closing Cash (₹)').fill('1240');
+  await expect(page.locator('p', { hasText: 'Expected in drawer' })).toContainText('1240.00');
+  await page.getByLabel('Closing Cash (₹)').fill('1235');
   await page.getByRole('button', { name: /Close Shift & Generate Summary/ }).click();
   const done = page.getByRole('region', { name: 'Shift closed' });
-  await expect(done).toContainText('Short by ₹4.80');
-  await expect(done).toContainText('1244.80');
+  await expect(done).toContainText('Short by ₹5.00');
+  await expect(done).toContainText('1240.00');
   const [s] = await q(`SELECT expected_cash::float, cash_sales::float, upi_sales::float, total_orders FROM shifts WHERE cafe_id = $1`, [c.cafe.id]);
-  expect(s.expected_cash).toBeCloseTo(1244.8, 2);
-  expect(s.cash_sales).toBeCloseTo(244.8, 2);
+  expect(s.expected_cash).toBeCloseTo(1240, 2);
+  expect(s.cash_sales).toBeCloseTo(240, 2);
   expect(s.total_orders).toBe(2);
 });

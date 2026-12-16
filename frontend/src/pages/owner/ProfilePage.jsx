@@ -655,7 +655,6 @@ export default function ProfilePage() {
               <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700 mb-2">Customer's bill preview · ₹100 menu price</p>
               {(() => {
                 const r = parseFloat(form.gst_rate) || 0;
-                const platformRate = 2; // standard
                 let base, tax, customerSeesItem, total;
                 if (form.tax_inclusive) {
                   customerSeesItem = 100;
@@ -667,8 +666,8 @@ export default function ProfilePage() {
                   tax  = parseFloat((100 * r / 100).toFixed(2));
                 }
                 const subtotal = form.tax_inclusive ? customerSeesItem : (customerSeesItem + tax);
-                const platformFee = parseFloat((subtotal * platformRate / 100).toFixed(2));
-                total = parseFloat((subtotal + platformFee).toFixed(2));
+                // Menu prices are never changed; dine-in has no DineVerse fee
+                total = parseFloat(subtotal.toFixed(2));
                 return (
                   <div className="bg-white rounded-lg p-3 text-[12px] space-y-1 font-mono">
                     <div className="flex justify-between text-gray-600"><span>Item × 1</span><span>₹{customerSeesItem.toFixed(2)}</span></div>
@@ -684,8 +683,8 @@ export default function ProfilePage() {
                         <div className="flex justify-between text-gray-500"><span>SGST ({(r/2).toFixed(1)}%)</span><span>₹{(tax/2).toFixed(2)}</span></div>
                       </>
                     )}
-                    <div className="flex justify-between text-gray-500"><span>Platform charge ({platformRate}%)</span><span>₹{platformFee.toFixed(2)}</span></div>
                     <div className="flex justify-between font-bold text-gray-900 pt-1 border-t border-gray-100"><span>Total</span><span>₹{total.toFixed(2)}</span></div>
+                    <p className="pt-1 text-[11px] text-gray-400 font-sans">Dine-in: no DineVerse fee. App takeaway/delivery: customer pays a small app fee to DineVerse.</p>
                   </div>
                 );
               })()}

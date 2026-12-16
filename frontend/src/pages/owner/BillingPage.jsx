@@ -90,6 +90,8 @@ export default function BillingPage() {
   );
 
   const rate              = parseFloat(data.commission_rate ?? 2);
+  const appFee            = parseFloat(data.app_fee ?? 5);
+  const growthPct         = parseFloat(data.growth_fee_pct ?? 4);
   const cashOwed          = parseFloat(data.cash_commission_owed || 0);     // net after discount credit (clamped at 0)
   const cashGross         = parseFloat(data.cash_commission_gross || 0);    // before credit
   const platformCredit    = parseFloat(data.platform_discount_credit || 0); // DineVerse-funded offers (cash stream)
@@ -116,9 +118,9 @@ export default function BillingPage() {
           </div>
           {/* Rate badge */}
           <div className="flex-shrink-0 bg-white/10 border border-white/20 rounded-2xl px-4 py-3 text-center min-w-[80px]">
-            <p className="text-xs text-gray-300 font-semibold uppercase tracking-wide">Platform fee</p>
-            <p className="text-3xl font-black leading-none mt-0.5">{rate}%</p>
-            <p className="text-xs text-gray-400 mt-0.5">on customer bill</p>
+            <p className="text-xs text-gray-300 font-semibold uppercase tracking-wide">App fee</p>
+            <p className="text-3xl font-black leading-none mt-0.5">₹{appFee}</p>
+            <p className="text-xs text-gray-400 mt-0.5">app takeaway/delivery</p>
           </div>
         </div>
 
@@ -140,7 +142,7 @@ export default function BillingPage() {
 
         {/* Key message */}
         <p className="text-xs text-gray-400 text-center border-t border-white/10 pt-3">
-          DineVerse adds a <strong className="text-white">{rate}% service charge</strong> on top of the customer's bill — your prices are never touched.
+          Dine-in has <strong className="text-white">no DineVerse fee</strong>. App takeaway/delivery customers pay a ₹{appFee} app fee. Your prices are never touched.
         </p>
       </div>
 
@@ -174,7 +176,7 @@ export default function BillingPage() {
                 {platformCredit > 0 && <span className="ml-2 text-sm font-normal text-purple-600">(after ₹{fmt(platformCredit)} DineVerse credit)</span>}
               </p>
               <p className="text-sm text-orange-700 mt-0.5">
-                Customers paid this as a service charge on their bills — you collected it on DineVerse's behalf. Please remit it at least once a month.
+                App fees customers paid at your counter, plus growth fees on bills DineVerse offers brought you, minus what DineVerse paid for those offers. Please remit it at least once a month.
               </p>
             </div>
           </div>
@@ -246,7 +248,7 @@ export default function BillingPage() {
                 </div>
               </div>
               <p className="text-xs text-green-700 bg-green-100 rounded-lg px-3 py-2">
-                When a customer pays online, Razorpay splits it instantly — your share goes to your bank, DineVerse's {rate}% fee goes to us. Zero effort on your part.
+                When a customer pays online, Razorpay splits it instantly — your share goes to your bank, DineVerse's fee goes to us. Zero effort on your part.
               </p>
             </div>
             )}
@@ -315,7 +317,15 @@ export default function BillingPage() {
                 <span className="mt-0.5 text-base">💡</span>
                 <p>
                   <strong className="text-gray-700">Your prices stay exactly as you set them.</strong>{' '}
-                  DineVerse adds a <strong className="text-gray-700">{rate}% service charge</strong> on top of the customer's bill — the customer pays it, not you.
+                  Dine-in has no DineVerse fee. On app takeaway/delivery the customer pays a <strong className="text-gray-700">₹{appFee} app fee</strong> — not you.
+                </p>
+              </div>
+              <div className="flex gap-2.5 items-start">
+                <span className="mt-0.5 text-base">🎁</span>
+                <p>
+                  <strong className="text-gray-700">DineVerse offers bring you customers.</strong>{' '}
+                  First-visit discounts and DineVerse credits are paid by DineVerse — you get your full price, taken off your fee bill.
+                  On those bills only, you pay a <strong className="text-gray-700">{growthPct}% growth fee</strong>. Regular orders: nothing.
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">

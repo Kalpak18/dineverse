@@ -174,6 +174,7 @@ export const adminGetAnalytics    = () => adminApi.get('/admin/analytics');
 export const adminGetCafeStats    = (id) => adminApi.get(`/admin/cafes/${id}/stats`);
 export const adminGetSettings     = () => adminApi.get('/admin/settings');
 export const adminUpdateSetting   = (key, value) => adminApi.put(`/admin/settings/${key}`, { value });
+export const adminGrowthStats     = () => adminApi.get('/admin/growth/stats');
 export const adminBroadcast           = (data) => adminApi.post('/admin/broadcast', data);
 export const adminNotifyCafe          = (id, data) => adminApi.post(`/admin/cafes/${id}/notify`, data);
 export const getPublicSetting         = (key) => api.get(`/admin/public-settings/${key}`);
@@ -495,3 +496,5 @@ export const customerMe       = ()      => api.get('/customer-auth/me', custHdr(
 export const customerUpdate   = (data)  => api.patch('/customer-auth/me', data, custHdr());
 export const customerOrders   = ()      => api.get('/customer-auth/orders', custHdr());
 export const customerClaim    = (orders) => api.post('/customer-auth/claim-orders', { orders }, custHdr());
+export const customerPerks    = (slug, phone) => api.get(`/customer-auth/perks/${slug}`, { ...custHdr(), params: phone ? { phone } : {} });
+export const customerCredits  = ()      => api.get('/customer-auth/credits', custHdr());

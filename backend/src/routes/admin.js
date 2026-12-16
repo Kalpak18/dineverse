@@ -8,7 +8,7 @@ const {
   forgotPassword, validateResetPassword, resetPassword,
   getSettings, updateSetting, getPublicSetting,
   broadcastEmail,
-  getCommissionReport, collectCashCommission, getSettlements,
+  getCommissionReport, collectCashCommission, getSettlements, getGrowthStats,
 } = require('../controllers/adminController');
 const {
   getPlatformOffers, getPlatformOffer, createPlatformOffer,
@@ -38,6 +38,7 @@ router.patch('/tickets/:id',   requireAdmin, replyTicket);
 router.get('/analytics',       requireAdmin, getAnalytics);
 router.get('/settings',        requireAdmin, getSettings);
 router.put('/settings/:key',   requireAdmin, updateSetting);
+router.get('/growth/stats',    requireAdmin, getGrowthStats);
 router.post('/broadcast',      requireAdmin, broadcastEmail);
 
 // Commission management

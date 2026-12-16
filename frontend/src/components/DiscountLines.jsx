@@ -1,0 +1,18 @@
+// Discount lines on a customer bill: the café's own offer, then what
+// DineVerse paid for (first-visit offer, credits) — named, so customers see
+// exactly where their savings came from.
+export default function DiscountLines({ order, c, small = false }) {
+  const total = parseFloat(order?.discount_amount || 0);
+  if (!(total > 0)) return null;
+  const fv = parseFloat(order.first_visit_discount || 0);
+  const cr = parseFloat(order.credits_used || 0);
+  const cafe = Math.max(0, total - fv - cr);
+  const cls = `flex justify-between text-green-600 ${small ? 'text-xs' : ''}`;
+  return (
+    <>
+      {cafe > 0 && <div className={cls}><span>Discount</span><span>−{c(cafe)}</span></div>}
+      {fv > 0 && <div className={cls}><span>🎁 First visit offer · DineVerse</span><span>−{c(fv)}</span></div>}
+      {cr > 0 && <div className={cls}><span>💰 DineVerse credits</span><span>−{c(cr)}</span></div>}
+    </>
+  );
+}

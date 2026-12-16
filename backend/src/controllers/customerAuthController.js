@@ -8,6 +8,7 @@ const { sendPasswordResetEmail } = require('../services/emailService');
 const { ok, fail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
 const logger       = require('../utils/logger');
+const growth       = require('../services/growth');
 
 const RESET = 'customer_reset';
 const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
@@ -148,4 +149,31 @@ exports.myOrders = asyncHandler(async (req, res) => {
     [req.customer.id]
   );
   return ok(res, { orders: r.rows });
+});
+
+// What this customer gets at a café right now: first-visit offer, credits
+exports.perks = asyncHandler(async (req, res) => {
+  const { rows: [cafe] } = await db.query('SELECT id FROM cafes WHERE slug = $1', [req.params.slug]);
+  if (!cafe) return fail(res, 'Café not found', 404);
+  const s = await growth.settings();
+  const p = await growth.perksFor(db, s, { cafeId: cafe.id, account: req.customer, phone: req.query.phone });
+  // A first-visit grant also needs budget left this month
+  if (p.first_visit && !(await growth.budgetAllows(db, s, Math.min(p.first_visit.max, 1)))) p.first_visit = null;
+  return ok(res, { perks: { first_visit: p.first_visit, credits: p.credits, max_use_pct: s.cashback.max_use_pct } });
+});
+
+// Credits balance + history (account page)
+exports.credits = asyncHandler(async (req, res) => {
+  const s = await growth.settings();
+  const balance = await growth.creditBalance(db, req.customer.id, s.cashback.inactivity_days);
+  const { rows } = await db.query(
+    `SELECT cc.kind, cc.amount, cc.created_at, c.name AS cafe_name,
+            (o.status = 'cancelled') AS cancelled
+       FROM customer_credits cc
+       LEFT JOIN orders o ON o.id = cc.order_id
+       LEFT JOIN cafes c ON c.id = o.cafe_id
+      WHERE cc.account_id = $1 ORDER BY cc.created_at DESC LIMIT 30`,
+    [req.customer.id]
+  );
+  return ok(res, { balance, history: rows, cashback_percent: s.cashback.enabled ? s.cashback.percent : 0, inactivity_days: s.cashback.inactivity_days });
 });

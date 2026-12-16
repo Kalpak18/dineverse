@@ -199,7 +199,7 @@ test('cancelling one item of a prepaid order refunds that item; the last one ref
     body: { customer_name: 'A', table_number: '1', items: [{ menu_item_id: big.id, quantity: 1 }, { menu_item_id: small.id, quantity: 1 }] },
   });
   const order = r.body.order;
-  assert.equal(Number(order.final_amount), 306); // 300 + 2% platform fee
+  assert.equal(Number(order.final_amount), 300); // dine-in: no app fee
   assert.equal((await payOrder(srv.base, cafe.slug, order)).status, 200);
   const lassi = order.items.find((i) => i.item_name === 'Lassi');
   const thali = order.items.find((i) => i.item_name === 'Thali');
@@ -209,9 +209,9 @@ test('cancelling one item of a prepaid order refunds that item; the last one ref
   assert.equal(c1.status, 200);
   await sleep(500);
   let mine = srv.rzpCalls().slice(before);
-  assert.deepEqual(mine.map((c) => [c.call, c.amount]), [['transfers.reverse', 10000], ['payments.refund', 10200]]);
+  assert.deepEqual(mine.map((c) => [c.call, c.amount]), [['transfers.reverse', 10000], ['payments.refund', 10000]]);
   const partial = (await srv.db.query('SELECT amount, status FROM order_refunds WHERE order_id = $1', [order.id])).rows;
-  assert.deepEqual(partial.map((p) => [Number(p.amount), p.status]), [[102, 'processed']]);
+  assert.deepEqual(partial.map((p) => [Number(p.amount), p.status]), [[100, 'processed']]);
   assert.equal((await orderRow(order.id)).status, 'confirmed');
 
   const c2 = await api(srv.base, 'PATCH', `/orders/${order.id}/items/${thali.id}/cancel`, { token: owner.token, body: { reason: 'Kitchen closed' } });
@@ -220,7 +220,7 @@ test('cancelling one item of a prepaid order refunds that item; the last one ref
   mine = srv.rzpCalls().slice(before);
   const last = mine[mine.length - 1];
   assert.equal(last.call, 'payments.refund');
-  assert.equal(last.amount, 20400); // only what's left
+  assert.equal(last.amount, 20000); // only what's left
   assert.equal(last.reverse_all, 1);
   const row = await orderRow(order.id);
   assert.equal(row.status, 'cancelled');

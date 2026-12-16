@@ -34,6 +34,9 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   await expect(page.getByRole('alert')).toContainText('at least 8 characters');
   await page.getByLabel('Password').fill('secret123');
   await page.getByRole('button', { name: 'Create account' }).click();
+  // Signed up from the café → straight back to it; the account tab shows the account
+  await page.waitForURL(/\/cafe\//);
+  await page.getByRole('button', { name: 'Account' }).click();
   await expect(page.getByText('My account')).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByText('Cold Coffee × 1')).toBeVisible();   // guest order claimed
@@ -54,7 +57,7 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   await page.getByLabel('6-digit code').fill(otp);
   await page.getByLabel('New password').fill('newpass123');
   await page.getByRole('button', { name: 'Change password' }).click();
-  await expect(page.getByText('My account')).toBeVisible();
+  await page.waitForURL(/\/cafe\//);   // logged in again, back where they were
 
   // Logged in: next order fills name + number by itself and joins the account
   await page.goto(`/cafe/${c.slug}`);

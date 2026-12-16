@@ -83,8 +83,8 @@ test('bill goes to a Bluetooth (BLE) printer in small packets, ₹ as Rs.', asyn
 
   const text = await printedText(page);
   expect(text).toContain('Spice Route');
-  expect(text).toMatch(/TOTAL\s+Rs\.346\.80/);
-  expect(text).toMatch(/Platform charge \(2%\)\s+Rs\.6\.80/);
+  expect(text).toMatch(/TOTAL\s+Rs\.340\.00/);
+  expect(text).not.toMatch(/Platform charge|App fee/); // dine-in: no DineVerse fee
   for (const line of text.split('\n')) expect(line.length).toBeLessThanOrEqual(48); // fits 80 mm
   const chunks = await page.evaluate(() => window.__chunks);
   expect(Math.max(...chunks)).toBeLessThanOrEqual(180);
@@ -139,7 +139,7 @@ test('unpaid bill prints a real UPI QR (exact amount) on the receipt printer', a
   await expect(page.getByText('Sent to the printer')).toBeVisible();
 
   const text = await printedText(page);
-  expect(text).toContain('Scan & pay Rs.346.80');
+  expect(text).toContain('Scan & pay Rs.340.00');
   expect(text).toContain('UPI: spiceroute@okaxis');
   for (const line of text.split('\n')) expect(line.length).toBeLessThanOrEqual(48);
   // The QR is stored with the printer's own QR command (GS ( k … 1 P 0) and printed
@@ -151,7 +151,7 @@ test('unpaid bill prints a real UPI QR (exact amount) on the receipt printer', a
   expect(m).not.toBeNull();
   const link = new URL(m[1].replace('upi://pay', 'https://x/pay'));
   expect(link.searchParams.get('pa')).toBe('spiceroute@okaxis');
-  expect(link.searchParams.get('am')).toBe('346.80');
+  expect(link.searchParams.get('am')).toBe('340.00');
   expect(link.searchParams.get('cu')).toBe('INR');
   expect(raw).toContain('\x1d(k\x03\x001Q0'); // print the stored QR
 });

@@ -31,7 +31,7 @@ test('walk-in takeaway pays first, keeps cooking, then more items are added and 
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
 
   let first = await orderRow('cafe_id = $1', [c.cafe.id]);
-  expect(first).toMatchObject({ status: 'confirmed', source: 'staff', amount_paid: 244.8, final_amount: 244.8 });
+  expect(first).toMatchObject({ status: 'confirmed', source: 'staff', amount_paid: 240, final_amount: 240 });
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Close|Done/ }).last().click().catch(() => {});
 
@@ -46,9 +46,9 @@ test('walk-in takeaway pays first, keeps cooking, then more items are added and 
   await add.getByRole('button', { name: 'Send to kitchen' }).click();
   await expect(page.getByText(/➕ Added to TK/).first()).toBeVisible();
   const round = await orderRow('added_to_order_id = $1', [first.id]);
-  expect(round).toMatchObject({ status: 'confirmed', amount_paid: 0, final_amount: 224.4 });
+  expect(round).toMatchObject({ status: 'confirmed', amount_paid: 0, final_amount: 220 });
   first = await orderRow('id = $1', [first.id]);
-  expect(first.amount_paid).toBe(244.8); // the paid order is untouched
+  expect(first.amount_paid).toBe(240); // the paid order is untouched
 });
 
 test('an item cancelled after paying asks staff to refund the difference', async ({ page }) => {
@@ -63,11 +63,11 @@ test('an item cancelled after paying asks staff to refund the difference', async
 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
-  const alert = page.getByRole('alert').filter({ hasText: /Refund ₹122\.40/ });
+  const alert = page.getByRole('alert').filter({ hasText: /Refund ₹120\.00/ });
   await expect(alert).toBeVisible();
   await alert.getByRole('button', { name: 'Refunded' }).click();
   await expect(alert).toHaveCount(0);
-  expect((await orderRow('id = $1', [id])).amount_paid).toBe(224.4);
+  expect((await orderRow('id = $1', [id])).amount_paid).toBe(220);
 });
 
 test('dine-in counter order goes to the chosen table; a dish with sizes asks for one', async ({ page }) => {
@@ -91,5 +91,5 @@ test('dine-in counter order goes to the chosen table; a dish with sizes asks for
   const [{ table_number: table, table_verified: verified }] = await q('SELECT table_number, table_verified FROM orders WHERE id = $1', [o.id]);
   expect(table).toBe('Table 2');
   expect(verified).toBe(true);
-  expect(o.final_amount).toBe(183.6); // Half: 180 + 2%
+  expect(o.final_amount).toBe(180); // Half: staff orders carry no fee
 });
