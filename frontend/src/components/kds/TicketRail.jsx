@@ -123,6 +123,7 @@ function Ticket({ order, lane, now, station, compact, selected, dimmed, getNext,
               <button
                 type="button"
                 disabled={!mine}
+                aria-pressed={mine ? done : undefined}
                 onClick={() => mine && item.item_status !== 'served' && onItemTap(order, item)}
                 className={`w-full ${compact ? 'min-h-[40px] px-2.5 py-1.5 gap-2' : 'min-h-[48px] px-3 py-2 gap-2.5'} flex items-start text-left select-none touch-manipulation active:bg-gray-800 disabled:cursor-default`}
               >

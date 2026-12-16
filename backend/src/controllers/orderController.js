@@ -1154,6 +1154,11 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   if (status === 'paid' && req.role === 'STAFF' && !['manager', 'cashier'].includes(req.staffRole)) {
     return fail(res, 'Not allowed for your role', 403);
   }
+  // Cancelling a whole order is the till's call (the Orders screen); kitchen
+  // and floor staff cancel single dishes with a reason instead.
+  if (status === 'cancelled' && req.role === 'STAFF' && !['manager', 'cashier'].includes(req.staffRole)) {
+    return fail(res, 'Ask the counter to cancel the whole order — you can cancel single dishes', 403);
+  }
 
   // Acquire a per-order advisory lock so concurrent requests for the same order
   // serialize here instead of both passing the transition check simultaneously.

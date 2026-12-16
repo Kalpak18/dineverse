@@ -654,7 +654,7 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
                     {!isCancelled && ['pending', 'preparing'].includes(ist) && (
                       <button
                         onClick={(e) => { e.stopPropagation(); onCancelItem(order.id, item.id, item.item_name); }}
-                        className="w-7 h-7 rounded-md bg-gray-900/70 text-red-300 hover:bg-red-900 flex items-center justify-center"
+                        className="w-9 h-9 -my-1 rounded-lg bg-gray-900/70 text-red-300 hover:bg-red-900 flex items-center justify-center"
                         title="Cancel item" aria-label={`Cancel ${item.item_name}`}
                       ><Icon name="x" className="w-3.5 h-3.5" strokeWidth={2.6} /></button>
                     )}
@@ -929,6 +929,9 @@ export default function KitchenPage() {
     applyOrder, refetch: fetchOrders, onSuccess: markSynced, toastStyle: KDS_TOAST,
   });
 
+  const newBurstRef = useRef(0);
+  const newBurstTimer = useRef(null);
+  useEffect(() => () => clearTimeout(newBurstTimer.current), []);
   const { connected } = useSocketIO(
     cafe?.id,
     (order) => {
@@ -939,7 +942,13 @@ export default function KitchenPage() {
           return exists ? prev.map((o) => o.id === order.id ? { ...o, ...order } : o) : [order, ...prev];
         });
         playNotificationSound(); // shared player: honours mute, one sound per order
-        toast('New order!', { icon: '🔔', style: { background: '#1f2937', color: '#fff' } });
+        // One pop-up for a burst of orders, at the bottom so it never covers
+        // the toolbar (a rush used to stack 8 of them over the view buttons)
+        newBurstRef.current += 1;
+        clearTimeout(newBurstTimer.current);
+        newBurstTimer.current = setTimeout(() => { newBurstRef.current = 0; }, 4000);
+        toast(newBurstRef.current > 1 ? `${newBurstRef.current} new orders` : 'New order!',
+          { id: 'kds-new-order', icon: '🔔', position: 'bottom-center', duration: 4000, style: { background: '#1f2937', color: '#fff' } });
         announceNewOrder(order);
       }
       setLastSync(Date.now());

@@ -148,6 +148,11 @@ function OwnerLayoutInner() {
     : baseNav;
 
   const [navItems, setNavItems] = useState(visibleNav);
+  // A one-screen role (e.g. kitchen) gets the slim sidebar by default — on a
+  // kitchen tablet the full one only wasted a fifth of the width.
+  useEffect(() => {
+    if (navItems.length <= 1 && localStorage.getItem('dv_sidebar_collapsed') === null) setCollapsed(true);
+  }, [navItems.length]);
   // On short laptop screens the lower sections (Menu, Grow, Settings) sit
   // below the fold of the sidebar — say so instead of hiding them silently.
   const navRef = useRef(null);
