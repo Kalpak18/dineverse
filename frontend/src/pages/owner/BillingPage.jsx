@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getCommissionSummary, createCommissionPaymentOrder, verifyCommissionPaymentResult, reportCommissionPayment } from '../../services/api';
+import { getCommissionSummary, createCommissionPaymentOrder, verifyCommissionPaymentResult, reportCommissionPayment, presignCommissionProof } from '../../services/api';
+import ProofUpload from '../../components/ProofUpload';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -38,6 +39,7 @@ function BalanceHistory({ history }) {
   return (
     <details className="rounded-2xl border border-gray-200 bg-white p-5" data-testid="balance-history">
       <summary className="cursor-pointer font-semibold text-gray-900">Cleared balances</summary>
+      <p className="text-xs text-gray-500 mt-1">Screenshots are kept for 90 days.</p>
       <div className="mt-3 space-y-3">
         {groups.map((g) => (
           <div key={g.month}>
@@ -51,6 +53,9 @@ function BalanceHistory({ history }) {
                 <div className="text-right flex-shrink-0">
                   <p className="text-xs text-gray-500">{new Date(h.settled_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
                   {h.payment_reference && <p className="text-[11px] text-gray-400 font-mono">{h.payment_reference}</p>}
+                  {(h.cafe_proof_url || h.admin_proof_url) && (
+                    <a href={h.admin_proof_url || h.cafe_proof_url} target="_blank" rel="noreferrer" className="text-[11px] font-semibold text-brand-600 underline">Screenshot</a>
+                  )}
                 </div>
               </div>
             ))}
@@ -544,7 +549,7 @@ function RemitPanel({ amount, cafeName, details, claim, onReported }) {
     e.preventDefault();
     setSending(true);
     try {
-      await reportCommissionPayment({ amount: parseFloat(form.amount), reference: form.reference, method: form.method });
+      await reportCommissionPayment({ amount: parseFloat(form.amount), reference: form.reference, method: form.method, proof_key: form.proof_key || undefined });
       toast.success('Thanks! We will confirm your payment shortly.');
       setForm(null);
       onReported?.();
@@ -565,6 +570,7 @@ function RemitPanel({ amount, cafeName, details, claim, onReported }) {
       {claim && (
         <div className="rounded-xl bg-white border border-amber-300 px-3 py-2.5 text-sm text-amber-900" data-testid="claim-waiting">
           <b>Waiting for DineVerse to confirm</b> your ₹{fmt(claim.amount)} (ref {claim.reference}). Your balance clears when it is confirmed.
+          {claim.proof_url && <a href={claim.proof_url} target="_blank" rel="noreferrer" className="block mt-1 text-xs font-semibold underline">View your screenshot</a>}
         </div>
       )}
       {upi && (
@@ -624,6 +630,7 @@ function RemitPanel({ amount, cafeName, details, claim, onReported }) {
             <input required minLength={4} maxLength={100} className="input mt-1 w-full" placeholder="e.g. 412345678901"
               value={form.reference} onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value }))} />
           </label>
+          <ProofUpload presign={presignCommissionProof} onChange={(k) => setForm((f) => ({ ...f, proof_key: k }))} />
           <div className="flex gap-2">
             <button type="submit" disabled={sending} className="flex-1 min-h-[44px] rounded-xl bg-orange-500 text-white font-bold text-sm disabled:opacity-60">
               {sending ? 'Sending…' : 'Send to DineVerse'}

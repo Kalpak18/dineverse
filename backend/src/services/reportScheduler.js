@@ -381,6 +381,20 @@ module.exports = function initReportScheduler() {
 
   // (Plan-expiry reminders are off: cafés have no plans any more.)
 
+  // Payment screenshots older than 90 days are deleted (03:00 IST)
+  cron.schedule('30 21 * * *', () => {
+    require('./paymentProofs').cleanup().catch((err) =>
+      logger.error('[Proofs] Cleanup error: %s', err.message)
+    );
+  }, { timezone: 'UTC' });
+
+  // Free months ending: 7 days before and on the day, at 10:00 IST
+  cron.schedule('30 4 * * *', () => {
+    require('./platformCharge').freeEndingReminders(null).catch((err) =>
+      logger.error('[Charge] Free-period reminder error: %s', err.message)
+    );
+  }, { timezone: 'UTC' });
+
   // Month end: on the 1st at 10:00 IST (04:30 UTC) tell every café with a
   // pending DineVerse balance what it owes or what DineVerse will send it
   cron.schedule('30 4 1 * *', () => {

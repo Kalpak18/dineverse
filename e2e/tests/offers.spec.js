@@ -2,7 +2,7 @@
 // customer sees it in the cart, and only ONE offer applies per order — the
 // café's own (paid by the café) or the DineVerse reward. Apply switches.
 const { test, expect } = require('../fixtures');
-const { seedCafe, signIn, q, openMenu, finishSignup } = require('../support');
+const { seedCafe, signIn, q, openMenu, finishSignup, placeOrder } = require('../support');
 
 test('owner creates an offer; the customer picks one offer — café offer or DineVerse reward', async ({ page, browser }, info) => {
   test.skip(info.project.name !== 'phone', 'phone flow');
@@ -60,4 +60,43 @@ test('owner creates an offer; the customer picks one offer — café offer or Di
                               ladder_key AS k, platform_discount_amount::float AS dv, offer_id IS NOT NULL AS has_offer
                          FROM orders WHERE cafe_id = $1`, [c.cafe.id]);
   expect(o).toMatchObject({ f: 260, d: 20, r: 0, k: null, dv: 0, has_offer: true }); // café's own offer, café pays
+});
+
+test('reward used up after the cart opened: the cart shows the new total and the next tap places it', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone flow');
+  test.setTimeout(120000);
+  const c = await seedCafe();
+  const other = await seedCafe();
+  const phone = `98777${String(Date.now()).slice(-5)}`;
+  const email = `race-${Date.now()}@t.com`;
+
+  await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
+  await openMenu(page, { name: 'Ravi', phone });
+  await page.getByRole('textbox', { name: /Search dishes/ }).fill('Chicken Biryani');
+  await page.getByRole('button', { name: 'ADD Chicken Biryani' }).click();
+  await page.getByRole('button', { name: /View Cart/ }).click();
+  const confirm = page.getByRole('button', { name: 'Confirm & Continue' });
+  if (await confirm.waitFor({ timeout: 2000 }).then(() => true, () => false)) await confirm.click();
+  await page.getByText('₹15.00 off your first order').click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('textbox', { name: 'Mobile number' }).fill(phone);
+  await page.getByLabel('Password').fill('secret123');
+  await finishSignup(page, email);
+  await page.waitForURL(/\/cart/);
+  const placeBtn = page.getByRole('button', { name: /^Place Order/ });
+  await expect(placeBtn).toContainText('₹265.00');             // ₹280 − ₹15 reward
+
+  // Meanwhile the same phone number used its first-visit reward elsewhere
+  const { order } = await placeOrder(other.slug, [other.item['Cold Coffee'].id], { customer_phone: phone, table_token: other.tables['1'].qr_token });
+  await q(`UPDATE orders SET ladder_key = 'first' WHERE id = $1`, [order.id]);
+
+  await placeBtn.click();
+  await page.getByRole('button', { name: 'Yes, Place Order' }).click();
+  await expect(page.getByText(/The total changed to ₹280.00/).first()).toBeVisible();
+  await expect(placeBtn).toContainText('₹280.00');             // bill now shows the real total
+  await placeBtn.click();
+  await page.getByRole('button', { name: 'Yes, Place Order' }).click();
+  await page.waitForURL(/\/confirmation/);
+  const rows = await q('SELECT final_amount::float AS f, ladder_key AS k FROM orders WHERE cafe_id = $1', [c.cafe.id]);
+  expect(rows).toEqual([{ f: 280, k: null }]);                // one order, no double
 });

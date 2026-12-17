@@ -7,12 +7,12 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   test.skip(info.project.name !== 'phone', 'phone flow');
   test.setTimeout(120000);
   const c = await seedCafe();
-  const email = `priya-${Date.now()}@t.com`;
+  const email = `priya-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@t.com`;
 
   // Guest order first — it should join the account after sign-up
   await page.goto(`/cafe/${c.slug}`);
   await page.getByRole('button', { name: /Takeaway/ }).first().click();
-  await openMenu(page, { name: 'Priya', phone: '9822222222' });
+  await openMenu(page, { name: 'Priya', phone: '9822222231' });
   await page.getByRole('textbox', { name: /Search dishes/ }).fill('Cold Coffee');
   await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();
@@ -26,7 +26,7 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   await page.getByRole('button', { name: 'Create an account' }).click();
   await page.getByLabel('Your name').fill('Priya Sharma');
   await page.getByLabel('Email').fill(email);
-  await page.getByRole('textbox', { name: 'Mobile number' }).fill('9822222222');
+  await page.getByRole('textbox', { name: 'Mobile number' }).fill('9822222231');
   await page.getByLabel('Password').fill('short');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('alert')).toContainText('at least 8 characters');   // no code wasted

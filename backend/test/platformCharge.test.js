@@ -69,3 +69,35 @@ test('monthly cap: a busy small café never pays more than ₹1,499', async () =
   await paidLastMonth(cafe.id, 200000);           // 2% would be ₹4,000
   assert.equal((await summary(cafe)).platform_charge.due, 1499);
 });
+
+test('size = most tables active during the month: switching tables off at month end does not lower the tier', async () => {
+  const cafe = await cafeWith({ monthsAgo: 6, tables: 12 });     // Restaurant, 3%
+  // Last month the café had 12; it switches 6 off now (this month)
+  const { rows } = await srv.db.query('SELECT id FROM cafe_tables WHERE cafe_id = $1 LIMIT 6', [cafe.id]);
+  await srv.db.query('UPDATE cafe_tables SET is_active = false WHERE id = ANY($1)', [rows.map((r) => r.id)]);
+  const s = await summary(cafe);
+  assert.equal(s.platform_charge.tables, 12);                      // this month still counts 12
+  assert.equal(s.platform_charge.tier.pct, 3);
+  const { rows: [log] } = await srv.db.query(
+    `SELECT max_tables FROM cafe_size_log WHERE cafe_id = $1 ORDER BY month DESC LIMIT 1`, [cafe.id]);
+  assert.equal(log.max_tables, 12);
+});
+
+test('cafés are told 7 days before the free months end, and on the day the charge starts', async () => {
+  const soon = await createCafe(srv.db);
+  const today = await createCafe(srv.db);
+  const later = await createCafe(srv.db);
+  const ist = (d) => srv.db.query(`SELECT ((NOW() AT TIME ZONE 'Asia/Kolkata')::date + $1::int)::date AS d`, [d]).then((r) => r.rows[0].d);
+  await srv.db.query('UPDATE cafes SET platform_free_until = $2 WHERE id = $1', [soon.id, await ist(7)]);
+  await srv.db.query('UPDATE cafes SET platform_free_until = $2 WHERE id = $1', [today.id, await ist(0)]);
+  await srv.db.query('UPDATE cafes SET platform_free_until = $2 WHERE id = $1', [later.id, await ist(30)]);
+  // Run the daily job the way the scheduler does, against the test database
+  require('child_process').execFileSync('node', ['-e',
+    "require('./src/services/platformCharge').freeEndingReminders(null).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); })"],
+    { cwd: require('path').join(__dirname, '..'), env: { ...process.env, DATABASE_URL: srv.db.options.connectionString }, stdio: 'pipe' });
+  const types = async (id) => (await srv.db.query('SELECT type, body FROM notifications WHERE cafe_id = $1', [id])).rows;
+  assert.equal((await types(soon.id))[0].type, 'free_period_ending');
+  assert.match((await types(soon.id))[0].body, /2% of food sales/);
+  assert.equal((await types(today.id))[0].type, 'free_period_ended');
+  assert.equal((await types(later.id)).length, 0);
+});

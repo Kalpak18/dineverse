@@ -597,8 +597,8 @@ exports.createOrder = asyncHandler(async (req, res) => {
         );
         return fail(
           res,
-          `Price changed since you opened the cart (was ₹${quoted.toFixed(2)}, now ₹${trueFinal.toFixed(2)}). Please refresh to see the latest total.`,
-          409
+          `The total changed to ₹${trueFinal.toFixed(2)} (was ₹${quoted.toFixed(2)}) — an offer or price was updated. Check the bill and place the order again.`,
+          409, 'PRICE_CHANGED'
         );
       }
     }

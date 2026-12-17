@@ -43,10 +43,20 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
 
   await page.getByRole('button', { name: /I've paid/ }).click();
   await page.getByRole('textbox', { name: /reference number/ }).fill('UTR998877');
+  // Optional screenshot from the device (storage faked: presign + upload)
+  const proofKey = `payment-proofs/${c.cafe.id}/${require('crypto').randomUUID()}.png`;
+  await page.route('**/payments/commission/proof-upload', (r) => r.fulfill({ json: {
+    success: true, uploadUrl: 'https://cafestation2026.s3.ap-south-1.amazonaws.com/e2e-put', key: proofKey } }));
+  await page.route('https://cafestation2026.s3.ap-south-1.amazonaws.com/e2e-put', (r) => r.fulfill({ status: 200, body: '' }));
+  await page.getByLabel('Payment screenshot').setInputFiles({
+    name: 'paid.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await expect(page.getByText('Screenshot added')).toBeVisible();
   await page.getByRole('button', { name: 'Send to DineVerse' }).click();
   await expect(page.getByText('Thanks! We will confirm your payment shortly.')).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('claim-waiting')).toContainText('Waiting for DineVerse to confirm');
+  expect((await q('SELECT proof_key FROM balance_claims WHERE cafe_id = $1', [c.cafe.id]))[0].proof_key).toBe(proofKey);
   const [ticket] = await q('SELECT subject, message FROM support_tickets WHERE cafe_id = $1', [c.cafe.id]);
   expect(ticket.subject).toContain('₹8.00');
   expect(ticket.message).toContain('UTR998877');

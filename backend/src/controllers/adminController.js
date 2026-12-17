@@ -736,6 +736,7 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
     if (!b) continue;
     r.net_balance = b.net; r.cash_commission_owed = b.cafe_owes; r.pending_claim = b.pending_claim;
     r.rewards_credit = b.rewards; r.fees_held = b.fees_held;
+    if (b.pending_claim?.proof_key) r.pending_claim.proof_url = await require('../services/paymentProofs').viewUrl(b.pending_claim.proof_key);
   }
   const totals = rows.rows.reduce((acc, r) => ({
     online_commission_collected: acc.online_commission_collected + parseFloat(r.online_commission_collected),
@@ -780,7 +781,12 @@ exports.collectCashCommission = asyncHandler(async (req, res) => {
   try {
     await client.query('BEGIN');
     await client.query('SELECT 1 FROM cafes WHERE id = $1 FOR UPDATE', [cafe_id]);
+    const proofs = require('../services/paymentProofs');
+    if (req.body.proof_key && !proofs.validKey(cafe_id, req.body.proof_key)) {
+      await client.query('ROLLBACK'); return fail(res, 'Upload the screenshot again');
+    }
     done = await balance.settle(client, cafe_id, {
+      adminProofKey: req.body.proof_key || null,
       method, reference: String(payment_reference || '').trim().slice(0, 100) || null,
       notes: String(notes || '').trim().slice(0, 300) || null,
     });
@@ -803,6 +809,16 @@ exports.collectCashCommission = asyncHandler(async (req, res) => {
   ).catch(() => {});
   ok(res, { settlement: done.settlement, net, amount_collected: Math.max(0, net) },
     net < 0 ? `Recorded: DineVerse paid the café ${amt}` : net > 0 ? `${amt} received — balance cleared` : 'Balance cleared');
+});
+
+// ─── POST /api/admin/commission/proof-upload ──────────────────
+// Screenshot of a payment DineVerse made to a café (optional)
+exports.presignProof = asyncHandler(async (req, res) => {
+  const { cafe_id, contentType, size } = req.body;
+  if (!cafe_id) return fail(res, 'cafe_id is required');
+  const r = await require('../services/paymentProofs').presignUpload(cafe_id, contentType, Number(size));
+  if (r.error) return fail(res, r.error, r.status || 400);
+  ok(res, r);
 });
 
 // ─── POST /api/admin/commission/remind ────────────────────────
@@ -840,6 +856,11 @@ exports.getSettlements = asyncHandler(async (req, res) => {
      ORDER BY cs.created_at DESC LIMIT 100`,
     [cafe_id || null]
   );
+  const proofs = require('../services/paymentProofs');
+  for (const r of result.rows) {
+    r.cafe_proof_url = await proofs.viewUrl(r.cafe_proof_key);
+    r.admin_proof_url = await proofs.viewUrl(r.admin_proof_key);
+  }
   ok(res, { settlements: result.rows });
 });
 

@@ -227,32 +227,39 @@ async function ladderFor(q, s, account, phone) {
   );
   if (open.length) { out.pending = true; return out; }
 
-  let reward = null;
-  if (n === 0) {
-    reward = { key: 'first', amount: l.first_amount, min_bill: l.first_min };
-  } else if (n === 2) {
+  // Rewards earned so far that are still usable, oldest first. One is used
+  // per order, so a reward skipped (the customer took the café's own offer)
+  // waits for the next visit instead of being lost:
+  //   first   — until the 3rd visit
+  //   voucher — its 14 days after visit 2
+  //   stamp   — only the latest one (older missed stamps don't pile up)
+  const candidates = [];
+  if (n <= 2) candidates.push({ key: 'first', amount: l.first_amount, min_bill: l.first_min });
+  if (n >= 2 && rows[1]) {
     const until = new Date(new Date(rows[1].at).getTime() + l.unlock_days * 86400000);
-    if (until > new Date()) {
-      out.voucher_until = until.toISOString();
-      reward = { key: 'voucher', amount: l.unlock_amount, min_bill: l.unlock_min };
-    }
-  } else if (n >= 3 && (n - 2) % l.stamp_every === 0) {
-    reward = { key: `stamp:${n - 2}`, amount: l.stamp_amount, min_bill: l.stamp_min };
+    if (until > new Date()) candidates.push({ key: 'voucher', amount: l.unlock_amount, min_bill: l.unlock_min, until });
   }
-  if (!reward || !(reward.amount > 0)) return out;
+  const lastStamp = n >= 2 ? Math.floor((n - 2) / l.stamp_every) * l.stamp_every : 0;
+  if (lastStamp >= l.stamp_every) candidates.push({ key: `stamp:${lastStamp}`, amount: l.stamp_amount, min_bill: l.stamp_min });
+  const live = candidates.filter((c) => c.amount > 0);
+  if (!live.length) return out;
 
   // Each step once per customer; the first-visit ₹ once per phone number too
   const digits = [account.phone, phone].filter(Boolean).map((p) => String(p).replace(/\D/g, '').slice(-10)).filter((p) => p.length >= 6);
-  const { rows: used } = await q.query(
-    `SELECT 1 FROM orders
-      WHERE ladder_key = $2 AND status <> 'cancelled'
+  const { rows: usedRows } = await q.query(
+    `SELECT DISTINCT ladder_key FROM orders
+      WHERE ladder_key = ANY($2::text[]) AND status <> 'cancelled'
         AND (customer_account_id = $1
-             OR ($2 = 'first' AND $3::text[] <> '{}'
-                 AND RIGHT(REGEXP_REPLACE(COALESCE(customer_phone, ''), '\\D', '', 'g'), 10) = ANY($3::text[])))
-      LIMIT 1`,
-    [account.id, reward.key, [...new Set(digits)]]
+             OR (ladder_key = 'first' AND $3::text[] <> '{}'
+                 AND RIGHT(REGEXP_REPLACE(COALESCE(customer_phone, ''), '\\D', '', 'g'), 10) = ANY($3::text[])))`,
+    [account.id, live.map((c) => c.key), [...new Set(digits)]]
   );
-  if (!used.length) out.reward = reward;
+  const used = new Set(usedRows.map((r) => r.ladder_key));
+  const pick = live.find((c) => !used.has(c.key));
+  if (!pick) return out;
+  if (pick.until) out.voucher_until = pick.until.toISOString();
+  const { until: _u, ...reward } = pick;
+  out.reward = reward;
   return out;
 }
 

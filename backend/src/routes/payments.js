@@ -3,7 +3,7 @@ const { authenticate } = require('../middleware/auth');
 const requireOwner = require('../middleware/requireOwner');
 const { authLimiter } = require('../middleware/rateLimiter');
 const { getPlans, createOrder, verifyPayment, getHistory, webhookHandler,
-        getRouteStatus, connectRoute, enableRoute, getCommissionSummary,
+        getRouteStatus, connectRoute, enableRoute, getCommissionSummary, presignCommissionProof,
         createCommissionPayment, verifyCommissionPayment, notifyCommissionPayment } = require('../controllers/paymentController');
 
 // Razorpay webhook — no auth, raw body already parsed by express.raw() in app.js
@@ -21,6 +21,7 @@ router.post('/commission/pay',    authenticate, requireOwner, authLimiter, creat
 router.post('/commission/verify', authenticate, requireOwner, authLimiter, verifyCommissionPayment);
 // Paid by UPI / bank transfer instead — reported for the admin to confirm
 router.post('/commission/notify', authenticate, requireOwner, authLimiter, notifyCommissionPayment);
+router.post('/commission/proof-upload', authenticate, requireOwner, authLimiter, presignCommissionProof);
 
 // Razorpay Route — café payout account management
 router.get ('/route/status',  authenticate, requireOwner, getRouteStatus);

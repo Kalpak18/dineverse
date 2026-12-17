@@ -179,7 +179,9 @@ test('the ₹30 voucher runs out after 14 days', async () => {
   await visit(acct, 20); // visit 2 was 20 days ago
   const p = await perks(token);
   assert.equal(p.ladder.visits, 2);
-  assert.equal(p.ladder.reward, null);
+  // The voucher has run out; the unused first-visit ₹15 is still there for them
+  assert.equal(p.ladder.reward.key, 'first');
+  assert.equal(p.ladder.voucher_until, null);
 });
 
 test('offer pool: fees above ₹5 + 30% of profit; ₹500 always kept; empty pool → no rewards', async () => {
@@ -259,6 +261,12 @@ test('one offer per order: the café offer (paid by the café) or the DineVerse 
     assert.equal(o.reward, 0);
     assert.equal(o.ladder_key, null);
     assert.equal(o.dv, 0);                         // DineVerse pays nothing: it's the café's offer
+    // The skipped reward isn't lost: it is offered again next time
+    const skipper = await account('9877700006');
+    await order(skipper, { offer_choice: 'cafe' }, '9877700006');
+    assert.equal((await perks(skipper)).ladder.reward.key, 'first');
+    o = await row((await order(skipper, { offer_choice: 'dineverse' }, '9877700006')).id);
+    assert.equal(o.ladder_key, 'first');
 
     // Customer taps Apply on the DineVerse reward → reward only, no café offer
     const placed = await order(await account('9877700002'), { offer_choice: 'dineverse' }, '9877700002');

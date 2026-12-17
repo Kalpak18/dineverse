@@ -91,3 +91,39 @@ test('DineVerse owes the café: paid by UPI, cleared, the café is told; reminde
   // Nothing pending → no reminder
   assert.equal((await api(srv.base, 'POST', '/admin/commission/remind', { token: adminToken(), body: { cafe_id: cafe.id } })).body.sent, 0);
 });
+
+test('payment screenshots: only the café\'s own, kept with the history, removed after 90 days', async () => {
+  const cafe = await createCafe(srv.db, { upi_id: 'pics@okaxis' });
+  const other = await createCafe(srv.db);
+  await paidOrder(cafe.id, { fee: 12 });
+  const token = await owner(cafe);
+  const key = (c) => `payment-proofs/${c.id}/${require('crypto').randomUUID()}.jpg`;
+
+  // A screenshot path from another café is refused
+  const bad = await api(srv.base, 'POST', '/payments/commission/notify',
+    { token, body: { amount: 12, reference: '412345678901', proof_key: key(other) } });
+  assert.equal(bad.status, 400);
+
+  const mine1 = key(cafe);
+  assert.equal((await api(srv.base, 'POST', '/payments/commission/notify',
+    { token, body: { amount: 12, reference: '412345678901', proof_key: mine1 } })).status, 201);
+  const adminKey = key(cafe);
+  const done = await api(srv.base, 'POST', '/admin/commission/collect',
+    { token: adminToken(), body: { cafe_id: cafe.id, method: 'upi', proof_key: adminKey } });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  const { rows: [s] } = await srv.db.query(
+    'SELECT cafe_proof_key, admin_proof_key, payment_reference FROM commission_settlements WHERE cafe_id = $1', [cafe.id]);
+  assert.deepEqual(s, { cafe_proof_key: mine1, admin_proof_key: adminKey, payment_reference: '412345678901' });
+
+  // 91 days later the daily cleanup removes the screenshots and the closed claim; the money record stays
+  await srv.db.query(`UPDATE commission_settlements SET settled_at = NOW() - INTERVAL '91 days' WHERE cafe_id = $1`, [cafe.id]);
+  await srv.db.query(`UPDATE balance_claims SET created_at = NOW() - INTERVAL '91 days' WHERE cafe_id = $1`, [cafe.id]);
+  require('child_process').execFileSync('node', ['-e',
+    "require('./src/services/paymentProofs').cleanup().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); })"],
+    { cwd: require('path').join(__dirname, '..'), env: { ...process.env, DATABASE_URL: srv.db.options.connectionString, AWS_ACCESS_KEY_ID: '' }, stdio: 'pipe' });
+  const { rows: [after] } = await srv.db.query(
+    'SELECT cafe_proof_key, admin_proof_key, net_amount::float AS net FROM commission_settlements WHERE cafe_id = $1', [cafe.id]);
+  assert.deepEqual(after, { cafe_proof_key: null, admin_proof_key: null, net: 12 });
+  const { rows: claims } = await srv.db.query('SELECT 1 FROM balance_claims WHERE cafe_id = $1', [cafe.id]);
+  assert.equal(claims.length, 0);
+});

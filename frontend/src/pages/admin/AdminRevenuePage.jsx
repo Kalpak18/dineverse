@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { adminGetCommissionReport, adminGetSettlements, adminCollectCommission, adminRemindBalance, adminRejectBalanceClaim } from '../../services/api';
+import { adminGetCommissionReport, adminGetSettlements, adminCollectCommission, adminRemindBalance, adminRejectBalanceClaim, adminPresignProof } from '../../services/api';
+import ProofUpload from '../../components/ProofUpload';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import UpiQr from '../../components/UpiQr';
@@ -25,6 +26,7 @@ function ClearBalance({ cafe, history, onClose, onDone }) {
   const amount = Math.abs(net);
   const claim = cafe.pending_claim;
   const [ref, setRef] = useState(claim?.reference || '');
+  const [proof, setProof] = useState(null);
   const [busy, setBusy] = useState(false);
   const run = async (fn, okMsg) => {
     setBusy(true);
@@ -34,7 +36,7 @@ function ClearBalance({ cafe, history, onClose, onDone }) {
   };
   const clear = () => {
     if (weOwe && !ref.trim()) { toast.error('Enter the UPI reference (UTR) so the café can match it'); return; }
-    run(() => adminCollectCommission({ cafe_id: cafe.id, payment_reference: ref.trim() || undefined, method: 'upi' }), 'Balance cleared');
+    run(() => adminCollectCommission({ cafe_id: cafe.id, payment_reference: ref.trim() || undefined, method: 'upi', proof_key: proof || undefined }), 'Balance cleared');
   };
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-label="Clear balance">
@@ -65,6 +67,11 @@ function ClearBalance({ cafe, history, onClose, onDone }) {
               <p className="font-semibold flex items-center gap-1.5"><Hourglass className="w-4 h-4 text-amber-400" />Café says it paid ₹{fmt(claim.amount)}</p>
               <p className="text-xs text-gray-400 mt-1">{(claim.method || 'upi').toUpperCase()} · ref {claim.reference} · {new Date(claim.at).toLocaleString('en-IN')}</p>
               <p className="text-xs text-gray-400 mt-1">Check your bank/UPI app. Confirm only when the money is there.</p>
+              {claim.proof_url && (
+                <a href={claim.proof_url} target="_blank" rel="noreferrer" className="block mt-2">
+                  <img src={claim.proof_url} alt="Café's payment screenshot" className="max-h-56 rounded-lg border border-gray-700" />
+                </a>
+              )}
             </div>
           ) : (
             <p className="text-sm text-gray-400">No payment reported yet. You can send a reminder.</p>
@@ -75,6 +82,7 @@ function ClearBalance({ cafe, history, onClose, onDone }) {
               className="mt-1 w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2.5 text-sm text-white" />
           </label>
 
+          {weOwe && <ProofUpload dark presign={(file) => adminPresignProof(cafe.id, file)} onChange={setProof} />}
           <button onClick={clear} disabled={busy} data-testid="clear-balance"
             className="w-full min-h-[48px] rounded-xl bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2">
             <CircleCheck className="w-5 h-5" />{weOwe ? 'Payment done — clear balance' : 'Payment received — clear balance'}
@@ -101,7 +109,10 @@ function ClearBalance({ cafe, history, onClose, onDone }) {
                     return (
                       <p key={h.id} className="text-sm text-gray-200 flex justify-between gap-2">
                         <span>{n < 0 ? `Paid café ₹${fmt(-n)}` : `Received ₹${fmt(n)}`}</span>
-                        <span className="text-xs text-gray-500 font-mono">{h.payment_reference || '—'}</span>
+                        <span className="text-xs text-gray-500 font-mono">
+                          {h.payment_reference || '—'}
+                          {(h.admin_proof_url || h.cafe_proof_url) && <> · <a href={h.admin_proof_url || h.cafe_proof_url} target="_blank" rel="noreferrer" className="underline">Screenshot</a></>}
+                        </span>
                       </p>
                     );
                   })}
@@ -337,7 +348,10 @@ export default function AdminRevenuePage() {
                         <td className="px-4 py-3 text-xs text-gray-400">
                           {{ upi: 'UPI', bank: 'Bank', razorpay: 'Razorpay', cash: 'Cash' }[s.method] || '—'}
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-500 font-mono">{s.payment_reference || '—'}</td>
+                        <td className="px-4 py-3 text-xs text-gray-500 font-mono">
+                          {s.payment_reference || '—'}
+                          {(s.admin_proof_url || s.cafe_proof_url) && <a href={s.admin_proof_url || s.cafe_proof_url} target="_blank" rel="noreferrer" className="block underline">Screenshot</a>}
+                        </td>
                         <td className="px-4 py-3 text-gray-400 text-xs">
                           {new Date(s.settled_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                         </td>

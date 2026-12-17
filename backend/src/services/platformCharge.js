@@ -47,6 +47,15 @@ function chargeFor(tier, sales) {
 const SALES_SQL = `COALESCE(SUM(o.final_amount - COALESCE(o.tax_amount, 0) - COALESCE(o.platform_fee, 0)
   - COALESCE(o.delivery_fee, 0) - COALESCE(o.tip_amount, 0) + COALESCE(o.platform_discount_amount, 0)), 0)`;
 
+// Size for a month: the most active tables at any point in it (logged by a
+// trigger on cafe_tables). No change logged that month → today's count.
+async function tablesIn(q, cafeId, month, current, isCurrentMonth) {
+  const { rows: [r] } = await q.query(
+    'SELECT max_tables FROM cafe_size_log WHERE cafe_id = $1 AND month = $2', [cafeId, month]);
+  if (!r) return current;
+  return isCurrentMonth ? Math.max(r.max_tables, current) : r.max_tables;
+}
+
 async function cafeFacts(q, cafeId, cfg) {
   const { rows: [c] } = await q.query(
     `SELECT COALESCE(c.platform_free_until,
@@ -75,7 +84,6 @@ async function syncCharges(q, cafeId, cfg = null) {
   cfg = cfg || await config();
   const f = await cafeFacts(q, cafeId, cfg);
   if (!f) return;
-  const tier = tierFor(cfg, f.tables);
   const today = ymd(f.today);
   const thisMonth = `${today.slice(0, 7)}-01`;
   const free = ymd(f.free_until);
@@ -87,6 +95,8 @@ async function syncCharges(q, cafeId, cfg = null) {
     const next = new Date(`${m}T00:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1);
     const n = ymd(next);
     const sales = await salesBetween(q, cafeId, m, n, free);
+    const tables = await tablesIn(q, cafeId, m, f.tables, false);
+    const tier = tierFor(cfg, tables);
     const amount = chargeFor(tier, sales);
     await q.query(
       `INSERT INTO platform_charges (cafe_id, month, tables, pct, cap, sales, amount)
@@ -95,7 +105,7 @@ async function syncCharges(q, cafeId, cfg = null) {
          SET tables = EXCLUDED.tables, pct = EXCLUDED.pct, cap = EXCLUDED.cap,
              sales = EXCLUDED.sales, amount = EXCLUDED.amount
        WHERE platform_charges.status = 'due'`,
-      [cafeId, m, f.tables, tier.pct, tier.cap, sales, amount]);
+      [cafeId, m, tables, tier.pct, tier.cap, sales, amount]);
     m = n;
   }
 }
@@ -105,9 +115,10 @@ async function summary(q, cafeId) {
   const cfg = await config();
   await syncCharges(q, cafeId, cfg);
   const f = await cafeFacts(q, cafeId, cfg);
-  const tier = tierFor(cfg, f.tables);
   const today = ymd(f.today);
   const thisMonth = `${today.slice(0, 7)}-01`;
+  const tables = await tablesIn(q, cafeId, thisMonth, f.tables, true);
+  const tier = tierFor(cfg, tables);
   const next = new Date(`${thisMonth}T00:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1);
   const free = ymd(f.free_until);
   const salesSoFar = await salesBetween(q, cafeId, thisMonth, ymd(next), free);
@@ -118,7 +129,7 @@ async function summary(q, cafeId) {
   return {
     free_until: free,
     in_free_period: today < free,
-    tables: f.tables,
+    tables,
     tier: { label: tier.label, pct: tier.pct, cap: tier.cap },
     tiers: cfg.tiers,
     free_months: cfg.free_months,
@@ -144,4 +155,34 @@ async function settleDue(q, cafeId, settlementId = null) {
   return r2(rows.reduce((s, r) => s + r.amount, 0));
 }
 
-module.exports = { DEFAULTS, config, tierFor, chargeFor, syncCharges, summary, dueAmount, settleDue };
+// Daily: tell cafés 7 days before their free months end, and on the day the
+// charge starts — with their size, rate and cap, so nothing is a surprise
+async function freeEndingReminders(io = null, today = null) {
+  const { notify } = require('./notificationService');
+  const db = require('../config/database');
+  const cfg = await config();
+  const { rows } = await db.query(
+    `WITH c AS (
+       SELECT c.id, c.email,
+              COALESCE(c.platform_free_until,
+                ((c.created_at AT TIME ZONE '${TZ}')::date + make_interval(months => $1))::date) AS free_until,
+              (SELECT COUNT(*) FROM cafe_tables t WHERE t.cafe_id = c.id AND t.is_active)::int AS tables
+         FROM cafes c WHERE c.is_active = true)
+     SELECT *, (free_until - COALESCE($2::date, (NOW() AT TIME ZONE '${TZ}')::date)) AS days_left
+       FROM c WHERE (free_until - COALESCE($2::date, (NOW() AT TIME ZONE '${TZ}')::date)) IN (7, 0)`,
+    [cfg.free_months, today]);
+  for (const c of rows) {
+    const t = tierFor(cfg, c.tables);
+    const rule = `${t.pct}% of food sales (${t.label}, ${c.tables} table${c.tables === 1 ? '' : 's'}), never more than ₹${t.cap.toLocaleString('en-IN')} a month`;
+    const until = ymd(c.free_until);
+    await notify(io, c.id, c.email, Number(c.days_left) === 7
+      ? { type: 'free_period_ending', title: 'Your free months end in 7 days',
+          body: `From ${until} the platform charge is ${rule}. See Billing for details.`, email: true }
+      : { type: 'free_period_ended', title: 'Your platform charge starts today',
+          body: `It is ${rule}, worked out once a month. Your size and charge are on Billing.`, email: true }
+    ).catch(() => {});
+  }
+  return rows.length;
+}
+
+module.exports = { DEFAULTS, config, tierFor, chargeFor, syncCharges, summary, dueAmount, settleDue, freeEndingReminders };

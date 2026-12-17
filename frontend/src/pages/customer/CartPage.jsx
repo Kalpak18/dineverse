@@ -168,13 +168,15 @@ export default function CartPage() {
       setGrowthCfg(data.cafe?.growth || null);
       setCafePay(data.cafe || null);
     }).catch(() => {});
-    if (account) {
-      customerPerks(slug, details.customer_phone || undefined)
-        .then(({ data }) => setPerks(data.perks))
-        .catch(() => setPerks(null));
-    }
+    loadPerks();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
+  function loadPerks() {
+    if (!account || !slug) return Promise.resolve();
+    return customerPerks(slug, details.customer_phone || undefined)
+      .then(({ data }) => setPerks(data.perks))
+      .catch(() => setPerks(null));
+  }
 
   // Upsell suggestions — debounced, only when cart has items
   useEffect(() => {
@@ -653,6 +655,9 @@ export default function CartPage() {
       : getApiError(lastErr);
     setResendWhenOnline(isNetworkErr);
     setSoldOut(lastErr?.response?.data?.errorCode === 'SOLD_OUT' ? (lastErr.response.data.sold_out_ids || []) : []);
+    // An offer ran out (or a price moved) after the cart opened: reload what's
+    // on offer so the bill shows the real total and the next tap goes through.
+    if (lastErr?.response?.data?.errorCode === 'PRICE_CHANGED') loadPerks();
     toast.error(msg, { id: lastErr?.response?.data?.errorCode === 'SOLD_OUT' ? 'sold-out' : undefined, duration: isNetworkErr ? 7000 : 4000 });
     setOrderError(msg);
   };

@@ -23,15 +23,15 @@ async function balances(q, cafeIds = null) {
                                        AND COALESCE(o.platform_discount_amount, 0) > 0))::int AS orders,
             COALESCE(pc.due, 0)::float AS charges,
             cl.id AS claim_id, cl.amount::float AS claim_amount, cl.reference AS claim_reference,
-            cl.method AS claim_method, cl.created_at AS claim_at
+            cl.method AS claim_method, cl.created_at AS claim_at, cl.proof_key AS claim_proof
        FROM cafes c
        LEFT JOIN orders o ON o.cafe_id = c.id AND o.status = 'paid'
        LEFT JOIN (SELECT cafe_id, SUM(amount) AS due FROM platform_charges WHERE status = 'due' GROUP BY cafe_id) pc
               ON pc.cafe_id = c.id
-       LEFT JOIN LATERAL (SELECT id, amount, reference, method, created_at FROM balance_claims
+       LEFT JOIN LATERAL (SELECT id, amount, reference, method, created_at, proof_key FROM balance_claims
                            WHERE cafe_id = c.id AND status = 'pending' ORDER BY created_at DESC LIMIT 1) cl ON true
       WHERE c.id = ANY($1::uuid[])
-      GROUP BY c.id, pc.due, cl.id, cl.amount, cl.reference, cl.method, cl.created_at`,
+      GROUP BY c.id, pc.due, cl.id, cl.amount, cl.reference, cl.method, cl.created_at, cl.proof_key`,
     [ids]
   );
   return rows.map((r) => {
@@ -44,6 +44,7 @@ async function balances(q, cafeIds = null) {
       cafe_owes: Math.max(0, net), dineverse_owes: Math.max(0, -net),
       pending_claim: r.claim_id ? {
         id: r.claim_id, amount: r.claim_amount, reference: r.claim_reference, method: r.claim_method, at: r.claim_at,
+        proof_key: r.claim_proof || null,
       } : null,
     };
   });
@@ -56,7 +57,7 @@ async function balanceOf(q, cafeId) {
 // Clear the balance: mark everything counted as settled, store the settlement
 // (history by month), and close any "I've paid" claim. Runs in the caller's
 // transaction. Returns the settlement row.
-async function settle(client, cafeId, { method = 'upi', reference = null, notes = null, by = 'admin' } = {}) {
+async function settle(client, cafeId, { method = 'upi', reference = null, notes = null, by = 'admin', adminProofKey = null } = {}) {
   const b = await balanceOf(client, cafeId);
   if (!b || (b.orders === 0 && !(b.charges > 0))) return null;
   const { rows: orders } = await client.query(
@@ -77,10 +78,11 @@ async function settle(client, cafeId, { method = 'upi', reference = null, notes 
   const { rows: [s] } = await client.query(
     `INSERT INTO commission_settlements
        (cafe_id, period_from, period_to, orders_count, total_gmv, cash_commission, online_commission, total_commission,
-        status, settled_at, payment_reference, notes, net_amount, method)
-     VALUES ($1, $2, NOW(), $3, $4, $5, 0, $5, 'settled', NOW(), $6, $7, $8, $9) RETURNING *`,
-    [cafeId, from, orders.length, gmv, Math.max(0, b.net), reference,
-     [notes, detail].filter(Boolean).join(' · ') || null, b.net, method]);
+        status, settled_at, payment_reference, notes, net_amount, method, cafe_proof_key, admin_proof_key)
+     VALUES ($1, $2, NOW(), $3, $4, $5, 0, $5, 'settled', NOW(), $6, $7, $8, $9, $10, $11) RETURNING *`,
+    [cafeId, from, orders.length, gmv, Math.max(0, b.net), reference || b.pending_claim?.reference || null,
+     [notes, detail].filter(Boolean).join(' · ') || null, b.net, method,
+     b.pending_claim?.proof_key || null, adminProofKey]);
   await platformCharge.settleDue(client, cafeId, s.id);
   await client.query(
     `UPDATE balance_claims SET status = 'confirmed', resolved_at = NOW(), settlement_id = $2

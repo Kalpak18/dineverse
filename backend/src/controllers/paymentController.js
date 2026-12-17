@@ -630,8 +630,16 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
   const bal = await require('../services/balance').balanceOf(db, cafeId);
   const netSettlement      = bal ? bal.net : cashGross - cashCredit - onlineCredit + charge.due;
   const { rows: history } = await db.query(
-    `SELECT id, settled_at, net_amount::float AS net, method, payment_reference, notes, orders_count
+    `SELECT id, settled_at, net_amount::float AS net, method, payment_reference, notes, orders_count,
+            cafe_proof_key, admin_proof_key
        FROM commission_settlements WHERE cafe_id = $1 ORDER BY settled_at DESC NULLS LAST LIMIT 36`, [cafeId]);
+  const proofs = require('../services/paymentProofs');
+  for (const h of history) {
+    h.cafe_proof_url = await proofs.viewUrl(h.cafe_proof_key);
+    h.admin_proof_url = await proofs.viewUrl(h.admin_proof_key);
+    delete h.cafe_proof_key; delete h.admin_proof_key;
+  }
+  if (bal?.pending_claim?.proof_key) bal.pending_claim.proof_url = await proofs.viewUrl(bal.pending_claim.proof_key);
   const owedToDineverse    = Math.max(0, netSettlement);
   const dineVerseOwesOwner = Math.max(0, -netSettlement);
 
@@ -847,6 +855,15 @@ exports.verifyCommissionPayment = asyncHandler(async (req, res) => {
   }, 'Commission payment recorded — thank you!');
 });
 
+// ─── POST /api/payments/commission/proof-upload ───────────────
+// Screenshot of the café's payment to DineVerse (optional)
+exports.presignCommissionProof = asyncHandler(async (req, res) => {
+  const cafeId = req.rootCafeId || req.cafeId;
+  const r = await require('../services/paymentProofs').presignUpload(cafeId, req.body.contentType, Number(req.body.size));
+  if (r.error) return fail(res, r.error, r.status || 400);
+  ok(res, r);
+});
+
 // ─── POST /api/payments/commission/notify ─────────────────────
 // Owner paid the platform fee by UPI / bank transfer: tell the DineVerse
 // team (as a support ticket) so they can confirm it and mark it collected.
@@ -862,9 +879,11 @@ exports.notifyCommissionPayment = asyncHandler(async (req, res) => {
   const owed = (await commissionOwedPaise(cafeId)) / 100;
   // One open "I've paid" at a time: a new one replaces the old
   await db.query(`UPDATE balance_claims SET status = 'rejected', resolved_at = NOW() WHERE cafe_id = $1 AND status = 'pending'`, [cafeId]);
+  const proofKey = req.body.proof_key || null;
+  if (proofKey && !require('../services/paymentProofs').validKey(cafeId, proofKey)) return fail(res, 'Upload the screenshot again');
   const { rows: [claim] } = await db.query(
-    `INSERT INTO balance_claims (cafe_id, amount, reference, method) VALUES ($1, $2, $3, $4) RETURNING *`,
-    [cafeId, amount.toFixed(2), reference, method]);
+    `INSERT INTO balance_claims (cafe_id, amount, reference, method, proof_key) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    [cafeId, amount.toFixed(2), reference, method, proofKey]);
   if (req.io) req.io.to('admin_room').emit('balance_claim', { ...claim, cafe_name: cafe.name });
   const { rows: [ticket] } = await db.query(
     `INSERT INTO support_tickets (cafe_id, cafe_name, cafe_email, subject, message)

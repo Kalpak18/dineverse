@@ -123,6 +123,7 @@ export const getCommissionSummary         = ()     => api.get('/payments/commiss
 export const createCommissionPaymentOrder = ()     => api.post('/payments/commission/pay');
 export const verifyCommissionPaymentResult= (data) => api.post('/payments/commission/verify', data);
 export const reportCommissionPayment     = (data) => api.post('/payments/commission/notify', data);
+export const presignCommissionProof     = (file) => api.post('/payments/commission/proof-upload', { contentType: file.type, size: file.size });
 
 // ─── Razorpay Route (Owner payout account) ────────────────────
 export const getRouteStatus  = () => api.get('/payments/route/status');
@@ -182,6 +183,7 @@ export const adminGetCommissionReport = (params) => adminApi.get('/admin/commiss
 export const adminGetSettlements      = (params) => adminApi.get('/admin/commission/settlements', { params });
 export const adminCollectCommission   = (data)   => adminApi.post('/admin/commission/collect', data);
 export const adminRemindBalance       = (cafe_id) => adminApi.post('/admin/commission/remind', { cafe_id });
+export const adminPresignProof        = (cafe_id, file) => adminApi.post('/admin/commission/proof-upload', { cafe_id, contentType: file.type, size: file.size });
 export const adminRejectBalanceClaim  = (id)      => adminApi.post(`/admin/commission/claims/${id}/reject`);
 
 // Platform offers (admin)
