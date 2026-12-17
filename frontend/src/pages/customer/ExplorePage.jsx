@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Coffee, MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX } from 'lucide-react';
-import { getNearbyCafes, getAvailableTables } from '../../services/api';
+import { MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX, BadgePercent, Clock, Motorbike, ArrowUpDown, X } from 'lucide-react';
+import { getNearbyCafes } from '../../services/api';
+import RatingPill from '../../components/RatingPill';
 import { getCustomer } from '../../utils/customerAccount';
 
 // Fallback coords (Mumbai) used only if geolocation is denied
@@ -23,84 +24,86 @@ function highlight(text, query) {
   );
 }
 
-function TableBadges({ slug }) {
-  const [tables, setTables] = useState(null);
-  useEffect(() => {
-    getAvailableTables(slug).then(({ data }) => setTables(data.tables)).catch(() => setTables([]));
-  }, [slug]);
-  if (!tables) return null;
-  const available = tables.filter((t) => t.is_available).length;
-  const total = tables.length;
-  if (total === 0) return null;
+const km = (d) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`);
+
+// Food-app style card: big photo, rating pill, cuisines, price for two,
+// distance and open state on one quiet line, and the DineVerse offer strip.
+function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
+  const closed = cafe.is_open === false;
+  const rated = parseInt(cafe.rating_count) > 0;
+  const cuisines = (cafe.cuisines || []).filter(Boolean).join(', ');
   return (
-    <span className={`text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${available > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
-      {available > 0 ? `${available}/${total} tables free` : 'All tables occupied'}
-    </span>
+    <article data-testid="cafe-card" onClick={onOpen}
+      className="group cursor-pointer rounded-2xl bg-white overflow-hidden ring-1 ring-gray-100 hover:ring-gray-200 hover:shadow-lg transition-all">
+      <div className="relative aspect-[16/10] bg-gray-100 overflow-hidden">
+        {cafe.cover_image_url ? (
+          <img src={cafe.cover_image_url} alt="" loading="lazy"
+            className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ${closed ? 'grayscale' : ''}`} />
+        ) : cafe.logo_url ? (
+          <div className="w-full h-full bg-gradient-to-br from-gray-50 to-gray-200 flex items-center justify-center">
+            <img src={cafe.logo_url} alt="" loading="lazy" className={`w-20 h-20 rounded-2xl object-cover shadow-md ${closed ? 'grayscale' : ''}`} />
+          </div>
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-brand-50 to-orange-100 flex items-center justify-center">
+            <span className="text-5xl font-extrabold text-brand-300">{cafe.name.charAt(0)}</span>
+          </div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
+        {offer && !closed && (
+          <div data-testid="card-offer" className="absolute left-0 bottom-3 flex items-center gap-1.5 bg-blue-600 text-white text-[11px] font-bold pl-3 pr-2.5 py-1 rounded-r-md shadow">
+            <BadgePercent className="w-3.5 h-3.5" />₹{offer.first_amount} OFF your first order
+          </div>
+        )}
+        {closed && (
+          <div className="absolute left-3 bottom-3 bg-white/95 text-gray-800 text-[11px] font-bold px-2 py-1 rounded-md">Closed now</div>
+        )}
+        {cafe.distance_km != null && (
+          <div className="absolute right-3 bottom-3 bg-white/95 text-gray-800 text-[11px] font-semibold px-2 py-1 rounded-md">{km(cafe.distance_km)}</div>
+        )}
+      </div>
+
+      <div className="px-3.5 pt-3 pb-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-bold text-gray-900 text-[17px] leading-tight truncate">{highlight(cafe.name, query)}</h3>
+          <button type="button" onClick={(e) => { e.stopPropagation(); onReviews(); }} aria-label="See reviews" className="flex-shrink-0">
+            <RatingPill value={cafe.avg_rating} count={cafe.rating_count} />
+          </button>
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-3 text-[13px] text-gray-500">
+          <span className="truncate">{cuisines || cafe.description || cafe.city || 'Café'}</span>
+          {cafe.cost_for_two > 0 && <span className="flex-shrink-0">₹{cafe.cost_for_two} for two</span>}
+        </div>
+        <div className="mt-2 pt-2 border-t border-dashed border-gray-200 flex items-center gap-2 text-xs text-gray-500 min-w-0">
+          <span className={`flex items-center gap-1 font-medium ${closed ? 'text-red-600' : 'text-emerald-700'}`}>
+            <Clock className="w-3.5 h-3.5" />{closed ? 'Closed' : 'Open now'}
+          </span>
+          {cafe.delivery_enabled && <><span className="text-gray-300">|</span><span className="flex items-center gap-1"><Motorbike className="w-3.5 h-3.5" />Delivery</span></>}
+          {rated && <><span className="text-gray-300">|</span><span>{cafe.rating_count} rating{cafe.rating_count == 1 ? '' : 's'}</span></>}
+          {(cafe.city || cafe.address) && <><span className="text-gray-300">|</span><span className="truncate flex items-center gap-1"><MapPin className="w-3.5 h-3.5 flex-shrink-0" />{highlight(cafe.city || cafe.address, query)}</span></>}
+        </div>
+      </div>
+    </article>
   );
 }
 
-function CafeCard({ cafe, query, onClick }) {
-  return (
-    <div
-      onClick={onClick}
-      className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md cursor-pointer overflow-hidden transition-shadow group"
-    >
-      {/* Cover */}
-      <div className="h-36 bg-gradient-to-br from-brand-100 to-orange-100 relative overflow-hidden">
-        {cafe.cover_image_url ? (
-          <img
-            src={cafe.cover_image_url}
-            alt={cafe.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-400 opacity-40"><Coffee className="w-12 h-12" /></div>
-        )}
-        {/* Logo badge */}
-        <div className="absolute bottom-3 left-3">
-          {cafe.logo_url ? (
-            <img src={cafe.logo_url} alt={cafe.name} className="w-12 h-12 rounded-xl object-cover border-2 border-white shadow" />
-          ) : (
-            <div className="w-12 h-12 rounded-xl bg-brand-500 border-2 border-white shadow flex items-center justify-center text-white font-bold text-lg">
-              {cafe.name.charAt(0)}
-            </div>
-          )}
-        </div>
-        {/* Distance badge */}
-        {cafe.distance_km != null && (
-          <div className="absolute top-2 right-2 bg-black/50 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
-            {cafe.distance_km < 1
-              ? `${Math.round(cafe.distance_km * 1000)} m`
-              : `${cafe.distance_km.toFixed(1)} km`}
-          </div>
-        )}
-      </div>
+const FILTERS = [
+  { key: 'rating4', label: 'Rating 4.0+', test: (c) => parseInt(c.rating_count) > 0 && Number(c.avg_rating) >= 4 },
+  { key: 'open',    label: 'Open now',    test: (c) => c.is_open !== false },
+  { key: 'delivery', label: 'Delivery',   test: (c) => !!c.delivery_enabled },
+];
+const SORTS = [
+  { key: 'near',   label: 'Nearest' },
+  { key: 'rating', label: 'Top rated' },
+  { key: 'price',  label: 'Cost: low to high' },
+];
 
-      {/* Details */}
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-2 mb-1">
-          <h3 className="font-bold text-gray-900 text-sm leading-tight">
-            {highlight(cafe.name, query)}
-          </h3>
-          <TableBadges slug={cafe.slug} />
-        </div>
-        {cafe.description && (
-          <p className="text-xs text-gray-500 line-clamp-2 mb-2">{cafe.description}</p>
-        )}
-        {cafe.address && (
-          <p className="text-xs text-gray-400 flex items-center gap-1">
-            <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-            <span>{highlight(cafe.address, query)}</span>
-          </p>
-        )}
-        <button
-          onClick={(e) => { e.stopPropagation(); onClick(); }}
-          className="mt-3 w-full py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition-colors"
-        >
-          Order Now →
-        </button>
-      </div>
-    </div>
+function Chip({ on, onClick, children, testid }) {
+  return (
+    <button type="button" onClick={onClick} data-testid={testid} aria-pressed={on}
+      className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap transition-colors ${
+        on ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300'}`}>
+      {children}
+    </button>
   );
 }
 
@@ -116,6 +119,10 @@ export default function ExplorePage() {
   const [userLat, setUserLat] = useState(null);
   const [userLng, setUserLng] = useState(null);
   const [activeIdx, setActiveIdx] = useState(-1); // keyboard nav in dropdown
+  const [offer, setOffer] = useState(null);         // DineVerse first-order offer, when on
+  const [sort, setSort] = useState('near');
+  const [filters, setFilters] = useState([]);
+  const toggle = (k) => setFilters((f) => (f.includes(k) ? f.filter((x) => x !== k) : [...f, k]));
   const inputRef = useRef(null);
   const debounceRef = useRef(null);
   const abortRef = useRef(null);
@@ -131,6 +138,7 @@ export default function ExplorePage() {
       if (abortRef.current !== token) return;
       if (forCommit) {
         setCafes(data.cafes);
+        setOffer(data.offer || null);
         setSuggestions([]);
         setFetchError(false);
       } else {
@@ -233,6 +241,19 @@ export default function ExplorePage() {
   };
 
   const hasSuggestions = suggestions.length > 0 && !committed;
+
+  // Filters and sort run on the loaded list (the server already sorts by distance)
+  const shown = cafes
+    .filter((c) => filters.every((k) => FILTERS.find((f) => f.key === k).test(c)))
+    .sort((a, b) => {
+      if (sort === 'rating') {
+        const ra = parseInt(a.rating_count) > 0 ? Number(a.avg_rating) : -1;
+        const rb = parseInt(b.rating_count) > 0 ? Number(b.avg_rating) : -1;
+        return rb - ra || (parseInt(b.rating_count) || 0) - (parseInt(a.rating_count) || 0);
+      }
+      if (sort === 'price') return (a.cost_for_two || 1e9) - (b.cost_for_two || 1e9);
+      return (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9);
+    });
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -409,21 +430,35 @@ export default function ExplorePage() {
               </div>
             ) : (
               <>
-                <p className="text-sm text-gray-500 mb-5">
-                  <span className="font-semibold text-gray-800">{cafes.length}</span> café{cafes.length !== 1 ? 's' : ''}
-                  {query.trim() ? <> matching <strong>"{query.trim()}"</strong></> : ' near you'}
-                  {userLat && <span className="text-gray-400"> · sorted by distance</span>}
-                </p>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {cafes.map((cafe) => (
-                    <CafeCard
-                      key={cafe.id}
-                      cafe={cafe}
-                      query={query.trim()}
-                      onClick={() => navigate(`/cafe/${cafe.slug}`)}
-                    />
+                <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1 mb-4" data-testid="explore-filters">
+                  <Chip on={sort !== 'near'} testid="sort-chip"
+                    onClick={() => setSort(SORTS[(SORTS.findIndex((o) => o.key === sort) + 1) % SORTS.length].key)}>
+                    <ArrowUpDown className="w-3.5 h-3.5" />{SORTS.find((o) => o.key === sort).label}
+                  </Chip>
+                  {FILTERS.map((f) => (
+                    <Chip key={f.key} on={filters.includes(f.key)} onClick={() => toggle(f.key)} testid={`filter-${f.key}`}>
+                      {f.label}{filters.includes(f.key) && <X className="w-3 h-3" />}
+                    </Chip>
                   ))}
                 </div>
+                <p className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-3">
+                  {shown.length} {shown.length === 1 ? 'place' : 'places'}
+                  {query.trim() ? <> for “{query.trim()}”</> : ' around you'}
+                </p>
+                {shown.length === 0 ? (
+                  <div className="text-center py-14">
+                    <p className="font-semibold text-gray-800">Nothing matches these filters</p>
+                    <button onClick={() => { setFilters([]); setSort('near'); }} className="mt-3 text-sm font-semibold text-brand-600">Clear filters</button>
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6">
+                    {shown.map((cafe) => (
+                      <CafeCard key={cafe.id} cafe={cafe} query={query.trim()} offer={offer}
+                        onOpen={() => navigate(`/cafe/${cafe.slug}`)}
+                        onReviews={() => navigate(`/cafe/${cafe.slug}/reviews`)} />
+                    ))}
+                  </div>
+                )}
               </>
             )}
           </>

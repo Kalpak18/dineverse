@@ -17,6 +17,7 @@ import toast from 'react-hot-toast';
 import { pushNotification } from '../../utils/customerNotifications';
 import { useT } from '../../i18n';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
+import RatingPill from '../../components/RatingPill';
 import { getCustomer } from '../../utils/customerAccount';
 import {
   Hourglass, CircleCheck, CircleX, UtensilsCrossed, Clock, SearchX, CircleExclamationPoint as CircleAlert, TriangleExclamationPoint as AlertTriangle,
@@ -545,6 +546,11 @@ export default function CafeEntry() {
           )}
           <h1 className="m-display text-[28px] leading-tight m-text" style={nameStyleCss}>{cafe.name}</h1>
           {cafe.description && <p className="m-muted text-sm mt-1.5">{cafe.description}</p>}
+          <Link to={`/cafe/${slug}/reviews`} data-testid="entry-rating"
+            className="flex w-fit mx-auto items-center gap-2 mt-2 text-xs font-medium m-muted hover:underline">
+            <RatingPill value={cafe.avg_rating} count={cafe.rating_count} />
+            {parseInt(cafe.rating_count) > 0 ? `${cafe.rating_count} rating${parseInt(cafe.rating_count) === 1 ? '' : 's'} · See reviews` : 'No reviews yet'}
+          </Link>
           {cafe.delivery_enabled && (
             <div className="inline-flex items-center gap-1.5 mt-2 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium px-3 py-1 rounded-full">
               <Motorbike className="w-3.5 h-3.5 flex-shrink-0" />

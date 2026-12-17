@@ -462,6 +462,16 @@ export default function OrderConfirmation() {
     }
   };
 
+  // A new takeaway with an online advance: open checkout straight away (once
+  // per order on this device) — like food apps, the order is placed on payment
+  useEffect(() => {
+    const due = orders.find((o) => o.advance_status === 'due' && o.advance_mode === 'online' && o.status === 'pending');
+    if (!due || paying) return;
+    const key = `dv_adv_open_${due.id}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { return; }
+    handlePay(due);
+  }, [orders]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // After a payment whose verify call failed: check whether the server has
   // recorded it (verify retry or Razorpay webhook). Polls ~1 min if asked.
   const confirmPaymentLanded = async (orderId, { poll = false } = {}) => {
@@ -648,7 +658,7 @@ export default function OrderConfirmation() {
             (order.order_type === 'takeaway' && order.status === 'served');
           // Customer can pay online when food is served (dine-in) or ready (takeaway)
           // online_payments: platform switch on AND café payout account active
-          const canPayOnline = cafeInfo?.online_payments && (
+          const canPayOnline = cafeInfo?.online_payments && !order.advance_status && (
             (order.status === 'served' && order.order_type === 'dine-in') ||
             (order.status === 'ready'  && order.order_type === 'takeaway') ||
             order.status === 'ready'
@@ -921,13 +931,21 @@ export default function OrderConfirmation() {
                 {order.advance_status === 'due' && order.status !== 'cancelled' && (
                   <div className="rounded-xl border-2 border-brand-500 bg-brand-50 p-3 space-y-2" data-testid="advance-due">
                     <p className="text-sm font-bold text-gray-900">
-                      Pay {c(order.advance_amount)} to {cafeInfo?.name || 'the café'} to send your order
+                      Pay {c(order.advance_amount)} to place your order
                     </p>
                     <p className="text-xs text-gray-600">
                       {Number(order.advance_pct) === 100 ? 'Full payment.' : `Half now, ${c(Math.max(0, parseFloat(order.final_amount) - parseFloat(order.advance_amount)))} at pickup.`}
-                      {' '}The kitchen starts when the café sees it. Unpaid orders are cancelled after 20 minutes.
+                      {' '}Unpaid orders are cancelled after 20 minutes.
                     </p>
-                    {canUpiPay(cafeInfo, parseFloat(order.advance_amount)) && (
+                    {order.advance_mode === 'online' ? (
+                      <>
+                        <button onClick={() => handlePay(order)} disabled={isPaying} data-testid="advance-pay"
+                          className="w-full min-h-[52px] py-3.5 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white text-base font-bold flex items-center justify-center gap-2">
+                          {isPaying ? 'Processing…' : <><Lock className="w-5 h-5" />Pay {c(order.advance_amount)} securely</>}
+                        </button>
+                        <p className="text-[11px] text-center text-gray-500">UPI · Card · Netbanking — the order is placed the moment it succeeds</p>
+                      </>
+                    ) : canUpiPay(cafeInfo, parseFloat(order.advance_amount)) && (
                       <UpiPayBox slug={slug} cafe={cafeInfo} order={order} amount={parseFloat(order.advance_amount)} advance />
                     )}
                   </div>
@@ -935,7 +953,7 @@ export default function OrderConfirmation() {
                 {order.advance_status === 'paid' && order.status !== 'cancelled' && (
                   <div className="flex flex-wrap gap-1.5" data-testid="advance-paid">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-green-50 text-green-700 border border-green-200">
-                      <Check className="w-3.5 h-3.5" />Paid {c(order.advance_amount)} · UPI to {cafeInfo?.name || 'café'}
+                      <Check className="w-3.5 h-3.5" />Paid {c(order.advance_amount)} · {order.advance_mode === 'online' ? 'Online' : `UPI to ${cafeInfo?.name || 'café'}`}
                     </span>
                     {parseFloat(order.final_amount) - parseFloat(order.amount_paid || 0) > 0.004 && (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">

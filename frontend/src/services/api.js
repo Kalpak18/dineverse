@@ -343,7 +343,15 @@ export const updateWaitlistEntry = (id, data) => api.patch(`/waitlist/${id}`, da
 export const deleteWaitlistEntry = (id)      => api.delete(`/waitlist/${id}`);
 
 // ─── Ratings ──────────────────────────────────────────────────
-export const submitRating = (slug, orderId, data) => api.post(`/ratings/cafe/${slug}/orders/${orderId}/rate`, data);
+// Only the person who placed the order may rate it (order secret, or their account)
+export const submitRating = (slug, orderId, data) => {
+  const cfg = orderAuth(slug, orderId) || {};
+  const ct = getCustomerToken();
+  if (ct) cfg.headers = { ...(cfg.headers || {}), 'X-Customer-Token': ct };
+  return api.post(`/ratings/cafe/${slug}/orders/${orderId}/rate`, data, cfg);
+};
+export const getCafeReviews = (slug, params) => api.get(`/cafes/${slug}/reviews`, { params });
+export const replyToReview  = (id, reply) => api.post(`/ratings/${id}/reply`, { reply });
 export const getRatings = (params) => api.get('/ratings', { params });
 
 // ─── Offers ───────────────────────────────────────────────────

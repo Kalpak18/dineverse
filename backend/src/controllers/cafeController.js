@@ -49,7 +49,7 @@ exports.getCafeBySlug = asyncHandler(async (req, res) => {
             ROUND(AVG(r.rating)::numeric, 1)          AS avg_rating,
             COUNT(r.id)::int                          AS rating_count
      FROM cafes c
-     LEFT JOIN order_ratings r ON r.cafe_id = c.id
+     LEFT JOIN order_ratings r ON r.cafe_id = c.id AND r.hidden = false
      WHERE c.slug = $1 AND c.is_active = true AND c.setup_completed = true
      GROUP BY c.id`,
     [slug]
@@ -80,6 +80,15 @@ exports.exploreCafes = asyncHandler(async (req, res) => {
   ok(res, { cafes: result.rows });
 });
 
+// Extra facts for the café card: open now, delivery, price for two (average
+// dish × 2, to the nearest ₹50), and the first few menu sections as "cuisines"
+const CARD_FIELDS = `
+  c.is_open, COALESCE(c.delivery_enabled, false) AS delivery_enabled,
+  (SELECT (ROUND(AVG(mi.price) * 2 / 50) * 50)::int FROM menu_items mi
+    WHERE mi.cafe_id = c.id AND mi.is_available = true) AS cost_for_two,
+  ARRAY(SELECT cat.name FROM categories cat WHERE cat.cafe_id = c.id AND cat.parent_id IS NULL
+         ORDER BY cat.display_order, cat.name LIMIT 3) AS cuisines`;
+
 // Public: get cafés sorted by distance from a lat/lng point.
 // Returns ALL active DineVerse cafés by default so the map can show every pin
 // regardless of zoom. Pass `radius` to clamp; pass `q` for case-insensitive
@@ -108,7 +117,7 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
   const result = await db.query(`
     WITH dist AS (
       SELECT c.id, c.name, c.slug, c.description, c.city, c.address,
-             c.logo_url, c.cover_image_url, c.latitude, c.longitude,
+             c.logo_url, c.cover_image_url, c.latitude, c.longitude, ${CARD_FIELDS},
              6371 * acos(LEAST(1.0,
                cos(radians($1)) * cos(radians(c.latitude))
                  * cos(radians(c.longitude) - radians($2))
@@ -123,7 +132,7 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
       SELECT cafe_id,
              ROUND(AVG(rating)::numeric, 1) AS avg_rating,
              COUNT(*)::int                  AS rating_count
-      FROM order_ratings
+      FROM order_ratings WHERE hidden = false
       GROUP BY cafe_id
     )
     SELECT d.*,
@@ -147,7 +156,7 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
       SELECT c.id, c.name, c.slug, c.description, c.city, c.address,
              c.logo_url, c.cover_image_url,
              NULL::float AS latitude, NULL::float AS longitude,
-             NULL::float AS distance_km,
+             NULL::float AS distance_km, ${CARD_FIELDS},
              COALESCE(r.avg_rating, NULL) AS avg_rating,
              COALESCE(r.rating_count, 0)  AS rating_count
       FROM cafes c
@@ -155,7 +164,7 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
         SELECT cafe_id,
                ROUND(AVG(rating)::numeric, 1) AS avg_rating,
                COUNT(*)::int                  AS rating_count
-        FROM order_ratings GROUP BY cafe_id
+        FROM order_ratings WHERE hidden = false GROUP BY cafe_id
       ) r ON r.cafe_id = c.id
       WHERE c.is_active = true AND c.setup_completed = true
         AND (c.latitude IS NULL OR c.longitude IS NULL)
@@ -170,7 +179,10 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
     cafes = [...cafes, ...extra];
   }
 
-  ok(res, { cafes });
+  // The DineVerse reward on every card while the pool is open
+  const s = await growth.settings();
+  const offer = (await growth.offersOn(db, s)) && s.ladder.enabled ? { first_amount: s.ladder.first_amount } : null;
+  ok(res, { cafes, offer });
 });
 
 // Public: get available tables for a café (no active orders on them)

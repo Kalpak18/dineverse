@@ -125,9 +125,14 @@ async function spentThisMonth(q) {
 async function incomeThisMonth(q) {
   const { rows: [r] } = await q.query(
     `WITH fee_orders AS (
-       SELECT commission_amount, platform_fee FROM orders
+       -- fees the café remitted, or taken from a fully online payment
+       SELECT commission_amount, GREATEST(0, COALESCE(platform_fee, 0) - fee_online) AS platform_fee FROM orders
         WHERE (commission_status = 'collected' AND commission_collected_at >= DATE_TRUNC('month', NOW()))
-           OR (commission_status = 'auto_deducted' AND COALESCE(paid_at, updated_at) >= DATE_TRUNC('month', NOW())))
+           OR (commission_status = 'auto_deducted' AND fee_online = 0 AND COALESCE(paid_at, updated_at) >= DATE_TRUNC('month', NOW()))
+       UNION ALL
+       -- fees Razorpay took from an online takeaway advance
+       SELECT fee_online, fee_online FROM orders
+        WHERE fee_online > 0 AND advance_paid_at >= DATE_TRUNC('month', NOW()))
      SELECT
        (SELECT COALESCE(SUM(amount_paise), 0) / 100.0 FROM payments
          WHERE status = 'completed' AND created_at >= DATE_TRUNC('month', NOW())) AS subscriptions,

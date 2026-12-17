@@ -22,6 +22,7 @@ router.get('/sitemap-slugs', asyncHandler(async (_req, res) => {
   res.json({ slugs: result.rows });
 }));
 router.get('/nearby', getNearbyCafes);        // must come before /:slug
+router.get('/:slug/reviews', require('../controllers/ratingController').getPublicReviews);
 router.get('/:slug', getCafeBySlug);
 router.get('/:slug/menu', getCafeMenu);
 router.get('/:slug/menu/suggestions', getUpsellSuggestions);

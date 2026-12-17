@@ -16,6 +16,22 @@ const { geocodeAddress } = require('../services/geocodingService');
 
 // Orders placed before migration 074 have no customer_token — let them
 // through so in-flight customers aren't locked out; they age out in a day.
+// DineVerse's fee on a paid order, and whether anything is still open between
+// the café and DineVerse:
+//   • fee taken by Razorpay from an online advance (fee_online) is settled;
+//     only the rest is due from the café
+//   • rewards DineVerse gave (platform_discount_amount) keep the order open
+//     ('cash_due') so they net off the café's balance
+//   • fully prepaid the old way (payment_verified, no advance): auto_deducted
+const COMMISSION_SQL = `
+  commission_amount = GREATEST(0, COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0) - COALESCE(fee_online, 0)),
+  commission_status = CASE
+    WHEN COALESCE(fee_online, 0) > 0 THEN
+      CASE WHEN COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0) - COALESCE(fee_online, 0) > 0
+             OR COALESCE(platform_discount_amount, 0) > 0 THEN 'cash_due' ELSE 'auto_deducted' END
+    WHEN payment_verified THEN 'auto_deducted'
+    ELSE 'cash_due' END`;
+
 // Same UPI ID rule as the frontend (utils/upiPay.js)
 const UPI_VPA_RE = /^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$/i;
 const canAccessOrder = (req, storedToken) => !storedToken || hasOrderToken(req, storedToken);
@@ -582,8 +598,14 @@ exports.createOrder = asyncHandler(async (req, res) => {
     // Razorpay checkout covers this instead.
     let advancePct = null;
     let advanceAmount = null;
-    if (order_type === 'takeaway' && !staff && UPI_VPA_RE.test(String(cafe.upi_id || '').trim())
-        && cafe.currency === 'INR' && !(cafe.route_on && await onlineOrderPaymentsEnabled())) {
+    let advanceMode = null;
+    if (order_type === 'takeaway' && !staff && cafe.currency === 'INR') {
+      // Razorpay when the café's payout account is live (confirmed automatically),
+      // else the café's own UPI ID (the cashier confirms)
+      if (cafe.route_on && await onlineOrderPaymentsEnabled()) advanceMode = 'online';
+      else if (UPI_VPA_RE.test(String(cafe.upi_id || '').trim())) advanceMode = 'upi';
+    }
+    if (advanceMode) {
       advancePct = parseInt(req.body.advance_pct, 10);
       if (![50, 100].includes(advancePct)) {
         await client.query('ROLLBACK');
@@ -702,8 +724,8 @@ exports.createOrder = asyncHandler(async (req, res) => {
     }
     if (advancePct) {
       await client.query(
-        `UPDATE orders SET advance_pct = $2, advance_amount = $3, advance_status = 'due' WHERE id = $1`,
-        [order.id, advancePct, advanceAmount]
+        `UPDATE orders SET advance_pct = $2, advance_amount = $3, advance_status = 'due', advance_mode = $4 WHERE id = $1`,
+        [order.id, advancePct, advanceAmount, advanceMode]
       );
     }
     if (dvDiscount > 0 || growthFee > 0) {
@@ -1023,9 +1045,9 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
           change_amount = CASE WHEN $3::numeric IS NULL THEN NULL
                                ELSE $3::numeric - COALESCE($4::numeric, COALESCE(final_amount, total_amount) - amount_paid) END,
           payment_splits = COALESCE($5::jsonb, payment_splits),
-          -- DineVerse's fee: the café collected the money itself
-          commission_amount = COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0),
-          commission_status = 'cash_due',
+          -- DineVerse's fee: the café collected the money itself (minus any
+          -- part Razorpay already took from an online advance)
+          ${COMMISSION_SQL},
           status = CASE WHEN status IN ('ready', 'served') THEN 'paid' ELSE status END,
           updated_at = NOW()
         WHERE id = $1`,
@@ -1073,8 +1095,8 @@ async function releaseAdvance({ io, id, cafeId, utr, actorType, actorId }) {
     `UPDATE orders SET advance_status = 'paid', advance_paid_at = NOW(), advance_utr = $3,
             amount_paid = CASE WHEN advance_pct = 100 THEN amount_paid ELSE advance_amount END,
             updated_at = NOW()
-      WHERE id = $1 AND cafe_id = $2 AND advance_status = 'due' AND status <> 'cancelled'
-      RETURNING advance_pct, advance_amount, customer_name, order_type, daily_order_number`,
+      WHERE id = $1 AND cafe_id = $2 AND advance_status = 'due' AND advance_mode = 'upi' AND status <> 'cancelled'
+      RETURNING advance_pct`,
     [id, cafeId, utr || null]
   );
   if (!o) return { error: 'This advance was already handled', status: 409 };
@@ -1082,10 +1104,19 @@ async function releaseAdvance({ io, id, cafeId, utr, actorType, actorId }) {
     const r = await applyPayment({ io: null, id, cafeId, mode: 'upi', actorType, actorId, note: `advance utr:${utr || ''}` });
     if (r.error && r.status !== 409) logger.warn('full advance for %s not recorded as paid: %s', id, r.error);
   }
+  return announceAdvance({ io, id, cafeId, how: 'received by UPI', actorType, actorId });
+}
+exports.releaseAdvance = releaseAdvance;
+
+// The advance arrived (UPI confirmed by the cashier, or Razorpay): the order
+// is a real order now — tell the kitchen, the café and the customer.
+async function announceAdvance({ io, id, cafeId, how, actorType = 'system', actorId = null }) {
+  const { rows: [o] } = await db.query(
+    'SELECT advance_pct, advance_amount, customer_name FROM orders WHERE id = $1', [id]);
   db.query(
     `INSERT INTO order_events (order_id, from_status, to_status, actor_type, actor_id, actor_name)
      VALUES ($1, 'pending', 'pending', $2, $3, $4)`,
-    [id, actorType, actorId, `advance:${o.advance_pct}% ₹${o.advance_amount}`.slice(0, 100)]
+    [id, actorType, actorId, `advance:${o.advance_pct}% ₹${o.advance_amount} ${how}`.slice(0, 100)]
   ).catch(() => {});
 
   const fullOrder = await getOrderWithItems(id, cafeId);
@@ -1099,17 +1130,16 @@ async function releaseAdvance({ io, id, cafeId, utr, actorType, actorId }) {
   notify(io, cafeId, c?.email, {
     type: 'new_order',
     title: `New order from ${o.customer_name}`,
-    body: `Takeaway · ${itemCount} item${itemCount !== 1 ? 's' : ''} · advance ₹${o.advance_amount} received`,
+    body: `Takeaway · ${itemCount} item${itemCount !== 1 ? 's' : ''} · advance ₹${o.advance_amount} ${how}`,
     refId: id,
   }).catch(() => {});
   sendToOwners(cafeId, {
     title: 'New Order — Takeaway',
-    body: `${o.customer_name} · advance ₹${o.advance_amount} received`,
+    body: `${o.customer_name} · advance ₹${o.advance_amount} ${how}`,
     url: '/owner/orders',
   }).catch(() => {});
   return { order: fullOrder };
 }
-exports.releaseAdvance = releaseAdvance;
 
 // Takeaway orders whose advance never came (no claim waiting) are cancelled
 // after ADVANCE_WAIT_MIN and their stock goes back on the menu.
@@ -1212,7 +1242,7 @@ exports.getOrders = asyncHandler(async (req, res) => {
               -- lines didn't add up to the total
               o.platform_fee, o.platform_fee_rate,
               o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
-              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.platform_discount_amount,
+              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online, o.platform_discount_amount,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
@@ -1429,10 +1459,7 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
     // the platform already holds the fee (Route pays the café only the net).
     // Money the café collected itself (cash/UPI/card at the counter) leaves
     // the fee due from the café.
-    setClauses.push(
-      'commission_amount = COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0)',
-      `commission_status = CASE WHEN payment_verified THEN 'auto_deducted' ELSE 'cash_due' END`,
-    );
+    setClauses.push(COMMISSION_SQL);
   }
   // Split bill: each share's amount + how it was paid (counter modes only)
   if (status === 'paid' && payment_mode === 'split' && payment_splits !== undefined) {
@@ -1610,7 +1637,7 @@ exports.getOrderStatus = asyncHandler(async (req, res) => {
             o.tip_amount, o.delivery_fee, o.final_amount, o.cancellation_reason,
             o.platform_fee, o.platform_fee_rate,
             o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
-              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at,
+              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online,
             o.delivery_status, o.delivery_address, o.delivery_lat, o.delivery_lng,
             o.driver_name, o.driver_phone, o.driver_lat, o.driver_lng,
             o.driver_updated_at, o.delivered_at, o.delivery_failed_reason,
@@ -1873,7 +1900,7 @@ async function getOrderWithItems(orderId, cafeId = null) {
               o.tip_amount, o.delivery_fee, o.final_amount,
               o.platform_fee, o.platform_fee_rate,
               o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
-              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at,
+              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.delivery_address, o.delivery_address2, o.delivery_city, o.delivery_zipcode,
@@ -1922,6 +1949,7 @@ exports.createOrderPayment = asyncHandler(async (req, res) => {
     `SELECT o.id, o.status, o.final_amount, o.total_amount, o.payment_verified,
             o.payment_order_id, o.platform_fee, o.platform_discount_amount,
             o.customer_name, o.order_number, o.customer_token,
+            o.advance_status, o.advance_mode, o.advance_amount,
             COALESCE(o.daily_order_number, o.order_number) AS daily_order_number,
             c.name AS cafe_name, c.email AS cafe_email,
             c.logo_url AS cafe_logo_url, c.currency AS cafe_currency,
@@ -1941,7 +1969,15 @@ exports.createOrderPayment = asyncHandler(async (req, res) => {
     return fail(res, 'Cannot process payment for this order', 400);
   }
 
-  const amountPaise = Math.round(parseFloat(order.final_amount || order.total_amount) * 100);
+  // Takeaway advance: pay just the advance now (the order reaches the café
+  // only when this payment succeeds)
+  const isAdvance = order.advance_status === 'due' && order.advance_mode === 'online';
+  if (order.advance_status === 'due' && !isAdvance) return fail(res, 'Pay the advance by UPI to the café', 400);
+  // Advance already taken online: the rest is collected at pickup, never a
+  // second online charge for the whole bill
+  if (order.advance_status === 'paid') return fail(res, 'Advance paid — pay the rest at the counter', 409);
+  const payRupees = isAdvance ? parseFloat(order.advance_amount) : parseFloat(order.final_amount || order.total_amount);
+  const amountPaise = Math.round(payRupees * 100);
   if (amountPaise <= 0) return fail(res, 'Invalid order amount', 400);
 
   // Idempotency: if a Razorpay order already exists for this order (e.g. customer retrying
@@ -1980,8 +2016,11 @@ exports.createOrderPayment = asyncHandler(async (req, res) => {
   const routeTransfers = [];
   if (order.razorpay_route_enabled && order.razorpay_account_id) {
     const platformFee     = parseFloat(order.platform_fee || 0);
-    const platformCredit  = parseFloat(order.platform_discount_amount || 0);
-    const cafeShareRupees = Math.max(0, parseFloat(order.final_amount || 0) - platformFee + platformCredit);
+    // Advance: the café gets the advance minus DineVerse's app fee; rewards
+    // DineVerse owes are settled on the café's balance (a transfer can't be
+    // more than this payment)
+    const platformCredit  = isAdvance ? 0 : parseFloat(order.platform_discount_amount || 0);
+    const cafeShareRupees = Math.max(0, Math.min(payRupees, payRupees - platformFee + platformCredit));
     const cafeSharePaise  = Math.floor(cafeShareRupees * 100);
     // Minimum Razorpay transfer is ₹1 (100 paise); skip routing for tiny orders
     if (cafeSharePaise >= 100) {
@@ -1993,7 +2032,7 @@ exports.createOrderPayment = asyncHandler(async (req, res) => {
         notes: {
           cafe_slug:  slug,
           order_id:   id,
-          type:       'food_order_payout',
+          type:       isAdvance ? 'takeaway_advance' : 'food_order_payout',
           platform_fee_inr:    platformFee.toFixed(2),
           platform_credit_inr: platformCredit.toFixed(2),
         },
@@ -2052,6 +2091,7 @@ const settleResult = (code, order) => ({ code, httpStatus: SETTLE[code][0], mess
 
 async function settleFoodPayment({ id, slug, razorpayOrderId, paymentId, io }) {
   const payClient = await db.pool.connect();
+  let released = false;
   let updatedOrder;
   let customerPhone;
   let order;
@@ -2060,18 +2100,23 @@ async function settleFoodPayment({ id, slug, razorpayOrderId, paymentId, io }) {
     // Lock the order row — verify and webhook can race; only one settles
     const result = id
       ? await payClient.query(
-          `SELECT o.id, o.status, o.payment_order_id, o.payment_verified, o.cafe_id, o.final_amount
+          `SELECT o.id, o.status, o.payment_order_id, o.payment_verified, o.cafe_id, o.final_amount,
+                  o.advance_status, o.advance_mode, o.advance_amount, o.advance_pct, o.platform_fee
            FROM orders o JOIN cafes c ON o.cafe_id = c.id
            WHERE o.id = $1 AND c.slug = $2 FOR UPDATE OF o`,
           [id, slug])
       : await payClient.query(
-          `SELECT id, status, payment_order_id, payment_verified, cafe_id, final_amount
+          `SELECT id, status, payment_order_id, payment_verified, cafe_id, final_amount,
+                  advance_status, advance_mode, advance_amount, advance_pct, platform_fee
            FROM orders WHERE payment_order_id = $1 FOR UPDATE`,
           [razorpayOrderId]);
     if (result.rows.length === 0) { await payClient.query('ROLLBACK'); return settleResult('not_found'); }
     order = result.rows[0];
 
-    if (order.payment_verified) { await payClient.query('ROLLBACK'); return settleResult('already_paid'); }
+    if (order.payment_verified || (order.advance_mode === 'online' && order.advance_status === 'paid')) {
+      await payClient.query('ROLLBACK'); return settleResult('already_paid');
+    }
+    const isAdvance = order.advance_mode === 'online' && order.advance_status === 'due';
     if (razorpayOrderId && order.payment_order_id !== razorpayOrderId) {
       await payClient.query('ROLLBACK');
       return settleResult('order_mismatch');
@@ -2080,9 +2125,10 @@ async function settleFoodPayment({ id, slug, razorpayOrderId, paymentId, io }) {
     // revive the order — refund it.
     if (order.status === 'cancelled') {
       await payClient.query(
-        `UPDATE orders SET payment_id = $1, payment_verified = true, payment_mode = 'online', updated_at = NOW()
+        `UPDATE orders SET payment_id = $1, payment_verified = true, payment_mode = 'online', updated_at = NOW(),
+                           final_amount = CASE WHEN $3 THEN advance_amount ELSE final_amount END
          WHERE id = $2`,
-        [paymentId, order.id]
+        [paymentId, order.id, isAdvance]
       );
       await payClient.query('COMMIT');
       refundPrepaidOrder(order.id, 'Paid after cancellation');
@@ -2093,7 +2139,7 @@ async function settleFoodPayment({ id, slug, razorpayOrderId, paymentId, io }) {
     // The amount actually charged must equal the order total
     try {
       const rzpPayment = await razorpay.payments.fetch(paymentId);
-      const expectedPaise = Math.round(parseFloat(order.final_amount) * 100);
+      const expectedPaise = Math.round(parseFloat(isAdvance ? order.advance_amount : order.final_amount) * 100);
       if (rzpPayment.order_id && rzpPayment.order_id !== order.payment_order_id) {
         await payClient.query('ROLLBACK');
         return settleResult('order_mismatch');
@@ -2110,6 +2156,28 @@ async function settleFoodPayment({ id, slug, razorpayOrderId, paymentId, io }) {
       logger.warn('Could not fetch payment %s for amount check on food order %s: %s', paymentId, order.id, fetchErr.message);
       await payClient.query('ROLLBACK');
       return settleResult('unavailable');
+    }
+
+    if (isAdvance) {
+      // Advance paid: the café's share went by Route minus DineVerse's fee.
+      // Full advance = the order is paid; half leaves the rest for pickup.
+      const full = Number(order.advance_pct) === 100;
+      await payClient.query(
+        `UPDATE orders SET advance_status = 'paid', advance_paid_at = NOW(), payment_id = $1,
+                amount_paid = advance_amount, fee_online = LEAST(COALESCE(platform_fee, 0), advance_amount),
+                payment_verified = $3, paid_at = CASE WHEN $3 THEN NOW() ELSE paid_at END,
+                payment_mode = CASE WHEN $3 THEN 'online' ELSE payment_mode END,
+                updated_at = NOW()
+          WHERE id = $2`,
+        [paymentId, order.id, full]
+      );
+      if (full) await payClient.query(`UPDATE orders SET ${COMMISSION_SQL} WHERE id = $1`, [order.id]);
+      await payClient.query('COMMIT');
+      payClient.release();
+      released = true;
+      const r = await announceAdvance({ io, id: order.id, cafeId: order.cafe_id, how: 'paid online' });
+      logger.info('Takeaway advance paid online: order %s payment %s', order.id, paymentId);
+      return settleResult('paid', r.order);
     }
 
     // Mark paid. payment_mode='online' in the same transaction so commission
@@ -2134,10 +2202,10 @@ async function settleFoodPayment({ id, slug, razorpayOrderId, paymentId, io }) {
     ({ customer_phone: customerPhone, ...updatedOrder } = updated.rows[0]);
     await payClient.query('COMMIT');
   } catch (err) {
-    await payClient.query('ROLLBACK').catch(() => {});
+    if (!released) await payClient.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
-    payClient.release();
+    if (!released) payClient.release();
   }
 
   const orderId = order.id;

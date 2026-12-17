@@ -1,4 +1,4 @@
-import { Wallet, Clock, Gift, Smartphone } from 'lucide-react';
+import { Wallet, Clock, Gift, Smartphone, CreditCard } from 'lucide-react';
 import { fmtCurrency } from '../utils/formatters';
 
 // Who paid what on an order, in a word or two each, so the café never has to
@@ -20,12 +20,13 @@ export default function MoneyFlags({ order, currency }) {
     <div className="mt-1.5 flex flex-wrap gap-1" data-testid="money-flags">
       {advance > 0 && (
         <span className={`${chip} bg-emerald-50 text-emerald-700 border-emerald-200`} title={order.advance_utr ? `UPI ref ${order.advance_utr}` : undefined}>
-          <Smartphone className="w-3 h-3" />Advance {c(advance)} · UPI
+          {order.advance_mode === 'online' ? <CreditCard className="w-3 h-3" /> : <Smartphone className="w-3 h-3" />}
+          {order.advance_mode === 'online' ? 'Paid' : 'Advance'} {c(advance)} · {order.advance_mode === 'online' ? 'Online' : 'UPI'}
         </span>
       )}
       {advance > 0 && open && due > 0.004 && (
         <span className={`${chip} bg-amber-50 text-amber-800 border-amber-200`}>
-          <Clock className="w-3 h-3" />Due {c(due)}
+          <Clock className="w-3 h-3" />Collect {c(due)}
         </span>
       )}
       {dv > 0 && (
@@ -34,8 +35,8 @@ export default function MoneyFlags({ order, currency }) {
         </span>
       )}
       {fee > 0 && (
-        <span className={`${chip} bg-gray-50 text-gray-600 border-gray-200`} title="Collected from the customer for DineVerse">
-          <Wallet className="w-3 h-3" />App fee {c(fee)}
+        <span className={`${chip} bg-gray-50 text-gray-600 border-gray-200`} title={parseFloat(order.fee_online) > 0 ? 'Already kept by DineVerse from the online payment — nothing to pay' : 'Collected from the customer for DineVerse'}>
+          <Wallet className="w-3 h-3" />App fee {c(fee)}{parseFloat(order.fee_online) > 0 ? ' · taken online' : ''}
         </span>
       )}
     </div>

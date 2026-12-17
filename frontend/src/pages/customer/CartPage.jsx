@@ -243,7 +243,9 @@ export default function CartPage() {
   const platformFee = appFeeFor(growthCfg, session?.order_type, total);
   grandTotal = parseFloat((grandTotal + platformFee).toFixed(2));
   // Same rule as the server: takeaway at a café with UPI (and no online checkout)
-  const needsAdvance = session?.order_type === 'takeaway' && !cafePay?.online_payments && canUpiPay(cafePay, grandTotal);
+  // Takeaway is paid before cooking: Razorpay when the café takes online
+  // payments (order goes through the moment it succeeds), else its own UPI
+  const needsAdvance = session?.order_type === 'takeaway' && (!!cafePay?.online_payments || canUpiPay(cafePay, grandTotal));
   const advanceNow = needsAdvance ? advanceAmount(grandTotal, advancePct) : 0;
 
   const allOrders    = loadOrders(slug);

@@ -23,6 +23,7 @@ const MenuPage          = lazy(customerLoaders[0]);
 const CartPage          = lazy(customerLoaders[1]);
 const OrderConfirmation = lazy(customerLoaders[2]);
 const MyOrdersPage      = lazy(() => import('../pages/customer/MyOrdersPage'));
+const ReviewsPage       = lazy(() => import('../pages/customer/ReviewsPage'));
 
 function CitySlugRedirect() {
   const { slug } = useParams();
@@ -46,6 +47,7 @@ export default function CustomerApp() {
           <Route path="cart"         element={<CartPage />} />
           <Route path="confirmation" element={<OrderConfirmation />} />
           <Route path="my-orders"    element={<MyOrdersPage />} />
+          <Route path="reviews"      element={<ReviewsPage />} />
         </Route>
         <Route path="/restaurants/:city/:slug" element={<CitySlugRedirect />} />
 

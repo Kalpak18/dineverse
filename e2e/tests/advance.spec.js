@@ -32,7 +32,7 @@ test('takeaway: half paid to the café UPI first, then the order reaches the kit
   await page.waitForURL(/\/confirmation/);
 
   const due = page.getByTestId('advance-due');
-  await expect(due).toContainText(/Pay ₹64\.00 to .+ to send your order/);
+  await expect(due).toContainText("Pay ₹64.00 to place your order");
   await expect(page.getByText('Waiting for your payment')).toBeVisible();
   const [o] = await q('SELECT id, advance_status, advance_amount::float AS a FROM orders WHERE cafe_id = $1', [c.cafe.id]);
   expect(o).toMatchObject({ advance_status: 'due', a: 64 });
@@ -65,7 +65,7 @@ test('takeaway: half paid to the café UPI first, then the order reaches the kit
 
   const flags = owner.getByTestId('money-flags').first();
   await expect(flags).toContainText('Advance ₹64.00 · UPI');
-  await expect(flags).toContainText('Due ₹64.00');
+  await expect(flags).toContainText('Collect ₹64.00');
   await expect(flags).toContainText('App fee ₹8.00');
 
   const [after] = await q('SELECT advance_status, amount_paid::float AS paid FROM orders WHERE id = $1', [o.id]);

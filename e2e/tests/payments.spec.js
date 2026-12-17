@@ -2,7 +2,7 @@
 // replaced by a stand-in that signs payments like Razorpay would; the API
 // talks to the Razorpay stub. Everything between them is real.
 const { test, expect } = require('../fixtures');
-const { seedCafe, login, orderViaUi, advance, webhook, fakeRazorpay, rzpCalls, q, setOnlinePayments } = require('../support');
+const { seedCafe, login, orderViaUi, advance, webhook, fakeRazorpay, rzpCalls, q, api, openMenu, setOnlinePayments } = require('../support');
 
 test.beforeAll(() => setOnlinePayments(true)); // runs after the counter-only phase
 
@@ -77,4 +77,35 @@ test('a forged signature is rejected and nothing is marked paid', async ({ page 
   await pay.click();
   await expect(page.getByText(/could not be verified|verification failed|invalid/i).first()).toBeVisible();
   expect(await row(order.id)).toMatchObject({ status: 'served', payment_verified: false });
+});
+
+test('takeaway with online payments: checkout opens at once, the order reaches the café only when paid', async ({ page }, info) => {
+  test.skip(info.project.name !== 'online-phone', 'phone flow');
+  await fakeRazorpay(page);
+  const c = await seedCafe({ route: true });
+  const { token } = await login(c.cafe.email);
+  await page.goto(`/cafe/${c.slug}`);
+  await page.getByRole('button', { name: /Takeaway/ }).click();
+  await openMenu(page);
+  await page.getByRole('textbox', { name: /Search dishes/ }).fill('Cold Coffee');
+  await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
+  await page.getByRole('button', { name: /View Cart/ }).click();
+  // ₹120 + ₹8 app fee: pick Full
+  await page.getByTestId('advance-choice').getByText(/Full · ₹128\.00/).click();
+  await page.getByRole('button', { name: /^Continue to pay/ }).click();
+  await page.getByRole('button', { name: 'Yes, Place Order' }).click();
+  await page.waitForURL(/\/confirmation/);
+
+  // Checkout opened by itself for the full amount; payment placed the order
+  await expect(page.getByText('Payment successful!')).toBeVisible();
+  const opened = await page.evaluate(() => window.__rzpOpened);
+  expect(opened.amount).toBe(12800);
+  await expect(page.getByTestId('advance-paid')).toContainText('Paid ₹128.00 · Online');
+  const [o] = await q(`SELECT id, advance_status, advance_mode, payment_verified, fee_online::float AS fee_online,
+                              commission_amount::float AS fee, commission_status FROM orders WHERE cafe_id = $1`, [c.cafe.id]);
+  expect(o).toMatchObject({ advance_status: 'paid', advance_mode: 'online', payment_verified: true, fee_online: 8, fee: 0, commission_status: 'auto_deducted' });
+  const open = await api('GET', '/orders?scope=open', { token });
+  expect(open.body.orders.map((x) => x.id)).toContain(o.id);
+  const create = rzpCalls().find((x) => x.call === 'orders.create' && x.id === opened.order_id);
+  expect(create.transfers).toBe(1); // café gets ₹120, DineVerse keeps the ₹8 fee
 });

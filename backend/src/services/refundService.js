@@ -38,9 +38,12 @@ async function partialRefunded(q, orderId) {
 async function refundPrepaidOrder(orderId, reason = 'Order cancelled') {
   const claim = await db.query(
     `UPDATE orders SET refund_status = 'pending'
-     WHERE id = $1 AND payment_verified = true AND payment_id IS NOT NULL
+     WHERE id = $1 AND payment_id IS NOT NULL
+       AND (payment_verified = true OR (advance_mode = 'online' AND advance_status = 'paid'))
        AND status = 'cancelled' AND refund_status IS NULL
-     RETURNING payment_id, final_amount`,
+     RETURNING payment_id,
+               -- a half advance refunds what was paid online, not the whole bill
+               CASE WHEN payment_verified THEN final_amount ELSE advance_amount END AS final_amount`,
     [orderId]
   ).catch((err) => { logger.error('Refund claim failed for order %s: %s', orderId, err.message); return { rows: [] }; });
   if (claim.rows.length === 0) return null; // not prepaid, not cancelled, or already handled

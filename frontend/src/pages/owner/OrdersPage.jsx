@@ -87,8 +87,10 @@ function SearchInput({ value, onChange, placeholder }) {
 // cancelled). final_amount is what the order costs now.
 const owed = (o) => parseFloat(o.final_amount || o.total_amount) || 0;
 const paidInFull = (o) => !!o.payment_verified || ((parseFloat(o.amount_paid) || 0) > 0 && (parseFloat(o.amount_paid) || 0) >= owed(o) - 0.004);
+// An advance paid online goes back through Razorpay by itself — only cash is handed back
+const onlineAdvance = (o) => (o.advance_mode === 'online' && o.advance_status === 'paid' ? parseFloat(o.advance_amount) || 0 : 0);
 const refundOwed = (o) => (o.payment_verified ? 0
-  : Math.max(0, (parseFloat(o.amount_paid) || 0) - (o.status === 'cancelled' ? 0 : owed(o))));
+  : Math.max(0, (parseFloat(o.amount_paid) || 0) - (o.status === 'cancelled' ? onlineAdvance(o) : owed(o))));
 
 export default function OrdersPage() {
   const { cafe } = useAuth();

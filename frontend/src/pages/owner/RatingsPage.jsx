@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { getRatings } from '../../services/api';
+import { getRatings, replyToReview } from '../../services/api';
 import { fmtToken, fmtTime } from '../../utils/formatters';
 import toast from 'react-hot-toast';
-import { ShoppingBag, Star, Truck, Utensils } from 'lucide-react';
+import { ShoppingBag, Star, Truck, Utensils, Reply, Store } from 'lucide-react';
 
 function Stars({ value, size = 'sm' }) {
   const sizes = { sm: 'w-3.5 h-3.5', lg: 'w-6 h-6' };
@@ -12,6 +12,48 @@ function Stars({ value, size = 'sm' }) {
         <Star key={s} className={`${sizes[size]} ${s <= Math.round(value) ? 'text-yellow-400' : 'text-gray-200'}`} fill="currentColor" />
       ))}
     </span>
+  );
+}
+
+// Public reply under a review (shown on the café's reviews page)
+function ReplyBox({ r, onSaved }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(r.reply || '');
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { data } = await replyToReview(r.id, text.trim());
+      onSaved(data.rating);
+      setOpen(false);
+      toast.success(text.trim() ? 'Reply posted' : 'Reply removed');
+    } catch (e) { toast.error(e.response?.data?.message || 'Could not save reply'); }
+    finally { setSaving(false); }
+  };
+  if (!open) {
+    return r.reply ? (
+      <div className="mt-3 pl-3 border-l-2 border-gray-200">
+        <p className="text-xs font-semibold text-gray-700 flex items-center gap-1"><Store className="w-3.5 h-3.5" />Your reply</p>
+        <p className="text-sm text-gray-600 whitespace-pre-line">{r.reply}</p>
+        <button onClick={() => setOpen(true)} className="text-xs font-semibold text-brand-600 mt-1">Edit reply</button>
+      </div>
+    ) : (
+      <button onClick={() => setOpen(true)} data-testid="reply-btn" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-600">
+        <Reply className="w-3.5 h-3.5" />Reply publicly
+      </button>
+    );
+  }
+  return (
+    <div className="mt-3 space-y-2">
+      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3} autoFocus
+        data-testid="reply-text" className="input w-full text-sm" placeholder="Thank the guest or answer their point. Everyone can see this." />
+      <div className="flex gap-2 justify-end">
+        <button onClick={() => { setOpen(false); setText(r.reply || ''); }} className="btn-secondary text-xs px-3 py-1.5">Cancel</button>
+        <button onClick={save} disabled={saving || (!text.trim() && !r.reply)} data-testid="reply-save" className="btn-primary text-xs px-3 py-1.5">
+          {saving ? 'Saving…' : 'Post reply'}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -99,6 +141,7 @@ export default function RatingsPage() {
                 {r.comment && (
                   <p className="text-sm text-gray-700 mt-2 leading-relaxed">"{r.comment}"</p>
                 )}
+                <ReplyBox r={r} onSaved={(u) => setData((d) => ({ ...d, ratings: d.ratings.map((x) => (x.id === u.id ? { ...x, reply: u.reply, replied_at: u.replied_at } : x)) }))} />
               </div>
             </div>
           ))}

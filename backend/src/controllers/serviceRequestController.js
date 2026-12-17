@@ -109,7 +109,7 @@ exports.createPaidClaim = asyncHandler(async (req, res) => {
   const o = await db.query(
     `SELECT o.id, o.cafe_id, o.table_number, o.table_verified, o.order_type, o.status, o.customer_token,
             o.payment_verified, o.daily_order_number, o.customer_name,
-            o.advance_status, o.advance_amount, o.advance_pct,
+            o.advance_status, o.advance_amount, o.advance_pct, o.advance_mode,
             COALESCE(o.final_amount, o.total_amount) - o.amount_paid AS balance, c.email
      FROM orders o JOIN cafes c ON c.id = o.cafe_id
      WHERE o.id = $1 AND c.slug = $2`,
@@ -120,6 +120,7 @@ exports.createPaidClaim = asyncHandler(async (req, res) => {
   if (order.status === 'cancelled') return fail(res, 'This order was cancelled', 400);
   // Takeaway advance: the amount is the advance, not the whole bill
   const isAdvance = order.advance_status === 'due';
+  if (isAdvance && order.advance_mode === 'online') return fail(res, 'Pay the advance in the app — it is confirmed automatically', 400);
   const balance = isAdvance
     ? Math.round(parseFloat(order.advance_amount) * 100) / 100
     : Math.round(parseFloat(order.balance) * 100) / 100;
