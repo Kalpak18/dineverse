@@ -15,7 +15,7 @@ export default function DiscountLines({ order, c, small = false }) {
     <>
       {cafe > 0 && <div className={cls}><span>Discount</span><span>−{c(cafe)}</span></div>}
       {fv > 0 && <div className={cls}><span className="inline-flex items-center gap-1.5"><Gift className={small ? 'w-3.5 h-3.5' : 'w-4 h-4'} />First visit offer · DineVerse</span><span>−{c(fv)}</span></div>}
-      {sv > 0 && <div className={cls}><span className="inline-flex items-center gap-1.5"><Gift className={small ? 'w-3.5 h-3.5' : 'w-4 h-4'} />Saving · DineVerse</span><span>−{c(sv)}</span></div>}
+      {sv > 0 && <div className={cls}><span className="inline-flex items-center gap-1.5"><Gift className={small ? 'w-3.5 h-3.5' : 'w-4 h-4'} />Reward · paid by DineVerse</span><span>−{c(sv)}</span></div>}
       {cr > 0 && <div className={cls}><span className="inline-flex items-center gap-1.5"><Coins className={small ? 'w-3.5 h-3.5' : 'w-4 h-4'} />DineVerse credits</span><span>−{c(cr)}</span></div>}
     </>
   );

@@ -6,6 +6,30 @@ const { ok, fail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
 const cache = require('../utils/cache');
 const { getSetting, onlineOrderPaymentsEnabled } = require('../utils/platformSettings');
+const { cafeBalance, settleCafe } = require('../services/settlement');
+
+// What DineVerse owes the café right now (rewards it gave minus fees the café
+// holds), in paise; 0 when the café owes DineVerse instead.
+async function owedToCafePaise(q, cafeId) {
+  const b = await cafeBalance(q, cafeId);
+  return b.net < 0 ? Math.round(-b.net * 100) : 0;
+}
+
+// The credit that comes off a plan: all of it, as long as at least ₹1 is
+// still charged (Razorpay's minimum). A bigger balance is paid by UPI instead,
+// so a credit never leaves part of it unaccounted.
+const planCredit = (owedPaise, pricePaise) => (owedPaise > 0 && owedPaise <= pricePaise - 100 ? owedPaise : 0);
+
+// Plan bought with a credit: close those orders as settled by the credit
+// (inside the activation transaction)
+async function applyPlanCredit(client, payment) {
+  if (!(payment.credit_paise > 0)) return;
+  await settleCafe(client, payment.cafe_id, {
+    cutoff: payment.credit_cutoff, method: 'subscription_credit',
+    reference: payment.razorpay_order_id,
+    notes: `₹${(payment.credit_paise / 100).toFixed(2)} taken off the ${PLANS[payment.plan_type]?.label || 'plan'} price`,
+  });
+}
 
 // ─── Pricing config ───────────────────────────────────────────
 // Basic (Essential): ₹499/mo | Premium (Kitchen Pro): ₹999/mo
@@ -46,7 +70,10 @@ exports.getPlans = asyncHandler(async (req, res) => {
   const isActive = expiry && expiry > now;
   const daysLeft = expiry ? Math.ceil((expiry - now) / (1000 * 60 * 60 * 24)) : 0;
 
+  const owed = await owedToCafePaise(db, req.cafeId);
   ok(res, {
+    // DineVerse owes the café for rewards: it comes off the next plan
+    dineverse_credit_rupees: owed / 100,
     current: {
       plan_type: cafe.plan_type,
       plan_tier: cafe.plan_tier || null,
@@ -59,6 +86,7 @@ exports.getPlans = asyncHandler(async (req, res) => {
       label: p.label,
       price_paise: p.price_paise,
       price_rupees: p.price_paise / 100,
+      credit_rupees: planCredit(owed, p.price_paise) / 100,
       months: p.months,
     })),
     razorpay_key_id: process.env.RAZORPAY_KEY_ID || process.env.RAZORPAY_TEST_KEY_ID,
@@ -84,28 +112,35 @@ exports.createOrder = asyncHandler(async (req, res) => {
     [req.cafeId]
   );
 
+  // Rewards DineVerse owes the café come off the price
+  const creditCutoff = new Date();
+  const creditPaise = planCredit(await owedToCafePaise(db, req.cafeId), plan.price_paise);
+  const chargePaise = plan.price_paise - creditPaise;
+
   const rpOrder = await razorpay.orders.create({
-    amount: plan.price_paise,
+    amount: chargePaise,
     currency: 'INR',
     receipt: `dv_${req.cafeId.slice(0, 8)}_${Date.now()}`,
     notes: {
       cafe_id: req.cafeId,
       cafe_name: cafe.name,
       plan: plan_key,
+      ...(creditPaise > 0 && { dineverse_credit_inr: (creditPaise / 100).toFixed(2) }),
     },
   });
 
-  // Persist new pending payment
+  // Persist new pending payment (amount = what is actually charged)
   await db.query(
-    `INSERT INTO payments (cafe_id, razorpay_order_id, amount_paise, plan_type, status)
-     VALUES ($1, $2, $3, $4, 'pending')`,
-    [req.cafeId, rpOrder.id, plan.price_paise, plan_key]
+    `INSERT INTO payments (cafe_id, razorpay_order_id, amount_paise, plan_type, status, credit_paise, credit_cutoff)
+     VALUES ($1, $2, $3, $4, 'pending', $5, $6)`,
+    [req.cafeId, rpOrder.id, chargePaise, plan_key, creditPaise, creditPaise > 0 ? creditCutoff : null]
   );
 
   logger.info('Razorpay order created: %s for cafe %s', rpOrder.id, req.cafeId);
   ok(res, {
     order_id: rpOrder.id,
-    amount: plan.price_paise,
+    amount: chargePaise,
+    credit: creditPaise / 100,
     currency: 'INR',
     cafe_name: cafe.name,
     cafe_email: cafe.email,
@@ -192,6 +227,7 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
        WHERE id = $4`,
       [payment.plan_type, tier, base.toISOString(), req.cafeId]
     );
+    await applyPlanCredit(client, payment);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -374,6 +410,7 @@ exports.webhookHandler = asyncHandler(async (req, res) => {
        WHERE id = $4`,
       [record.plan_type, tier, base.toISOString(), record.cafe_id]
     );
+    await applyPlanCredit(client, record);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -627,7 +664,7 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
     commission_rate: rate,
     // Current model: flat app fee on app delivery/takeaway; growth fee only on
     // bills where a DineVerse offer brought the customer
-    app_fee: g.app_fee,
+    fees: g.fees,
     growth_fee_pct: g.growth_fee_pct,
 
     // ── All-time ──

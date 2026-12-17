@@ -408,6 +408,10 @@ server.listen(PORT, () => {
       const instanceId = parseInt(process.env.NODE_APP_INSTANCE ?? '0', 10);
       if (process.env.INSTANCE_ROLE !== 'worker' && instanceId === 0) {
         initReportScheduler();
+        // Takeaway orders whose advance never came: cancel, stock back
+        const { expireUnpaidAdvances } = require('./controllers/orderController');
+        setInterval(() => expireUnpaidAdvances(io).catch((e) => logger.warn('advance expiry failed: %s', e.message)),
+          parseInt(process.env.ADVANCE_SWEEP_MS, 10) || 2 * 60 * 1000).unref();
       }
     })
     .catch((err) => {

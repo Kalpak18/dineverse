@@ -1,6 +1,6 @@
 // Customer accounts: sign up with an email code, log in, forgot password by
 // email code, orders follow the account, other phones are signed out on reset,
-// old accounts verify once to get savings, and the free email plan is guarded.
+// old accounts verify once to get rewards, and the free email plan is guarded.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, api, createCafe, createMenuItem, placeOrder } = require('./helpers');
@@ -82,7 +82,7 @@ test('forgot password: same answer for unknown email, code resets and signs out 
   assert.equal((await ca('POST', '/reset-password', { body: { email, code: otp, password: 'another123' } })).status, 400);
 });
 
-test('an account made before email codes verifies once, then gets DineVerse savings', async () => {
+test('an account made before email codes verifies once, then gets DineVerse rewards', async () => {
   // Offers on: income this month (profit after running costs)
   await srv.db.query(
     `INSERT INTO payments (cafe_id, razorpay_order_id, amount_paise, plan_type, status)
@@ -96,8 +96,7 @@ test('an account made before email codes verifies once, then gets DineVerse savi
 
   let perks = await ca('GET', `/perks/${cafe.slug}`, { headers: as(token) });
   assert.equal(perks.body.perks.needs_verification, true);
-  assert.equal(perks.body.perks.first_visit, null);
-  assert.equal(perks.body.perks.saving, null);
+  assert.equal(perks.body.perks.ladder, null);
 
   assert.equal((await ca('POST', '/verify-email/send', { headers: as(token) })).status, 200);
   assert.equal((await ca('POST', '/verify-email', { headers: as(token), body: { code: '12' } })).status, 400);
@@ -108,7 +107,7 @@ test('an account made before email codes verifies once, then gets DineVerse savi
 
   perks = await ca('GET', `/perks/${cafe.slug}`, { headers: as(token) });
   assert.equal(perks.body.perks.needs_verification, false);
-  assert.ok(perks.body.perks.first_visit);
+  assert.equal(perks.body.perks.ladder.reward.key, 'first');
 });
 
 test('free email plan: once today\'s 100 are used, codes say so clearly instead of failing silently', async () => {

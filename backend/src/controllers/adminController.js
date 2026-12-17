@@ -693,6 +693,10 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
        GREATEST(COALESCE(SUM(o.commission_amount - COALESCE(o.platform_discount_amount, 0))
                 FILTER (WHERE o.commission_status = 'cash_due'), 0), 0) AS cash_commission_owed,
        COALESCE(COUNT(*)                FILTER (WHERE o.commission_status = 'cash_due'), 0) AS cash_orders_pending,
+       -- Signed: + the café owes DineVerse, − DineVerse owes the café (rewards > fees)
+       COALESCE(SUM(o.commission_amount - COALESCE(o.platform_discount_amount, 0))
+                FILTER (WHERE o.commission_status = 'cash_due'), 0) AS net_balance,
+       c.upi_id,
 
        -- Previously collected cash commissions
        COALESCE(SUM(o.commission_amount) FILTER (WHERE o.commission_status = 'collected'), 0) AS cash_commission_collected,
@@ -708,8 +712,10 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
        AND ($1::date IS NULL OR o.created_at >= $1)
        AND ($2::date IS NULL OR o.created_at <= $2 + INTERVAL '1 day')
      WHERE c.is_active = true
-     GROUP BY c.id, c.name, c.email, c.slug, c.commission_rate
+     GROUP BY c.id, c.name, c.email, c.slug, c.commission_rate, c.upi_id
      HAVING ($3::text IS NULL OR $3 = 'all'
+             OR ($3 = 'owe_cafe' AND COALESCE(SUM(o.commission_amount - COALESCE(o.platform_discount_amount, 0))
+                                          FILTER (WHERE o.commission_status = 'cash_due'), 0) < 0)
              OR ($3 = 'cash_due' AND COALESCE(SUM(o.commission_amount) FILTER (WHERE o.commission_status = 'cash_due'), 0) > 0)
              OR ($3 = 'auto_deducted' AND COALESCE(SUM(o.commission_amount) FILTER (WHERE o.commission_status = 'auto_deducted'), 0) > 0))
      ORDER BY cash_commission_owed DESC, c.name`,
@@ -730,6 +736,8 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
       commission_rate:              parseFloat(r.commission_rate),
       online_commission_collected:  parseFloat(r.online_commission_collected),
       cash_commission_owed:         parseFloat(r.cash_commission_owed),
+      net_balance:                  parseFloat(r.net_balance),
+      dineverse_owes:               Math.max(0, -parseFloat(r.net_balance)),
       cash_commission_collected:    parseFloat(r.cash_commission_collected),
       cash_orders_pending:          parseInt(r.cash_orders_pending),
       online_orders:                parseInt(r.online_orders),
@@ -748,6 +756,8 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
 exports.collectCashCommission = asyncHandler(async (req, res) => {
   const { cafe_id, from, to, payment_reference, notes } = req.body;
   if (!cafe_id) return fail(res, 'cafe_id is required');
+  // How the money moved (either way): upi | bank | razorpay
+  const method = ['upi', 'bank', 'razorpay'].includes(req.body.method) ? req.body.method : 'upi';
 
   const client = await db.pool.connect();
   try {
@@ -777,6 +787,7 @@ exports.collectCashCommission = asyncHandler(async (req, res) => {
     const credit       = ordersRes.rows.reduce((s, r) => s + parseFloat(r.platform_discount_amount || 0), 0);
     // What the café actually remits: commission minus DineVerse-funded discounts
     const totalComm    = Math.max(0, grossComm - credit);
+    const net          = Math.round((grossComm - credit) * 100) / 100; // − = DineVerse paid the café
     const now          = new Date();
 
     // Mark orders as collected
@@ -792,8 +803,8 @@ exports.collectCashCommission = asyncHandler(async (req, res) => {
       `INSERT INTO commission_settlements
          (cafe_id, period_from, period_to, orders_count, total_gmv,
           cash_commission, online_commission, total_commission,
-          status, settled_at, payment_reference, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, 0, $6, 'settled', NOW(), $7, $8)
+          status, settled_at, payment_reference, notes, net_amount, method)
+       VALUES ($1, $2, $3, $4, $5, $6, 0, $6, 'settled', NOW(), $7, $8, $9, $10)
        RETURNING *`,
       [
         cafe_id,
@@ -805,6 +816,7 @@ exports.collectCashCommission = asyncHandler(async (req, res) => {
         payment_reference || null,
         [notes, credit > 0 ? `Commission ₹${grossComm.toFixed(2)} − DineVerse offer credit ₹${credit.toFixed(2)}` : null]
           .filter(Boolean).join(' · ') || null,
+        net, method,
       ]
     );
 
@@ -819,7 +831,10 @@ exports.collectCashCommission = asyncHandler(async (req, res) => {
       settlement:      settlementRes.rows[0],
       orders_settled:  orderIds.length,
       amount_collected: parseFloat(totalComm.toFixed(2)),
-    }, `₹${totalComm.toFixed(2)} commission collected from ${orderIds.length} orders`);
+      net,
+    }, net < 0
+      ? `Recorded: DineVerse paid the café ₹${(-net).toFixed(2)} (${orderIds.length} orders)`
+      : `₹${totalComm.toFixed(2)} commission collected from ${orderIds.length} orders`);
 
   } catch (err) {
     await client.query('ROLLBACK');
@@ -857,6 +872,9 @@ exports.getGrowthStats = asyncHandler(async (req, res) => {
        COUNT(*) FILTER (WHERE first_visit_discount > 0)                                 AS first_visit_orders,
        COALESCE(SUM(instant_discount), 0)                                               AS saving_spent,
        COUNT(*) FILTER (WHERE instant_discount > 0)                                     AS saving_orders,
+       COUNT(*) FILTER (WHERE ladder_key = 'first')                                     AS ladder_first,
+       COUNT(*) FILTER (WHERE ladder_key = 'voucher')                                   AS ladder_voucher,
+       COUNT(*) FILTER (WHERE ladder_key LIKE 'stamp:%')                                AS ladder_stamp,
        COALESCE(SUM(credits_used), 0)                                                   AS credits_spent,
        COUNT(*) FILTER (WHERE customer_account_id IS NOT NULL)                          AS account_orders,
        COUNT(*)                                                                         AS all_orders
@@ -876,6 +894,8 @@ exports.getGrowthStats = asyncHandler(async (req, res) => {
       app_fees: parseFloat(m.app_fees), growth_fees: parseFloat(m.growth_fees),
       first_visit_spent: parseFloat(m.first_visit_spent), first_visit_orders: Number(m.first_visit_orders),
       saving_spent: parseFloat(m.saving_spent), saving_orders: Number(m.saving_orders),
+      ladder: { first: Number(m.ladder_first), voucher: Number(m.ladder_voucher), stamp: Number(m.ladder_stamp) },
+      pool: b.pool, from_profit: b.from_profit, reserve: b.reserve, usable: b.usable,
       // Profit-funded budget: received − running costs, share_pct % of that
       subscriptions: b.subscriptions, fees_received: b.fees, received: b.received,
       costs: b.costs, profit: b.profit, share_pct: b.share_pct, budget_left: b.left,

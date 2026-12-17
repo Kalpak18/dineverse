@@ -25,6 +25,7 @@ import { TableStatusBadge, TableConfirmButton } from '../../components/TableConf
 import ServiceRequestsPanel from '../../components/ServiceRequestsPanel';
 import FloorTools from '../../components/FloorTools';
 import { KitchenBadges } from '../../components/kds/KitchenFlags';
+import MoneyFlags from '../../components/MoneyFlags';
 import { announceNewOrder } from '../../utils/voiceAlerts';
 import UpiPayQR from '../../components/UpiPayQR';
 import { tableName } from '../../utils/tableName';
@@ -1068,6 +1069,7 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
             : <><UtensilsCrossed className="w-3.5 h-3.5 flex-shrink-0" />{order.table_number}</>}{' · '}{fmtTime(order.created_at)}
         </p>
         <div className="mt-1.5 empty:hidden"><KitchenBadges order={order} compact hideRush={canRush} /></div>
+        <MoneyFlags order={order} currency={cafe?.currency} />
         {refund > 0.004 && (
           <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-red-50 border border-red-200 px-2.5 py-1.5" role="alert">
             <span className="text-xs font-bold text-red-700">↩ Refund {fmtCurrency(refund, cafe?.currency)} to the customer</span>

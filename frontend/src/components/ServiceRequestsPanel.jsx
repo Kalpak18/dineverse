@@ -113,10 +113,13 @@ export default function ServiceRequestsPanel({ dark = false }) {
                   <p className={`text-xs ${dark ? 'text-gray-300' : 'text-gray-700'}`}>
                     UTR <span className="font-mono font-bold tracking-wide whitespace-nowrap">{r.utr}</span> · match it in your UPI app
                   </p>
+                  {r.is_advance && (
+                    <p className={`text-xs font-bold ${dark ? 'text-amber-300' : 'text-amber-700'}`}>Takeaway advance · Received sends it to the kitchen</p>
+                  )}
                 </>
               )}
               <p className={`text-xs ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
-                {TYPE[r.type]?.label} · {minsAgo(r.created_at) ? `${minsAgo(r.created_at)} min ago` : 'just now'}
+                {r.is_advance ? 'Advance by UPI' : TYPE[r.type]?.label} · {minsAgo(r.created_at) ? `${minsAgo(r.created_at)} min ago` : 'just now'}
                 {r.table_verified === false && ' · table not confirmed'}
               </p>
             </div>

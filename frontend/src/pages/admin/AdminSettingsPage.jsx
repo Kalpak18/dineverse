@@ -339,15 +339,24 @@ function PaymentsSettings({ online, remittance, onSave, saving }) {
 // ─── Growth offers: app fee, savings off the bill, budget from profit ────
 const GROWTH_FIELDS = [
   // [path, label, hint, suffix]
-  ['app_fee',                   'App fee',                    'Per app delivery/takeaway order. Dine-in pays none.', '₹'],
-  ['first_visit.percent',       'First visit discount',       'Off a customer\'s first order at each café (dine-in too)', '%'],
-  ['first_visit.max',           'First visit — max off',      '', '₹'],
-  ['first_visit.min_bill',      'First visit — minimum bill', '', '₹'],
-  ['saving.percent',            'Every-order saving',         'Off every other order by a logged-in customer', '%'],
-  ['saving.max',                'Every-order — max off',      '', '₹'],
-  ['saving.min_bill',           'Every-order — minimum bill', '', '₹'],
+  ['fees.takeaway_low',         'Takeaway fee (small bill)',  'App takeaway under the cut-off', '₹'],
+  ['fees.takeaway_high',        'Takeaway fee (big bill)',    'App takeaway from the cut-off', '₹'],
+  ['fees.takeaway_cutoff',      'Takeaway cut-off',           'Food total where the bigger fee starts', '₹'],
+  ['fees.delivery',             'Delivery fee',               'Per app delivery order', '₹'],
+  ['fees.dine_in',              'Dine-in fee',                'QR dine-in (keep 0 — nobody charges for ordering at the table)', '₹'],
+  ['keep_per_fee',              'Kept per fee',               'DineVerse keeps this from each fee; the rest fills the reward pool', '₹'],
+  ['ladder.first_amount',       'Visit 1 reward',             'Off the first DineVerse order', '₹'],
+  ['ladder.first_min',          'Visit 1 minimum bill',       '', '₹'],
+  ['ladder.unlock_amount',      'Visit 3 voucher',            'Unlocked on visit 2, used on visit 3', '₹'],
+  ['ladder.unlock_min',         'Visit 3 minimum bill',       '', '₹'],
+  ['ladder.unlock_days',        'Voucher valid for',          'Days after visit 2', 'days'],
+  ['ladder.stamp_every',        'Stamp card size',            'From visit 4: every Nth visit gets the stamp reward', 'visits'],
+  ['ladder.stamp_amount',       'Stamp reward',               '', '₹'],
+  ['ladder.stamp_min',          'Stamp reward minimum bill',  '', '₹'],
+  ['ladder.visit_min',          'Smallest bill that counts',  'A visit = a paid order of at least this, one per café per day', '₹'],
+  ['reserve',                   'Pool safety floor',          'Rewards pause while less than this would be left', '₹'],
   ['monthly_costs',             'Monthly running costs',      'Server and other fixed costs, taken out before profit', '₹'],
-  ['profit_share_pct',          'Share of profit for offers', 'Offers stop when this share of the month\'s profit is used', '%'],
+  ['profit_share_pct',          'Share of profit for rewards','Added to the pool each month', '%'],
 ];
 const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 function setPath(o, p, v) {
@@ -363,6 +372,7 @@ function GrowthSettings({ initial, onSave, saving }) {
   useEffect(() => { adminGrowthStats().then(({ data }) => setStats(data)).catch(() => {}); }, []);
   const m = stats?.month;
   const spend  = m ? m.first_visit_spent + m.saving_spent + m.credits_issued : 0;
+  const lad = m?.ladder || {};
   const toggle = (path) => setV((x) => setPath(x, path, !(getPath(x, path) !== false)));
 
   return (
@@ -374,8 +384,8 @@ function GrowthSettings({ initial, onSave, saving }) {
             {[
               ['Received', inr(m.received), `subscriptions ${inr(m.subscriptions)} + fees ${inr(m.fees_received)}`, 'text-green-400'],
               ['Profit', inr(m.profit), `after ${inr(m.costs)} running costs`, m.profit > 0 ? 'text-green-400' : 'text-red-400'],
-              ['Offer budget', inr(m.budget), m.budget > 0 ? `${m.share_pct}% of profit · ${inr(m.budget_left)} left` : 'No profit yet — offers are hidden', m.budget > 0 && m.budget_left > 0 ? 'text-white' : 'text-red-400'],
-              ['Spent on offers', inr(spend), `first visits ${inr(m.first_visit_spent)} · every order ${inr(m.saving_spent)}`, 'text-amber-400'],
+              ['Reward pool', inr(m.budget), `fees ${inr(m.pool)} + ${m.share_pct}% profit ${inr(m.from_profit)} · ${inr(m.usable)} usable`, m.usable > 0 ? 'text-white' : 'text-red-400'],
+              ['Spent on rewards', inr(spend), `visit 1 ×${lad.first || 0} · voucher ×${lad.voucher || 0} · stamp ×${lad.stamp || 0}`, 'text-amber-400'],
               ['Customers', String(stats.accounts), `${stats.new_accounts} new · ${m.account_orders}/${m.all_orders} orders logged in`, 'text-white'],
             ].map(([k, big, small, tone]) => (
               <div key={k} className="bg-gray-800 rounded-xl p-3">
@@ -389,7 +399,7 @@ function GrowthSettings({ initial, onSave, saving }) {
       )}
 
       <div className="flex flex-wrap gap-3">
-        {[['first_visit.enabled', 'First visit offer'], ['saving.enabled', 'Every-order saving']].map(([path, label]) => {
+        {[['ladder.enabled', 'Reward ladder']].map(([path, label]) => {
           const on = getPath(v, path) !== false;
           return (
             <button key={path} type="button" role="switch" aria-checked={on} onClick={() => toggle(path)}
@@ -413,7 +423,7 @@ function GrowthSettings({ initial, onSave, saving }) {
         ))}
       </div>
       <p className="text-xs text-gray-500">
-        Savings come straight off the customer's bill. Cafés pay nothing for them: DineVerse pays the café back on its monthly fee bill, only from profit.
+        Rewards come straight off the customer's bill. Cafés pay nothing for them: DineVerse pays the café back (netted against the fees the café holds, then UPI or plan credit). Paid only from the pool: fees above the kept share + the profit share.
       </p>
       <button onClick={() => onSave(v)} disabled={saving}
         className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium rounded-lg disabled:opacity-50">

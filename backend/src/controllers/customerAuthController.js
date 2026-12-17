@@ -204,17 +204,18 @@ exports.myOrders = asyncHandler(async (req, res) => {
   return ok(res, { orders: r.rows });
 });
 
-// What this customer gets at a café right now: first-visit offer, credits
+// What this customer gets at a café right now: their reward-ladder step
+// (and progress), plus any old credits
 exports.perks = asyncHandler(async (req, res) => {
   const { rows: [cafe] } = await db.query('SELECT id FROM cafes WHERE slug = $1', [req.params.slug]);
   if (!cafe) return fail(res, 'Café not found', 404);
   const s = await growth.settings();
   const p = await growth.perksFor(db, s, { cafeId: cafe.id, account: req.customer, phone: req.query.phone });
-  // Savings are paid from profit: none left this month, none offered
-  if (!(await growth.budgetAllows(db, s, 1))) { p.first_visit = null; p.saving = null; }
+  // Rewards are paid from the offer pool: pool too low, none offered now
+  if (p.ladder?.reward && !(await growth.budgetAllows(db, s, p.ladder.reward.amount))) p.ladder.reward = null;
   return ok(res, { perks: {
-    first_visit: p.first_visit, saving: p.saving, credits: p.credits, max_use_pct: s.cashback.max_use_pct,
-    // Savings wait for a verified email; tell the cart so it can ask
+    ladder: p.ladder, credits: p.credits, max_use_pct: s.cashback.max_use_pct,
+    // Rewards wait for a verified email; tell the cart so it can ask
     needs_verification: !req.customer.email_verified_at,
   } });
 });

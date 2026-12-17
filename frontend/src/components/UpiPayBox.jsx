@@ -11,14 +11,15 @@ import { useT } from '../i18n';
 // Customer: pay the café straight by UPI for the exact balance, then "I've
 // paid" with the 12-digit UPI reference. The order is only marked paid when
 // the cashier confirms the money arrived; this box shows that live.
-export default function UpiPayBox({ slug, cafe, order }) {
+// advance: the takeaway advance (amount given) — no "or pay at the counter"
+export default function UpiPayBox({ slug, cafe, order, amount: fixedAmount = null, advance = false }) {
   const { t } = useT();
-  const due = Math.max(0, Math.round(((parseFloat(order.final_amount || order.total_amount) || 0)
+  const due = fixedAmount != null ? Math.round(fixedAmount * 100) / 100 : Math.max(0, Math.round(((parseFloat(order.final_amount || order.total_amount) || 0)
     - (parseFloat(order.amount_paid) || 0)) * 100) / 100);
   const amount = fmtCurrency(due, cafe?.currency);
   const link = useMemo(() => (canUpiPay(cafe, due)
-    ? upiLink({ vpa: cafe.upi_id, payee: cafe.name, amount: due, note: `Order ${order.daily_order_number || ''}`.trim() })
-    : null), [cafe, due, order.daily_order_number]);
+    ? upiLink({ vpa: cafe.upi_id, payee: cafe.name, amount: due, note: `${advance ? 'Advance ' : ''}Order ${order.daily_order_number || ''}`.trim() })
+    : null), [cafe, due, order.daily_order_number, advance]);
 
   const storeKey = `dv_upi_claim_${order.id}`;
   const [state, setState] = useState(() => {
@@ -113,7 +114,7 @@ export default function UpiPayBox({ slug, cafe, order }) {
               </div>
             </form>
           )}
-          <p className="text-[11px] text-center text-gray-500">{t('upi.orCounter')}</p>
+          {!advance && <p className="text-[11px] text-center text-gray-500">{t('upi.orCounter')}</p>}
         </>
       )}
     </div>

@@ -639,6 +639,7 @@ export default function OrderConfirmation() {
           const statusText = stage === 'on_way' ? 'On the way'
             : stage === 'delivered' && order.status !== 'paid' ? 'Delivered'
             : stage === 'ready' ? (order.driver_name ? 'Packed · rider coming' : 'Packed')
+            : order.advance_status === 'due' && order.status === 'pending' ? 'Waiting for your payment'
             : t(`status.${STATUS_LABELS[displayStatus] ? displayStatus : 'pending'}`);
           const isPending    = order.status === 'pending';
           const isAccepted   = ['confirmed', 'preparing', 'ready', 'served'].includes(order.status);
@@ -914,6 +915,34 @@ export default function OrderConfirmation() {
                             : <><Lock className="w-4 h-4" />Cannot cancel — order is being prepared</>)
                         : 'Cancel Order'}
                   </button>
+                )}
+
+                {/* Takeaway advance: pay the café's UPI first — the kitchen only sees the order then */}
+                {order.advance_status === 'due' && order.status !== 'cancelled' && (
+                  <div className="rounded-xl border-2 border-brand-500 bg-brand-50 p-3 space-y-2" data-testid="advance-due">
+                    <p className="text-sm font-bold text-gray-900">
+                      Pay {c(order.advance_amount)} to {cafeInfo?.name || 'the café'} to send your order
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      {Number(order.advance_pct) === 100 ? 'Full payment.' : `Half now, ${c(Math.max(0, parseFloat(order.final_amount) - parseFloat(order.advance_amount)))} at pickup.`}
+                      {' '}The kitchen starts when the café sees it. Unpaid orders are cancelled after 20 minutes.
+                    </p>
+                    {canUpiPay(cafeInfo, parseFloat(order.advance_amount)) && (
+                      <UpiPayBox slug={slug} cafe={cafeInfo} order={order} amount={parseFloat(order.advance_amount)} advance />
+                    )}
+                  </div>
+                )}
+                {order.advance_status === 'paid' && order.status !== 'cancelled' && (
+                  <div className="flex flex-wrap gap-1.5" data-testid="advance-paid">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-green-50 text-green-700 border border-green-200">
+                      <Check className="w-3.5 h-3.5" />Paid {c(order.advance_amount)} · UPI to {cafeInfo?.name || 'café'}
+                    </span>
+                    {parseFloat(order.final_amount) - parseFloat(order.amount_paid || 0) > 0.004 && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                        Due {c(parseFloat(order.final_amount) - parseFloat(order.amount_paid || 0))} at pickup
+                      </span>
+                    )}
+                  </div>
                 )}
 
                 {/* Paid online, waiting for staff to close the order */}

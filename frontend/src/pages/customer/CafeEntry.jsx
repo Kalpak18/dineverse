@@ -554,16 +554,15 @@ export default function CafeEntry() {
         </div>
 
         {/* DineVerse offer — why a guest should make a free account */}
-        {!getCustomer() && (cafe?.growth?.first_visit || cafe?.growth?.saving) && (
+        {!getCustomer() && cafe?.growth?.ladder && (
           <Link to={`/account?from=${slug}&mode=signup`}
             className="mb-3 flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3">
             <span className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><Gift className="w-5 h-5" /></span>
             <span className="flex-1 min-w-0 text-sm text-green-800">
-              {cafe.growth.first_visit
-                ? <><b>{cafe.growth.first_visit.percent}% off your first visit</b> here with a free DineVerse account</>
-                : <><b>{cafe.growth.saving.percent}% off every order</b> with a free DineVerse account</>}
-              {cafe.growth.first_visit && cafe.growth.saving
-                ? <span className="block text-xs text-green-700">then {cafe.growth.saving.percent}% off every order, taken off your bill</span> : null}
+              <b>{fmtCurrency(cafe.growth.ladder.first_amount, cafe?.currency)} off your first order</b> with a free DineVerse account
+              <span className="block text-xs text-green-700">
+                then {fmtCurrency(cafe.growth.ladder.unlock_amount, cafe?.currency)} off your 3rd visit and every {cafe.growth.ladder.stamp_every}th visit, at any DineVerse café
+              </span>
             </span>
             <span className="text-sm font-bold text-green-700 flex-shrink-0">Sign up →</span>
           </Link>

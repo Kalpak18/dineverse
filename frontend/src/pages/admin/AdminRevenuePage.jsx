@@ -52,6 +52,27 @@ export default function AdminRevenuePage() {
     }
   };
 
+  // DineVerse owes the café (rewards > fees it holds): pay it by UPI, then record it
+  const handlePayCafe = async (cafe) => {
+    const reference = window.prompt(
+      `Pay "${cafe.name}" ₹${fmt(cafe.dineverse_owes)} for rewards DineVerse gave its customers.\n\n` +
+      `${cafe.upi_id ? `Their UPI ID: ${cafe.upi_id}\n\n` : ''}` +
+      'After sending it, enter the UPI / bank reference (UTR):'
+    );
+    if (reference === null) return;
+    if (!reference.trim()) { toast.error('Enter the UPI / bank reference so the café can match it'); return; }
+    setCollecting(cafe.id);
+    try {
+      const res = await adminCollectCommission({ cafe_id: cafe.id, payment_reference: reference.trim(), method: 'upi' });
+      toast.success(res.data.message || 'Payment to café recorded');
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to record payment');
+    } finally {
+      setCollecting(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -137,7 +158,7 @@ export default function AdminRevenuePage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-800">
-                      {['Café', 'Rate', 'GMV', 'Online (auto)', 'Cash due', 'Collected', ''].map((h) => (
+                      {['Café', 'Rate', 'GMV', 'Online (auto)', 'Café owes', 'We owe', 'Collected', ''].map((h) => (
                         <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide">{h}</th>
                       ))}
                     </tr>
@@ -159,6 +180,13 @@ export default function AdminRevenuePage() {
                             <span className="text-gray-600">—</span>
                           )}
                         </td>
+                        <td className="px-4 py-3">
+                          {c.dineverse_owes > 0 ? (
+                            <span className="text-purple-400 font-semibold">₹{fmt(c.dineverse_owes)}</span>
+                          ) : (
+                            <span className="text-gray-600">—</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-green-400">
                           {c.cash_commission_collected > 0 ? `₹${fmt(c.cash_commission_collected)}` : <span className="text-gray-600">—</span>}
                         </td>
@@ -169,6 +197,14 @@ export default function AdminRevenuePage() {
                               disabled={collecting === c.id}
                               className="bg-green-700 hover:bg-green-600 disabled:opacity-50 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
                               {collecting === c.id ? 'Processing…' : 'Mark Collected'}
+                            </button>
+                          )}
+                          {c.dineverse_owes > 0 && (
+                            <button
+                              onClick={() => handlePayCafe(c)}
+                              disabled={collecting === c.id}
+                              className="bg-purple-700 hover:bg-purple-600 disabled:opacity-50 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
+                              {collecting === c.id ? 'Processing…' : 'Paid café'}
                             </button>
                           )}
                         </td>
@@ -191,7 +227,7 @@ export default function AdminRevenuePage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-800">
-                      {['Café', 'Orders', 'GMV', 'Commission', 'Reference', 'Date'].map((h) => (
+                      {['Café', 'Orders', 'GMV', 'Money', 'How', 'Reference', 'Date'].map((h) => (
                         <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide">{h}</th>
                       ))}
                     </tr>
@@ -205,7 +241,14 @@ export default function AdminRevenuePage() {
                         </td>
                         <td className="px-4 py-3 text-gray-400">{s.orders_count}</td>
                         <td className="px-4 py-3 text-gray-300">₹{fmt(s.total_gmv)}</td>
-                        <td className="px-4 py-3 text-green-400 font-semibold">₹{fmt(s.total_commission)}</td>
+                        <td className="px-4 py-3 font-semibold">
+                          {s.net_amount != null && parseFloat(s.net_amount) < 0
+                            ? <span className="text-purple-400">₹{fmt(-parseFloat(s.net_amount))} to café</span>
+                            : <span className="text-green-400">₹{fmt(s.total_commission)} from café</span>}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-gray-400">
+                          {{ upi: 'UPI', bank: 'Bank', razorpay: 'Razorpay', subscription_credit: 'Plan credit' }[s.method] || '—'}
+                        </td>
                         <td className="px-4 py-3 text-xs text-gray-500 font-mono">{s.payment_reference || '—'}</td>
                         <td className="px-4 py-3 text-gray-400 text-xs">
                           {new Date(s.settled_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}

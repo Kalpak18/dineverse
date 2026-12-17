@@ -4,7 +4,8 @@ import { io } from 'socket.io-client';
 import SOCKET_URL from '../../utils/socketUrl';
 import { useCart } from '../../context/CartContext';
 import { placeOrder, getCafeBySlug, getDeliveryQuote, previewOffer, validateCoupon, getCafeTables, getUpsellSuggestions, getPublicOffers, customerPerks } from '../../services/api';
-import { computePerks, appFeeFor } from '../../utils/growthPerks';
+import { computePerks, appFeeFor, ladderLine, advanceAmount } from '../../utils/growthPerks';
+import { canUpiPay } from '../../utils/upiPay';
 import { getApiError } from '../../utils/apiError';
 import { upsertOrder, loadOrders } from '../../utils/cafeOrderStorage';
 import { fmtCurrency } from '../../utils/formatters';
@@ -156,11 +157,17 @@ export default function CartPage() {
   // credits). Fresh from the
   // café payload (admin can change them); perks only for logged-in customers.
   const [growthCfg, setGrowthCfg] = useState(() => session?.growth || null);
+  const [cafePay, setCafePay] = useState(null); // { upi_id, currency, name, online_payments }
   const [perks, setPerks] = useState(null);
   const [useCredits, setUseCredits] = useState(true);
+  // Takeaway advance: 50% or full, paid to the café's UPI before cooking
+  const [advancePct, setAdvancePct] = useState(50);
   useEffect(() => {
     if (!slug) return;
-    getCafeBySlug(slug).then(({ data }) => setGrowthCfg(data.cafe?.growth || null)).catch(() => {});
+    getCafeBySlug(slug).then(({ data }) => {
+      setGrowthCfg(data.cafe?.growth || null);
+      setCafePay(data.cafe || null);
+    }).catch(() => {});
     if (account) {
       customerPerks(slug, details.customer_phone || undefined)
         .then(({ data }) => setPerks(data.perks))
@@ -211,7 +218,8 @@ export default function CartPage() {
   const offerAmt = offerPreview?.applied ? Math.min(total, Math.max(0, parseFloat(offerPreview.discount_amount || 0))) : 0;
   // DineVerse-paid perks come after the café's own offer (same order as the server)
   const dv = computePerks(perks, Math.max(0, total - offerAmt), useCredits);
-  const discountAmt = offerAmt + dv.firstVisit + dv.saving + dv.credits;
+  const discountAmt = offerAmt + dv.reward + dv.credits;
+  const reward = perks?.ladder?.reward || null;
 
   if (hasGst) {
     if (taxInclusive) {
@@ -232,8 +240,11 @@ export default function CartPage() {
   }
 
   // App fee — flat, shown openly, only on app delivery/takeaway
-  const platformFee = appFeeFor(growthCfg, session?.order_type);
+  const platformFee = appFeeFor(growthCfg, session?.order_type, total);
   grandTotal = parseFloat((grandTotal + platformFee).toFixed(2));
+  // Same rule as the server: takeaway at a café with UPI (and no online checkout)
+  const needsAdvance = session?.order_type === 'takeaway' && !cafePay?.online_payments && canUpiPay(cafePay, grandTotal);
+  const advanceNow = needsAdvance ? advanceAmount(grandTotal, advancePct) : 0;
 
   const allOrders    = loadOrders(slug);
   const activeOrders = allOrders.filter((o) => !['paid', 'cancelled'].includes(o.status));
@@ -526,6 +537,7 @@ export default function CartPage() {
       // Customer is never charged a different amount than what they tapped.
       client_quoted_total: grandTotal,
       use_credits:        dv.credits > 0 || undefined,
+      ...(needsAdvance && { advance_pct: advancePct }),
       coupon_code: couponApplied ? couponInput.trim() : null,
       // Scanned table QR → server confirms the table; without it the order is
       // held for staff to confirm (never lands on another table's bill)
@@ -735,36 +747,34 @@ export default function CartPage() {
         </button>
       </div>
 
-      {/* DineVerse offers — the reason to order through the app, dine-in too */}
-      {!account && (growthCfg?.first_visit || growthCfg?.saving) && (
+      {/* DineVerse rewards — the reason to order through the app, dine-in too */}
+      {!account && growthCfg?.ladder && (
         <button type="button" onClick={() => navigate(`/account?from=${slug}&mode=signup`)}
           className="mx-4 mt-4 w-[calc(100%-2rem)] text-left rounded-xl border border-green-200 bg-green-50 p-3.5 flex items-center gap-3">
           <span className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><Gift className="w-5 h-5" /></span>
           <span className="flex-1 min-w-0">
-            <span className="block font-bold text-green-800 text-sm">
-              {growthCfg.first_visit
-                ? `Get ${growthCfg.first_visit.percent}% off your first visit here`
-                : `Get ${growthCfg.saving.percent}% off every order`}
-            </span>
+            <span className="block font-bold text-green-800 text-sm">{c(growthCfg.ladder.first_amount)} off your first order</span>
             <span className="block text-xs text-green-700 mt-0.5">
-              {[
-                growthCfg.first_visit && `Up to ${c(growthCfg.first_visit.max)} off${growthCfg.first_visit.min_bill > 0 ? ` on bills over ${c(growthCfg.first_visit.min_bill)}` : ''}`,
-                growthCfg.saving && `then ${growthCfg.saving.percent}% off every order`,
-              ].filter(Boolean).join(' · ')}. Taken off your bill. Free account, 30 seconds.
+              Then {c(growthCfg.ladder.unlock_amount)} off your 3rd visit and every {growthCfg.ladder.stamp_every}th visit after. Taken off your bill. Free account.
             </span>
           </span>
           <span className="text-green-700 font-bold text-sm flex-shrink-0">Sign up →</span>
         </button>
       )}
-      {account && perks?.first_visit && dv.firstVisit === 0 && Math.max(0, total - offerAmt) < perks.first_visit.min_bill && (
-        <p className="mx-4 mt-4 rounded-xl border border-green-200 bg-green-50 px-3.5 py-3 text-sm text-green-800">
-          <Gift className="w-4 h-4 inline-block align-[-3px] mr-1.5" />Add {c(perks.first_visit.min_bill - Math.max(0, total - offerAmt))} more to get <b>{perks.first_visit.percent}% off</b> your first visit here
+      {account && reward && dv.reward === 0 && Math.max(0, total - offerAmt) < reward.min_bill && (
+        <p className="mx-4 mt-4 rounded-xl border border-green-200 bg-green-50 px-3.5 py-3 text-sm text-green-800" data-testid="reward-nudge">
+          <Gift className="w-4 h-4 inline-block align-[-3px] mr-1.5" />Add {c(reward.min_bill - Math.max(0, total - offerAmt))} more to get <b>{c(reward.amount)} off</b>
         </p>
       )}
-      {account && perks?.needs_verification && (growthCfg?.first_visit || growthCfg?.saving) && (
+      {account && !reward && ladderLine(perks?.ladder) && (
+        <p className="mx-4 mt-4 rounded-xl border border-gray-200 bg-white px-3.5 py-3 text-sm text-gray-700" data-testid="reward-progress">
+          <Gift className="w-4 h-4 inline-block align-[-3px] mr-1.5 text-green-600" />{ladderLine(perks.ladder)}
+        </p>
+      )}
+      {account && perks?.needs_verification && growthCfg?.ladder && (
         <button type="button" onClick={() => navigate(`/account?from=${slug}`)}
           className="mx-4 mt-4 w-[calc(100%-2rem)] text-left rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
-          <Gift className="w-4 h-4 inline-block align-[-3px] mr-1.5" />Verify your email to get <b>{growthCfg.first_visit ? `${growthCfg.first_visit.percent}% off your first visit` : `${growthCfg.saving.percent}% off`}</b> here →
+          <Gift className="w-4 h-4 inline-block align-[-3px] mr-1.5" />Verify your email to get <b>{c(growthCfg.ladder.first_amount)} off</b> →
         </button>
       )}
       {account && perks?.credits > 0 && (
@@ -1060,19 +1070,11 @@ export default function CartPage() {
             </div>
           )}
 
-          {dv.firstVisit > 0 && (
-            <div className="flex justify-between text-green-600 font-medium">
-              <span className="flex items-center gap-1"><Gift className="w-4 h-4" />First visit {perks.first_visit.percent}% off
-                <span className="text-[10px] bg-green-50 text-green-700 rounded px-1">DineVerse</span></span>
-              <span>-{c(dv.firstVisit)}</span>
-            </div>
-          )}
-
-          {dv.saving > 0 && (
-            <div className="flex justify-between text-green-600 font-medium">
-              <span className="flex items-center gap-1"><Gift className="w-4 h-4" />{perks.saving.percent}% off
-                <span className="text-[10px] bg-green-50 text-green-700 rounded px-1">DineVerse</span></span>
-              <span>-{c(dv.saving)}</span>
+          {dv.reward > 0 && (
+            <div className="flex justify-between text-green-600 font-medium" data-testid="reward-line">
+              <span className="flex items-center gap-1"><Gift className="w-4 h-4" />Reward
+                <span className="text-[10px] bg-green-50 text-green-700 rounded px-1">Paid by DineVerse</span></span>
+              <span>-{c(dv.reward)}</span>
             </div>
           )}
 
@@ -1116,6 +1118,29 @@ export default function CartPage() {
           </div>
         </div>
       </div>
+
+      {/* Takeaway: pay part or all now, straight to the café, so the kitchen
+          only cooks orders that will be collected */}
+      {needsAdvance && (
+        <fieldset className="mx-4 mt-3 bg-white border border-gray-200 rounded-xl p-4" data-testid="advance-choice">
+          <legend className="sr-only">Pay now</legend>
+          <p className="text-sm font-semibold text-gray-800">Pay now to {cafePay?.name || 'the café'} (UPI)</p>
+          <p className="text-xs text-gray-500 mt-0.5 mb-3">The kitchen starts when your payment arrives.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {[50, 100].map((pct) => {
+              const amt = advanceAmount(grandTotal, pct);
+              const on = advancePct === pct;
+              return (
+                <label key={pct} className={`min-h-[56px] rounded-xl border-2 px-3 py-2 cursor-pointer flex flex-col justify-center ${on ? 'border-brand-500 bg-brand-50' : 'border-gray-200'}`}>
+                  <input type="radio" name="advance" value={pct} checked={on} onChange={() => setAdvancePct(pct)} className="sr-only" />
+                  <span className="text-sm font-bold text-gray-900">{pct === 100 ? 'Full' : 'Half'} · {c(amt)}</span>
+                  <span className="text-[11px] text-gray-500">{pct === 100 ? 'Nothing at pickup' : `${c(Math.max(0, grandTotal - amt))} at pickup`}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
 
       <div className="mx-4 mt-3 bg-white border border-gray-200 rounded-xl p-4">
         <p className="text-sm font-semibold text-gray-700 mb-2.5">{t('cart.addTip')}</p>
@@ -1206,9 +1231,9 @@ export default function CartPage() {
             title={!cafeOpen ? 'This café is currently closed' : undefined}
           >
             <span>
-              {offline ? 'No internet — waiting…' : loading ? 'Sending…' : t('cart.placeOrder')}
+              {offline ? 'No internet — waiting…' : loading ? 'Sending…' : needsAdvance ? 'Continue to pay' : t('cart.placeOrder')}
             </span>
-            <span>{c(grandTotal)}</span>
+            <span>{c(needsAdvance ? advanceNow : grandTotal)}</span>
           </button>
         </div>
       </div>

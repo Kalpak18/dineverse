@@ -56,19 +56,19 @@ test('counter payments leave the platform fee due; owner sees it and how to pay'
   const cafe = await createCafe(srv.db);
   const item = await createMenuItem(srv.db, cafe.id, 'Thali', 200);
   const { token } = await login(srv.base, cafe.email);
-  // App takeaway orders carry the ₹5 app fee (dine-in carries none)
+  // App takeaway orders carry the app fee: ₹8 under ₹299 (dine-in carries none)
   await paidCashOrder(cafe, item, token, { order_type: 'takeaway' });
   await paidCashOrder(cafe, item, token, { order_type: 'takeaway' });
 
   const rows = (await srv.db.query('SELECT commission_status, commission_amount::float AS c FROM orders WHERE cafe_id = $1', [cafe.id])).rows;
-  assert.deepEqual(rows.map((r) => [r.commission_status, r.c]), [['cash_due', 5], ['cash_due', 5]]); // ₹5 app fee each
+  assert.deepEqual(rows.map((r) => [r.commission_status, r.c]), [['cash_due', 8], ['cash_due', 8]]); // ₹8 app fee each
 
   await api(srv.base, 'PUT', '/admin/settings/remittance', {
     token: adminToken(), body: { value: { upi_id: 'dineverse@okaxis', payee_name: 'DineVerse' } },
   });
   const summary = await api(srv.base, 'GET', '/payments/commission', { token });
   assert.equal(summary.status, 200);
-  assert.equal(summary.body.cash_commission_owed, 10);
+  assert.equal(summary.body.cash_commission_owed, 16);
   assert.equal(summary.body.commission_rate, 2);
   assert.equal(summary.body.remit.details.upi_id, 'dineverse@okaxis');
 });
@@ -82,23 +82,25 @@ test('owner reports a UPI payment; admin confirms it with the reference', async 
   // One order used a ₹4 DineVerse-funded discount: DineVerse owes that back
   await srv.db.query(`UPDATE orders SET platform_discount_amount = 4 WHERE id = (SELECT id FROM orders WHERE cafe_id = $1 LIMIT 1)`, [cafe.id]);
 
-  const bad = await api(srv.base, 'POST', '/payments/commission/notify', { token, body: { amount: 6, reference: '' } });
+  const bad = await api(srv.base, 'POST', '/payments/commission/notify', { token, body: { amount: 20, reference: '' } });
   assert.equal(bad.status, 400);
-  const told = await api(srv.base, 'POST', '/payments/commission/notify', { token, body: { amount: 6, reference: 'UTR123456', method: 'upi' } });
+  const told = await api(srv.base, 'POST', '/payments/commission/notify', { token, body: { amount: 20, reference: 'UTR123456', method: 'upi' } });
   assert.equal(told.status, 201);
   const ticket = (await srv.db.query('SELECT subject, message FROM support_tickets WHERE cafe_id = $1', [cafe.id])).rows[0];
-  assert.match(ticket.subject, /Platform fee paid: ₹6\.00/);
+  assert.match(ticket.subject, /Platform fee paid: ₹20\.00/);
   assert.match(ticket.message, /UTR123456/);
-  assert.match(ticket.message, /Outstanding when reported: ₹6\.00/); // 2 × ₹5 fee − ₹4 credit
+  assert.match(ticket.message, /Outstanding when reported: ₹20\.00/); // 2 × ₹12 fee (₹299+) − ₹4 credit
 
   const report = await api(srv.base, 'GET', '/admin/commission', { token: adminToken() });
-  assert.equal(report.body.cafes.find((c) => c.id === cafe.id).cash_commission_owed, 6);
+  assert.equal(report.body.cafes.find((c) => c.id === cafe.id).cash_commission_owed, 20);
 
   const collect = await api(srv.base, 'POST', '/admin/commission/collect', {
     token: adminToken(), body: { cafe_id: cafe.id, payment_reference: 'UTR123456' },
   });
   assert.equal(collect.status, 200);
-  assert.equal(collect.body.amount_collected, 6);
+  assert.equal(collect.body.amount_collected, 20);
+  assert.equal(collect.body.settlement.method, 'upi');
+  assert.equal(Number(collect.body.settlement.net_amount), 20);
   assert.equal(collect.body.settlement.payment_reference, 'UTR123456');
   const after = await api(srv.base, 'GET', '/payments/commission', { token });
   assert.equal(after.body.cash_commission_owed, 0);

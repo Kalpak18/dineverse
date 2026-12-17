@@ -16,7 +16,7 @@ test('customer is asked to pay at the counter, never online', async ({ page }) =
 test('café remits the platform fee by UPI and the admin confirms it', async ({ page }) => {
   const c = await seedCafe();
   const { token } = await login(c.cafe.email);
-  const order = await orderViaUi(page, c, { items: ['Chicken Biryani'], type: 'takeaway' }); // app takeaway: ₹280 + ₹5 app fee
+  const order = await orderViaUi(page, c, { items: ['Chicken Biryani'], type: 'takeaway' }); // app takeaway: ₹280 + ₹8 app fee (under ₹299)
   await advance(token, order.id, 'served');
   expect((await api('PATCH', `/orders/${order.id}/status`, { token, body: { status: 'paid', payment_mode: 'upi' } })).status).toBe(200);
   expect((await q('SELECT commission_status FROM orders WHERE id = $1', [order.id]))[0].commission_status).toBe('cash_due');
@@ -27,11 +27,11 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/billing');
-  await expect(page.getByText('₹5.00 platform fee to remit')).toBeVisible();
-  const upi = page.getByRole('link', { name: /Pay ₹5\.00 with any UPI app/ });
+  await expect(page.getByText('₹8.00 platform fee to remit')).toBeVisible();
+  const upi = page.getByRole('link', { name: /Pay ₹8\.00 with any UPI app/ });
   const href = await upi.getAttribute('href');
   expect(href).toMatch(/^upi:\/\/pay\?/);
-  expect(new URLSearchParams(href.split('?')[1]).get('am')).toBe('5.00');
+  expect(new URLSearchParams(href.split('?')[1]).get('am')).toBe('8.00');
   expect(new URLSearchParams(href.split('?')[1]).get('pa')).toBe('dineverse@okaxis');
   // Razorpay is configured in the test API, so card/netbanking is offered as a second option
   await expect(page.getByRole('button', { name: /by card \/ netbanking/ })).toBeVisible();
@@ -41,11 +41,11 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
   await page.getByRole('button', { name: 'Send to DineVerse' }).click();
   await expect(page.getByText('Thanks! We will confirm your payment shortly.')).toBeVisible();
   const [ticket] = await q('SELECT subject, message FROM support_tickets WHERE cafe_id = $1', [c.cafe.id]);
-  expect(ticket.subject).toContain('₹5.00');
+  expect(ticket.subject).toContain('₹8.00');
   expect(ticket.message).toContain('UTR998877');
 
   const collect = await api('POST', '/admin/commission/collect', { token: adminToken(), body: { cafe_id: c.cafe.id, payment_reference: 'UTR998877' } });
-  expect(collect.body.amount_collected).toBe(5);
+  expect(collect.body.amount_collected).toBe(8);
   await page.reload();
   await expect(page.getByText('All platform fees remitted')).toBeVisible();
 });

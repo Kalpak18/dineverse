@@ -91,7 +91,7 @@ export default function BillingPage() {
   );
 
   const rate              = parseFloat(data.commission_rate ?? 2);
-  const appFee            = parseFloat(data.app_fee ?? 5);
+  const fees              = data.fees || { takeaway_low: 8, takeaway_high: 12, takeaway_cutoff: 299, delivery: 12 };
   const growthPct         = parseFloat(data.growth_fee_pct ?? 0);
   const cashOwed          = parseFloat(data.cash_commission_owed || 0);     // net after discount credit (clamped at 0)
   const cashGross         = parseFloat(data.cash_commission_gross || 0);    // before credit
@@ -120,7 +120,7 @@ export default function BillingPage() {
           {/* Rate badge */}
           <div className="flex-shrink-0 bg-white/10 border border-white/20 rounded-2xl px-4 py-3 text-center min-w-[80px]">
             <p className="text-xs text-gray-300 font-semibold uppercase tracking-wide">App fee</p>
-            <p className="text-3xl font-black leading-none mt-0.5">₹{appFee}</p>
+            <p className="text-2xl font-black leading-none mt-0.5">₹{fees.takeaway_low}–{fees.takeaway_high}</p>
             <p className="text-xs text-gray-400 mt-0.5">app takeaway/delivery</p>
           </div>
         </div>
@@ -143,7 +143,7 @@ export default function BillingPage() {
 
         {/* Key message */}
         <p className="text-xs text-gray-400 text-center border-t border-white/10 pt-3">
-          Dine-in has <strong className="text-white">no DineVerse fee</strong>. App takeaway/delivery customers pay a ₹{appFee} app fee. Your prices are never touched.
+          Dine-in has <strong className="text-white">no DineVerse fee</strong>. App takeaway customers pay ₹{fees.takeaway_low} (₹{fees.takeaway_high} from ₹{fees.takeaway_cutoff}), delivery ₹{fees.delivery}. Your prices are never touched.
         </p>
       </div>
 
@@ -157,12 +157,12 @@ export default function BillingPage() {
                 DineVerse owes you ₹{fmt(dineVerseOwesYou)}
               </p>
               <p className="text-sm text-purple-700 mt-0.5">
-                Platform-funded offer credits exceed your commission owed. We'll settle this to your bank account at month end — no action needed from you.
+                Rewards DineVerse gave your customers are more than the app fees you collected. We pay you the difference by UPI at month end, or take it off your plan when you renew. Nothing to do.
               </p>
               <div className="mt-2 text-xs text-purple-600 space-y-0.5">
-                {platformCredit > 0 && <div>· ₹{fmt(platformCredit)} from DineVerse offers on cash/UPI/card orders</div>}
-                {onlineCredit > 0   && <div>· ₹{fmt(onlineCredit)} from DineVerse offers on online orders</div>}
-                <div>· minus ₹{fmt(cashGross)} commission from cash/UPI/card orders</div>
+                {platformCredit > 0 && <div>· ₹{fmt(platformCredit)} rewards paid by DineVerse (counter orders)</div>}
+                {onlineCredit > 0   && <div>· ₹{fmt(onlineCredit)} rewards paid by DineVerse (online orders)</div>}
+                <div>· minus ₹{fmt(cashGross)} app fees you collected for DineVerse</div>
               </div>
             </div>
           </div>
@@ -318,7 +318,7 @@ export default function BillingPage() {
                 <Lightbulb className="w-4 h-4 mt-px flex-shrink-0 text-amber-500" />
                 <p>
                   <strong className="text-gray-700">Your prices stay exactly as you set them.</strong>{' '}
-                  Dine-in has no DineVerse fee. On app takeaway/delivery the customer pays a <strong className="text-gray-700">₹{appFee} app fee</strong> — not you.
+                  Dine-in has no DineVerse fee. On app takeaway/delivery the customer pays a <strong className="text-gray-700">₹{fees.takeaway_low}–{fees.takeaway_high} app fee</strong> — not you.
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">

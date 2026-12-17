@@ -16,6 +16,8 @@ const { geocodeAddress } = require('../services/geocodingService');
 
 // Orders placed before migration 074 have no customer_token — let them
 // through so in-flight customers aren't locked out; they age out in a day.
+// Same UPI ID rule as the frontend (utils/upiPay.js)
+const UPI_VPA_RE = /^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$/i;
 const canAccessOrder = (req, storedToken) => !storedToken || hasOrderToken(req, storedToken);
 
 const { canonicalTableLabel } = require('../utils/tableLabel');
@@ -212,7 +214,9 @@ exports.createOrder = asyncHandler(async (req, res) => {
               COALESCE(delivery_fee_per_km, 0)    AS delivery_fee_per_km,
               COALESCE(delivery_min_order, 0)     AS delivery_min_order,
               COALESCE(delivery_est_mins, 30)     AS delivery_est_mins,
-              COALESCE(commission_rate, 2)        AS commission_rate
+              COALESCE(commission_rate, 2)        AS commission_rate,
+              upi_id, COALESCE(currency, 'INR')   AS currency,
+              COALESCE(razorpay_route_enabled, false) AS route_on
        FROM cafes WHERE slug = $1 AND is_active = true AND setup_completed = true`,
       [slug]
     );
@@ -489,26 +493,27 @@ exports.createOrder = asyncHandler(async (req, res) => {
       offerId = null;
     }
 
-    // ── DineVerse savings: first visit at this café, or the every-order saving,
-    // plus old credits (logged-in app customers only, never staff orders).
-    // Paid by DineVerse from profit — they join the platform-funded discount
-    // the café's dues already net off, so the café still gets its full price.
+    // ── DineVerse reward ladder (+ old credits): logged-in app customers only,
+    // never staff orders. Paid by DineVerse from the offer pool — it joins the
+    // platform-funded discount the café's dues already net off, so the café
+    // still gets its full price.
     const growthCfg = await growth.settings();
     const offerDiscount = discountAmount;
     const platformOfferPart = offerFundedBy === 'platform' ? discountAmount : 0;
-    let firstVisitDiscount = 0;
+    const firstVisitDiscount = 0;
     let instantDiscount = 0;
+    let ladderKey = null;
     let creditsUsed = 0;
     if (req.customer && !staff) {
       const perks = await growth.perksFor(client, growthCfg, { cafeId, account: req.customer, phone: customer_phone });
       const base = Math.max(0, total - discountAmount);
       let d = growth.computeDiscounts(growthCfg, perks, base, req.body.use_credits === true);
-      // Out of profit budget: no new savings (old credits are still honoured)
-      if (d.firstVisit + d.saving > 0 && !(await growth.budgetAllows(client, growthCfg, d.firstVisit + d.saving))) {
-        d = growth.computeDiscounts(growthCfg, { ...perks, first_visit: null, saving: null }, base, req.body.use_credits === true);
+      // Pool too low: no reward (old credits are still honoured)
+      if (d.reward > 0 && !(await growth.budgetAllows(client, growthCfg, d.reward))) {
+        d = growth.computeDiscounts(growthCfg, { ...perks, ladder: null }, base, req.body.use_credits === true);
       }
-      firstVisitDiscount = d.firstVisit;
-      instantDiscount = d.saving;
+      instantDiscount = d.reward;
+      ladderKey = d.rewardKey;
       creditsUsed = d.credits;
     }
     const dvDiscount = firstVisitDiscount + instantDiscount + creditsUsed;
@@ -547,7 +552,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
     // App fee — a flat ₹ on app delivery/takeaway, shown on the bill.
     // QR dine-in and staff orders pay none; menu prices are never changed.
     const commissionRate = 0;
-    const platformFee = growth.appFeeFor(growthCfg, order_type, !!staff);
+    const platformFee = growth.appFeeFor(growthCfg, order_type, !!staff, total);
     trueFinal = parseFloat((trueFinal + platformFee).toFixed(2));
 
     // ── Trust check: the price the customer was shown must equal what we charge.
@@ -569,6 +574,22 @@ exports.createOrder = asyncHandler(async (req, res) => {
           409
         );
       }
+    }
+
+    // ── Takeaway advance (counter mode): the customer pays 50% or 100% to the
+    // café's own UPI before the kitchen sees the order — no-show orders cost
+    // the café nothing. Needs the café's UPI ID; with online payments on, the
+    // Razorpay checkout covers this instead.
+    let advancePct = null;
+    let advanceAmount = null;
+    if (order_type === 'takeaway' && !staff && UPI_VPA_RE.test(String(cafe.upi_id || '').trim())
+        && cafe.currency === 'INR' && !(cafe.route_on && await onlineOrderPaymentsEnabled())) {
+      advancePct = parseInt(req.body.advance_pct, 10);
+      if (![50, 100].includes(advancePct)) {
+        await client.query('ROLLBACK');
+        return fail(res, 'Takeaway needs an advance: choose 50% or full payment', 400);
+      }
+      advanceAmount = advancePct === 100 ? trueFinal : Math.ceil(trueFinal * advancePct / 100);
     }
 
     // Verified table: only from the table's secret QR token. Otherwise the
@@ -679,11 +700,27 @@ exports.createOrder = asyncHandler(async (req, res) => {
     if (req.customer && !staff) {
       await client.query('UPDATE orders SET customer_account_id = $1 WHERE id = $2', [req.customer.id, order.id]);
     }
-    if (dvDiscount > 0 || growthFee > 0) {
+    if (advancePct) {
       await client.query(
-        'UPDATE orders SET first_visit_discount = $2, credits_used = $3, growth_fee = $4, instant_discount = $5 WHERE id = $1',
-        [order.id, firstVisitDiscount, creditsUsed, growthFee, instantDiscount]
+        `UPDATE orders SET advance_pct = $2, advance_amount = $3, advance_status = 'due' WHERE id = $1`,
+        [order.id, advancePct, advanceAmount]
       );
+    }
+    if (dvDiscount > 0 || growthFee > 0) {
+      try {
+        await client.query('SAVEPOINT ladder');
+        await client.query(
+          'UPDATE orders SET first_visit_discount = $2, credits_used = $3, growth_fee = $4, instant_discount = $5, ladder_key = $6 WHERE id = $1',
+          [order.id, firstVisitDiscount, creditsUsed, growthFee, instantDiscount, ladderKey]
+        );
+      } catch (e) {
+        // Two orders racing for the same reward: only one gets it
+        if (e.code !== '23505') throw e;
+        await client.query('ROLLBACK');
+        client.release();
+        released = true;
+        return fail(res, 'Your reward is already on another order — please refresh the cart', 409);
+      }
       if (creditsUsed > 0) {
         await client.query(
           `INSERT INTO customer_credits (account_id, order_id, kind, amount) VALUES ($1, $2, 'use', $3)`,
@@ -820,6 +857,11 @@ exports.createOrder = asyncHandler(async (req, res) => {
     ).catch(() => {});
 
     const fullOrder = await getOrderWithItems(order.id);
+    if (advancePct) {
+      // Waiting for the advance: the café sees it only when the money arrives
+      logger.info('Order #%s at %s waits for a %d%% advance', order.order_number, slug, advancePct);
+      return ok(res, { order: { ...fullOrder, customer_token: customerToken }, party_secret: partySecret }, 'Pay the advance to send your order', 201);
+    }
 
     // Notify owner — persists in DB so they see it even after reconnect
     const orderLabel = order_type === 'delivery' ? 'Delivery' : order_type === 'takeaway' ? 'Takeaway' : (/^\d+$/.test(String(tableNum)) ? `Table ${tableNum}` : (tableNum || 'Table'));
@@ -1021,6 +1063,80 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
   }
 }
 exports.applyPayment = applyPayment;
+
+// ─── Takeaway advance ─────────────────────────────────────────
+// The cashier saw the customer's advance arrive in the café's UPI app:
+// record it and send the order to the kitchen (it was hidden until now).
+// Full advance = the order is paid; 50% leaves the rest for pickup.
+async function releaseAdvance({ io, id, cafeId, utr, actorType, actorId }) {
+  const { rows: [o] } = await db.query(
+    `UPDATE orders SET advance_status = 'paid', advance_paid_at = NOW(), advance_utr = $3,
+            amount_paid = CASE WHEN advance_pct = 100 THEN amount_paid ELSE advance_amount END,
+            updated_at = NOW()
+      WHERE id = $1 AND cafe_id = $2 AND advance_status = 'due' AND status <> 'cancelled'
+      RETURNING advance_pct, advance_amount, customer_name, order_type, daily_order_number`,
+    [id, cafeId, utr || null]
+  );
+  if (!o) return { error: 'This advance was already handled', status: 409 };
+  if (o.advance_pct === 100) {
+    const r = await applyPayment({ io: null, id, cafeId, mode: 'upi', actorType, actorId, note: `advance utr:${utr || ''}` });
+    if (r.error && r.status !== 409) logger.warn('full advance for %s not recorded as paid: %s', id, r.error);
+  }
+  db.query(
+    `INSERT INTO order_events (order_id, from_status, to_status, actor_type, actor_id, actor_name)
+     VALUES ($1, 'pending', 'pending', $2, $3, $4)`,
+    [id, actorType, actorId, `advance:${o.advance_pct}% ₹${o.advance_amount}`.slice(0, 100)]
+  ).catch(() => {});
+
+  const fullOrder = await getOrderWithItems(id, cafeId);
+  const itemCount = (fullOrder.items || []).reduce((n, i) => n + (i.quantity || 0), 0);
+  io?.to(`cafe:${cafeId}`).emit('new_order', fullOrder);
+  io?.to(`order:${id}`).emit('order_updated', {
+    id, status: fullOrder.status, advance_status: 'paid', amount_paid: fullOrder.amount_paid,
+    final_amount: fullOrder.final_amount, updated_at: fullOrder.updated_at,
+  });
+  const { rows: [c] } = await db.query('SELECT email FROM cafes WHERE id = $1', [cafeId]);
+  notify(io, cafeId, c?.email, {
+    type: 'new_order',
+    title: `New order from ${o.customer_name}`,
+    body: `Takeaway · ${itemCount} item${itemCount !== 1 ? 's' : ''} · advance ₹${o.advance_amount} received`,
+    refId: id,
+  }).catch(() => {});
+  sendToOwners(cafeId, {
+    title: 'New Order — Takeaway',
+    body: `${o.customer_name} · advance ₹${o.advance_amount} received`,
+    url: '/owner/orders',
+  }).catch(() => {});
+  return { order: fullOrder };
+}
+exports.releaseAdvance = releaseAdvance;
+
+// Takeaway orders whose advance never came (no claim waiting) are cancelled
+// after ADVANCE_WAIT_MIN and their stock goes back on the menu.
+const ADVANCE_WAIT_MIN = 20;
+async function expireUnpaidAdvances(io) {
+  const { rows } = await db.query(
+    `UPDATE orders o SET status = 'cancelled', cancellation_reason = 'Advance not paid in time', updated_at = NOW()
+      WHERE o.advance_status = 'due' AND o.status = 'pending'
+        AND o.created_at < NOW() - ($1 || ' minutes')::interval
+        AND NOT EXISTS (SELECT 1 FROM service_requests s
+                         WHERE s.order_id = o.id AND s.type = 'paid' AND s.status = 'open')
+      RETURNING o.id`,
+    [String(ADVANCE_WAIT_MIN)]
+  );
+  for (const { id } of rows) {
+    await db.query(
+      `UPDATE menu_items mi SET stock_quantity = mi.stock_quantity + oi.quantity, is_available = true
+         FROM order_items oi
+        WHERE oi.order_id = $1 AND oi.menu_item_id = mi.id AND mi.track_stock = true AND mi.stock_quantity IS NOT NULL`,
+      [id]
+    );
+    io?.to(`order:${id}`).emit('order_updated', { id, status: 'cancelled', cancellation_reason: 'Advance not paid in time' });
+  }
+  if (rows.length) logger.info('Cancelled %d takeaway orders with no advance', rows.length);
+  return rows.length;
+}
+exports.expireUnpaidAdvances = expireUnpaidAdvances;
 exports.getOrderWithItems = (...a) => getOrderWithItems(...a);
 
 // ─── Staff: record a cash refund ─────────────────────────────────
@@ -1071,7 +1187,8 @@ exports.getOrders = asyncHandler(async (req, res) => {
   const limit  = open ? 1000 : Math.min(parseInt(req.query.limit) || 50, 1000);
   const offset = (Math.max(parseInt(page), 1) - 1) * limit;
 
-  let whereClause = 'WHERE o.cafe_id = $1';
+  // Takeaway still waiting for its advance: not an order for the café yet
+  let whereClause = "WHERE o.cafe_id = $1 AND o.advance_status IS DISTINCT FROM 'due'";
   const params = [req.cafeId];
   let idx = 2;
 
@@ -1094,7 +1211,8 @@ exports.getOrders = asyncHandler(async (req, res) => {
               -- the bill shows the platform charge line; without these its
               -- lines didn't add up to the total
               o.platform_fee, o.platform_fee_rate,
-              o.first_visit_discount, o.instant_discount, o.credits_used, o.credits_earned, o.platform_discount_amount,
+              o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
+              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.platform_discount_amount,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
@@ -1146,7 +1264,7 @@ exports.getKitchenOrders = asyncHandler(async (req, res) => {
             o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
             o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints
      FROM orders o
-     WHERE o.cafe_id = $1 AND o.status = ANY($2)
+     WHERE o.cafe_id = $1 AND o.status = ANY($2) AND o.advance_status IS DISTINCT FROM 'due'
      ORDER BY o.created_at ASC
      LIMIT 1000`,
     [req.cafeId, KITCHEN_STATUSES]
@@ -1437,12 +1555,12 @@ exports.getDashboardStats = asyncHandler(async (req, res) => {
          COUNT(*) FILTER (WHERE status != 'cancelled') AS total_orders,
          COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE status = 'paid'), 0) AS total_revenue
        FROM orders
-       WHERE cafe_id = $1 AND DATE(created_at) = CURRENT_DATE`,
+       WHERE cafe_id = $1 AND DATE(created_at) = CURRENT_DATE AND advance_status IS DISTINCT FROM 'due'`,
       [req.cafeId]
     ),
     db.query(
       `SELECT status, COUNT(*) AS count FROM orders
-       WHERE cafe_id = $1 AND DATE(created_at) = CURRENT_DATE GROUP BY status`,
+       WHERE cafe_id = $1 AND DATE(created_at) = CURRENT_DATE AND advance_status IS DISTINCT FROM 'due' GROUP BY status`,
       [req.cafeId]
     ),
     db.query(
@@ -1456,7 +1574,7 @@ exports.getDashboardStats = asyncHandler(async (req, res) => {
       `SELECT id, order_number,
             COALESCE(daily_order_number, order_number) AS daily_order_number,
             customer_name, table_number, status, total_amount, final_amount, created_at
-       FROM orders WHERE cafe_id = $1 ORDER BY created_at DESC LIMIT 10`,
+       FROM orders WHERE cafe_id = $1 AND advance_status IS DISTINCT FROM 'due' ORDER BY created_at DESC LIMIT 10`,
       [req.cafeId]
     ),
     // For the dashboard's setup checklist and Open/Closed badge
@@ -1491,7 +1609,8 @@ exports.getOrderStatus = asyncHandler(async (req, res) => {
             o.total_amount, o.tax_amount, o.tax_rate, o.discount_amount,
             o.tip_amount, o.delivery_fee, o.final_amount, o.cancellation_reason,
             o.platform_fee, o.platform_fee_rate,
-            o.first_visit_discount, o.instant_discount, o.credits_used, o.credits_earned,
+            o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
+              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at,
             o.delivery_status, o.delivery_address, o.delivery_lat, o.delivery_lng,
             o.driver_name, o.driver_phone, o.driver_lat, o.driver_lng,
             o.driver_updated_at, o.delivered_at, o.delivery_failed_reason,
@@ -1753,7 +1872,8 @@ async function getOrderWithItems(orderId, cafeId = null) {
               o.total_amount, o.tax_amount, o.tax_rate, o.discount_amount,
               o.tip_amount, o.delivery_fee, o.final_amount,
               o.platform_fee, o.platform_fee_rate,
-              o.first_visit_discount, o.instant_discount, o.credits_used, o.credits_earned,
+              o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
+              o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.delivery_address, o.delivery_address2, o.delivery_city, o.delivery_zipcode,

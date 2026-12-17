@@ -17,7 +17,7 @@ const publicRequest = (r) => ({
   created_at: r.created_at, acknowledged_at: r.acknowledged_at,
   ...(r.type === 'paid' && {
     amount: r.amount != null ? parseFloat(r.amount) : null,
-    utr: r.utr, resolution: r.resolution || null,
+    utr: r.utr, resolution: r.resolution || null, is_advance: !!r.is_advance,
     order_type: r.order_type, daily_order_number: r.daily_order_number, customer_name: r.customer_name,
   }),
 });
@@ -109,6 +109,7 @@ exports.createPaidClaim = asyncHandler(async (req, res) => {
   const o = await db.query(
     `SELECT o.id, o.cafe_id, o.table_number, o.table_verified, o.order_type, o.status, o.customer_token,
             o.payment_verified, o.daily_order_number, o.customer_name,
+            o.advance_status, o.advance_amount, o.advance_pct,
             COALESCE(o.final_amount, o.total_amount) - o.amount_paid AS balance, c.email
      FROM orders o JOIN cafes c ON c.id = o.cafe_id
      WHERE o.id = $1 AND c.slug = $2`,
@@ -117,7 +118,11 @@ exports.createPaidClaim = asyncHandler(async (req, res) => {
   const order = o.rows[0];
   if (!order || !hasOrderToken(req, order.customer_token)) return fail(res, 'Order not found', 404);
   if (order.status === 'cancelled') return fail(res, 'This order was cancelled', 400);
-  const balance = Math.round(parseFloat(order.balance) * 100) / 100;
+  // Takeaway advance: the amount is the advance, not the whole bill
+  const isAdvance = order.advance_status === 'due';
+  const balance = isAdvance
+    ? Math.round(parseFloat(order.advance_amount) * 100) / 100
+    : Math.round(parseFloat(order.balance) * 100) / 100;
   if (order.payment_verified || order.status === 'paid' || !(balance > 0.004)) return fail(res, 'This order is already paid', 409);
 
   const used = await db.query(
@@ -137,9 +142,9 @@ exports.createPaidClaim = asyncHandler(async (req, res) => {
   if (!row) {
     try {
       const r = await db.query(
-        `INSERT INTO service_requests (cafe_id, order_id, table_number, table_verified, type, amount, utr)
-         VALUES ($1, $2, $3, $4, 'paid', $5, $6) RETURNING *`,
-        [order.cafe_id, id, order.table_number, order.table_verified, balance, utr]
+        `INSERT INTO service_requests (cafe_id, order_id, table_number, table_verified, type, amount, utr, is_advance)
+         VALUES ($1, $2, $3, $4, 'paid', $5, $6, $7) RETURNING *`,
+        [order.cafe_id, id, order.table_number, order.table_verified, balance, utr, isAdvance]
       );
       row = r.rows[0];
     } catch (err) {
@@ -152,7 +157,11 @@ exports.createPaidClaim = asyncHandler(async (req, res) => {
   if (!repeat) {
     const who = order.order_type === 'dine-in' && order.table_number ? order.table_number : `Order #${order.daily_order_number}`;
     notify(req.io, order.cafe_id, order.email, {
-      type: 'service_bill', title: `${who} paid ₹${balance.toFixed(2)} by UPI — please confirm`, refId: id,
+      type: 'service_bill',
+      title: isAdvance
+        ? `Takeaway #${order.daily_order_number} paid ${order.advance_pct}% advance ₹${balance.toFixed(2)} by UPI — confirm to send it to the kitchen`
+        : `${who} paid ₹${balance.toFixed(2)} by UPI — please confirm`,
+      refId: id,
     }).catch(() => {});
   }
   logger.info('UPI paid claim for order %s: ₹%s', id, balance);
@@ -180,7 +189,19 @@ exports.confirmPaidClaim = asyncHandler(async (req, res) => {
   if (!row) return fail(res, 'Already handled on another device', 409);
 
   let order = null;
-  if (received) {
+  if (received && row.is_advance) {
+    // Advance arrived: the order goes to the kitchen now
+    const { releaseAdvance } = require('./orderController');
+    const r = await releaseAdvance({
+      io: req.io, id: row.order_id, cafeId: req.cafeId, utr: row.utr,
+      actorType: req.role === 'STAFF' ? 'staff' : 'owner', actorId: req.staffId || req.cafeId,
+    });
+    if (r.error && r.status !== 409) {
+      await db.query(`UPDATE service_requests SET status = 'open', acknowledged_at = NULL, resolution = NULL WHERE id = $1`, [row.id]);
+      return fail(res, r.error, r.status);
+    }
+    order = r.order || null;
+  } else if (received) {
     const { applyPayment } = require('./orderController');
     const r = await applyPayment({
       io: req.io, id: row.order_id, cafeId: req.cafeId, mode: 'upi',
