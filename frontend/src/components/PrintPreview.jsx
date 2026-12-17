@@ -15,6 +15,9 @@ export default function PrintPreview() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [printer, setPrinter] = useState(getPrinter);
   const pushed = useRef(false);
+  // Customer's WhatsApp number: filled from the order, staff can type or fix it
+  const [waPhone, setWaPhone] = useState('');
+  useEffect(() => { setWaPhone(doc?.share?.phone || ''); }, [doc]);
 
   useEffect(() => {
     setPreviewMounted(true);
@@ -76,8 +79,8 @@ export default function PrintPreview() {
 
   if (!doc) return null;
 
-  const phone = (doc.share?.phone || '').replace(/\D/g, '').replace(/^0+/, '');
-  const waNumber = phone.length === 10 ? `91${phone}` : phone;
+  const waNumber = whatsappNumber(waPhone);
+  // With a number WhatsApp opens that customer's chat, message ready to send
   const waLink = doc.share?.text && `https://wa.me/${waNumber}?text=${encodeURIComponent(doc.share.text)}`;
   const canShare = !!doc.share?.text && typeof navigator.share === 'function';
 
@@ -107,7 +110,17 @@ export default function PrintPreview() {
           <PaperFrame title={`${doc.title} document`} html={doc.html} />
         </div>
 
-        <div className="flex-shrink-0 border-t border-gray-100 p-3 flex gap-2" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
+        {doc.share?.text && (
+          <label className="flex-shrink-0 border-t border-gray-100 px-3 pt-2.5 flex items-center gap-2 text-xs font-semibold text-gray-600">
+            <MessageCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+            <span className="flex-shrink-0">Customer WhatsApp</span>
+            <input type="tel" inputMode="tel" autoComplete="off" value={waPhone} onChange={(e) => setWaPhone(e.target.value)}
+              placeholder="10-digit mobile number" aria-label="Customer WhatsApp number"
+              className={`min-w-0 flex-1 min-h-[40px] rounded-lg border px-2.5 text-sm font-medium text-gray-900 ${
+                waPhone && !waNumber ? 'border-red-300' : 'border-gray-200'}`} />
+          </label>
+        )}
+        <div className={`flex-shrink-0 ${doc.share?.text ? '' : 'border-t border-gray-100 '}p-3 flex gap-2`} style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
           <button type="button" onClick={print} disabled={printing}
             className="flex-1 min-h-[48px] rounded-xl bg-gray-900 text-white font-bold disabled:opacity-60 inline-flex items-center justify-center gap-2">
             {printing ? 'Printing…' : <><Printer className="w-4 h-4" />Print</>}
@@ -155,4 +168,12 @@ function PaperFrame({ title, html }) {
       style={{ height }}
       className="block mx-auto bg-white shadow-sm rounded-sm w-[318px] max-w-full border-0" />
   );
+}
+
+// A number WhatsApp's link understands (country code, digits only), or ''
+// when it isn't a full number — then WhatsApp asks whom to send it to.
+export function whatsappNumber(raw) {
+  let d = String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (d.length === 10) d = `91${d}`;            // Indian mobile without +91
+  return d.length >= 11 && d.length <= 15 ? d : '';
 }

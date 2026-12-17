@@ -93,6 +93,11 @@ test('KOT and bill open an in-app preview: Print, WhatsApp, Back/Close stay in t
   const wa = await bill.getByRole('link', { name: /WhatsApp/ }).getAttribute('href');
   expect(wa).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
   expect(decodeURIComponent(wa)).toContain('Total ₹340.00');
+  // The number is shown and can be fixed: WhatsApp then opens that chat
+  const num = bill.getByLabel('Customer WhatsApp number');
+  await expect(num).toHaveValue('9876543210');
+  await num.fill('+91 98222 22231');
+  expect(await bill.getByRole('link', { name: /WhatsApp/ }).getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919822222231\?text=/);
   await bill.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(bill).toBeHidden();
   await expect(page).toHaveURL(/\/owner\/orders/);
@@ -172,4 +177,18 @@ test('staff move an order to another table', async ({ page }) => {
   await page.getByRole('button', { name: /^(Table )?3$/ }).click();
   await expect.poll(async () => (await q('SELECT table_number FROM orders WHERE id = $1', [o.id]))[0].table_number).toBe('Table 3');
   await expect(page.getByText(/Table 3/).filter({ visible: true }).first()).toBeVisible();
+});
+
+test('table bill: WhatsApp opens the customer\'s chat even when the first round had no number', async ({ page }) => {
+  const c = await seedCafe();
+  await placeOrder(c.slug, [c.item['Cold Coffee'].id], { table_token: c.tables['2'].qr_token });
+  await placeOrder(c.slug, [c.item['Paneer Tikka'].id], { table_token: c.tables['2'].qr_token, customer_phone: '9811122233' });
+  await stubPrint(page);
+  await signIn(page, c.cafe.email);
+  await page.goto('/owner/orders');
+  await page.getByRole('button', { name: 'Bill / Pay' }).first().click();
+  await page.getByRole('button', { name: 'Print Draft Bill' }).click();
+  const bill = page.getByRole('dialog', { name: 'Bill preview' });
+  await expect(bill.getByLabel('Customer WhatsApp number')).toHaveValue(/9811122233/);
+  expect(await bill.getByRole('link', { name: /WhatsApp/ }).getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919811122233\?text=/);
 });

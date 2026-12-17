@@ -277,7 +277,11 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
     cafe?.bill_footer || 'Thank you for visiting!',
     ...(reviewUrl ? ['', `Loved it? Rate us on Google: ${reviewUrl}`] : []),
   ].join('\n').replace(/&#[0-9]+;|&[a-z]+;/g, (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"' }[e] || e));
-  const phone = bill.orders?.[0]?.customer_phone || bill.customerPhone || '';
+  // The customer's number from any order on this bill (a waiter may have
+  // placed the first round without it), else the delivery number
+  const phone = bill.customerPhone ||
+    (bill.orders || []).map((o) => o.customer_phone).find(Boolean) ||
+    (bill.orders || []).map((o) => o.delivery_phone).find(Boolean) || '';
 
   // The same bill as receipt lines, for a thermal printer (ESC/POS)
   const money = (n) => `Rs.${fmt(n)}`;
