@@ -1,11 +1,11 @@
 const jwt = require('jsonwebtoken');
+const { tokenFrom, bearer } = require('./sessionCookies');
 
 module.exports = function requireAdmin(req, res, next) {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
+  const token = tokenFrom(req, bearer(req), 'ADMIN');
+  if (!token) {
     return res.status(401).json({ success: false, message: 'Admin token required' });
   }
-  const token = header.slice(7);
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
     if (payload.role !== 'ADMIN') {

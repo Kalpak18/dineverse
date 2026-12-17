@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { loginCafe, registerCafe, createOwnerAccount, completeCafeSetup, getMe, refreshSession, clearSession } from '../services/api';
+import { endSession } from '../utils/session';
 
 const AuthContext = createContext(null);
 
@@ -171,6 +172,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    endSession('owner');
     localStorage.removeItem('dineverse_token');
     localStorage.removeItem('dineverse_refresh_token');
     localStorage.removeItem('dineverse_role');

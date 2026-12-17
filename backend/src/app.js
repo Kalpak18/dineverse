@@ -23,6 +23,7 @@ const compression = require('compression');
 const hpp = require('hpp');
 const { v4: uuidv4 } = require('uuid');
 
+const sessionCookies = require('./middleware/sessionCookies');
 const authRoutes = require('./routes/auth');
 const cafeRoutes = require('./routes/cafe');
 const menuRoutes = require('./routes/menu');
@@ -82,6 +83,9 @@ const corsOptions = {
     cb(new Error(`CORS blocked for origin: ${origin}. Allowed origins: ${allowedOrigins.join(', ')}`));
   },
   credentials: true,
+  // Browsers may reuse a permission check for 10 min instead of asking before
+  // every request: one round trip to the server saved each time (~0.3 s in India)
+  maxAge: 600,
 };
 
 app.use(cors(corsOptions));
@@ -118,7 +122,11 @@ if (process.env.REDIS_URL) {
 
 // Parse JWT from socket handshake (optional — unauthenticated sockets still connect)
 io.use((socket, next) => {
-  const token = socket.handshake.auth?.token;
+  let token = socket.handshake.auth?.token;
+  // Placeholder → the café login cookie sent with the handshake
+  if (sessionCookies.isPlaceholder(token)) {
+    token = sessionCookies.tokenFrom({ headers: socket.handshake.headers }, token, 'OWNER');
+  }
   if (!token) return next();
   try {
     socket.user = jwt.verify(token, process.env.JWT_SECRET);
@@ -259,6 +267,11 @@ app.use((req, _res, next) => {
 
 // Global rate limiter (per-route overrides for auth are in routes/auth.js)
 app.use('/api', apiLimiter);
+
+// Logins as httpOnly cookies (see middleware/sessionCookies.js)
+app.use('/api', sessionCookies.sessionCookies);
+app.post('/api/session/adopt', sessionCookies.adopt);
+app.post('/api/session/logout', sessionCookies.logout);
 
 // ─── Routes ───────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);

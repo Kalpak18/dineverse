@@ -1,7 +1,7 @@
 // The café's own delivery rider, on a phone: email-code login, a job from
 // assignment to cash-on-delivery, and a failed drop that the café can reassign.
 const { test, expect } = require('../fixtures');
-const { seedCafe, login, api, advance, q, signIn } = require('../support');
+const { seedCafe, login, api, advance, q, signIn, state } = require('../support');
 
 async function setup() {
   const c = await seedCafe({ delivery: true, staff: ['kitchen'] });
@@ -82,8 +82,15 @@ test('rider: pick-up before the food is ready is refused by the server; a failed
   await api('POST', `/delivery/orders/${o.id}/assign`, { token: owner.token, body: { rider_id: riderId } });
 
   await riderLogin(page, email);
+  // The page keeps only a placeholder; the real login is an httpOnly cookie
   const token = await page.evaluate(() => localStorage.getItem('dineverse_rider_token'));
-  const early = await api('PATCH', `/rider/jobs/${o.id}/status`, { token, body: { status: 'picked_up' } });
+  expect(token).toMatch(/^cookie\./);
+  expect((await api('GET', '/rider/auth/me', { token })).status).toBe(401);   // useless without the cookie
+  const early = await page.evaluate(async ({ base, id, t }) => {
+    const r = await fetch(`${base}/api/rider/jobs/${id}/status`, { method: 'PATCH', credentials: 'include',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ status: 'picked_up' }) });
+    return { status: r.status, body: await r.json() };
+  }, { base: state().apiOrigin, id: o.id, t: token });
   expect(early.status).toBe(409);
   expect(early.body.message).toMatch(/still preparing/);
 

@@ -51,7 +51,7 @@ export function useSocketIO(cafeId, onNewOrder, onOrderUpdated, onNewReservation
 
     if (!socketRef.current) {
       socketRef.current = io(SOCKET_URL, {
-        auth: ownerSocketAuth,
+        auth: ownerSocketAuth, withCredentials: true,
         reconnection: true,
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,

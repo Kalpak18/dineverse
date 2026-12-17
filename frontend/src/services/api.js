@@ -2,13 +2,16 @@ import axios from 'axios';
 import { loadOrders } from '../utils/cafeOrderStorage';
 import { getCustomerToken } from '../utils/customerAccount';
 import { reportRequest } from '../utils/networkHealth';
+import { withCookies, endSession, isPlaceholder, adoptOldLogins } from '../utils/session';
 
 // Dev: Vite proxy sends /api → localhost:5000 (no env var needed)
 // Production: set VITE_API_URL=https://your-api.example.com/api
-const api = axios.create({
+const api = withCookies(axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 15000,
-});
+}));
+// Logged in before logins moved to cookies? Move them over once.
+adoptOldLogins();
 
 // Attach JWT token from localStorage on every request
 api.interceptors.request.use((config) => {
@@ -26,6 +29,7 @@ api.interceptors.request.use((config) => {
 let refreshPromise = null;
 
 export function clearSession() {
+  if (isPlaceholder(localStorage.getItem('dineverse_token'))) endSession('owner');
   ['dineverse_token', 'dineverse_refresh_token', 'dineverse_role', 'dineverse_staff_role', 'dv_cafe_cache']
     .forEach((k) => localStorage.removeItem(k));
   window.dispatchEvent(new Event('auth:logout'));
@@ -38,8 +42,13 @@ export function refreshSession() {
   if (refreshPromise) return refreshPromise;
   const sent = localStorage.getItem('dineverse_refresh_token');
   if (!sent) return Promise.reject({ authFailed: true });
-  refreshPromise = axios
-    .post(`${api.defaults.baseURL}/auth/refresh`, { refreshToken: sent }, { timeout: 20000 })
+  const post = () => axios.post(`${api.defaults.baseURL}/auth/refresh`, { refreshToken: sent },
+    { timeout: 20000, withCredentials: true, headers: { 'X-DV-Session': 'cookie' } });
+  refreshPromise = post()
+    // Cookie logins: another tab may have just renewed the shared cookie —
+    // its new one is in the browser now, so one more try uses it
+    .catch((err) => (isPlaceholder(sent) && err.response?.status === 401
+      ? new Promise((r) => setTimeout(r, 1200)).then(post) : Promise.reject(err)))
     .then(({ data }) => {
       localStorage.setItem('dineverse_token', data.token);
       localStorage.setItem('dineverse_refresh_token', data.refreshToken);
@@ -140,10 +149,10 @@ export const getMyTickets = () => api.get('/support');
 export const createTicket = (data) => api.post('/support', data);
 
 // ─── Admin API ────────────────────────────────────────────────
-const adminApi = axios.create({
+const adminApi = withCookies(axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 15000,
-});
+}));
 adminApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('dineverse_admin_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -430,10 +439,10 @@ export const getShiftSummary  = (id)    => api.get(`/shifts/${id}/summary`);
 
 // ─── Rider PWA (Delivery riders) ─────────────────────────────
 // Separate axios instance — different token (rider JWT, not owner JWT)
-const riderApi = axios.create({
+const riderApi = withCookies(axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 15000,
-});
+}));
 riderApi.interceptors.request.use((config) => {
   const t = localStorage.getItem('dineverse_rider_token');
   if (t) config.headers.Authorization = `Bearer ${t}`;

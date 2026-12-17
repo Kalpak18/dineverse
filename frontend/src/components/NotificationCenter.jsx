@@ -102,7 +102,7 @@ export default function NotificationCenter({ cafeId }) {
     if (!cafeId) return;
     if (!globalSocket) {
       globalSocket = io(SOCKET_URL, {
-        auth: ownerSocketAuth,
+        auth: ownerSocketAuth, withCredentials: true,
         reconnection: true,
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,

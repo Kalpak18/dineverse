@@ -1113,7 +1113,7 @@ export default function CartPage() {
             <div className="flex justify-between text-gray-600">
               <span className="inline-flex items-center gap-1.5"><Motorbike className="w-4 h-4" />Delivery fee</span>
               <span>
-                {deliveryQuote?.distance_km != null && <span className="text-xs text-gray-400 mr-1">{deliveryQuote.distance_km} km ·</span>}
+                {deliveryQuote?.distance_km != null && <span className="text-xs text-gray-400 mr-1">{deliveryQuote.distance_km} km{deliveryQuote.by_road ? ' by road' : ''} ·</span>}
                 {deliveryFee > 0 ? c(deliveryFee) : 'Free'}
               </span>
             </div>

@@ -620,7 +620,7 @@ function LiveView({ cafeId, cafeCurrency }) {
 
   useEffect(() => {
     if (!cafeId) return;
-    const socket = io(SOCKET_URL, { auth: ownerSocketAuth, transports: ['polling', 'websocket'], reconnection: true });
+    const socket = io(SOCKET_URL, { auth: ownerSocketAuth, withCredentials: true, transports: ['polling', 'websocket'], reconnection: true });
     socketRef.current = socket;
     socket.on('connect', () => socket.emit('join_cafe', cafeId));
     if (socket.connected) socket.emit('join_cafe', cafeId);

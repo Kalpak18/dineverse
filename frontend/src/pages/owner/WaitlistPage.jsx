@@ -46,7 +46,7 @@ export default function WaitlistPage() {
   // Live updates via socket
   useEffect(() => {
     if (!cafe?.id) return;
-    const socket = io(SOCKET_URL, { auth: ownerSocketAuth, transports: ['polling', 'websocket'], reconnection: true });
+    const socket = io(SOCKET_URL, { auth: ownerSocketAuth, withCredentials: true, transports: ['polling', 'websocket'], reconnection: true });
     socketRef.current = socket;
     socket.emit('join_cafe', cafe.id);
     socket.on('connect', () => socket.emit('join_cafe', cafe.id)); // rejoin after reconnect

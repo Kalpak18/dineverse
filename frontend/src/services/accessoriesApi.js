@@ -1,15 +1,16 @@
 import axios from 'axios';
 import api from './api';
+import { withCookies } from '../utils/session';
 import { Banknote, Monitor, Printer, Puzzle, QrCode, Smartphone, Tag, Volume2 } from 'lucide-react';
 
 // ─── Owner / manager ──────────────────────────────────────────
 export const getAccessories = () => api.get('/accessories');
 
 // ─── Platform admin (admin token, same as services/api.js adminApi) ──
-const adminApi = axios.create({
+const adminApi = withCookies(axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 15000,
-});
+}));
 adminApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('dineverse_admin_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;

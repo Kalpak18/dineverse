@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db  = require('../config/database');
+const { tokenFrom, bearer } = require('./sessionCookies');
 
 /**
  * Validates a rider JWT and attaches { riderId, cafeId } to req.
@@ -7,14 +8,14 @@ const db  = require('../config/database');
  * (token_version mismatch).
  */
 module.exports = async function requireRider(req, res, next) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith('Bearer ')) {
+  const token = tokenFrom(req, bearer(req), 'RIDER');
+  if (!token) {
     return res.status(401).json({ success: false, message: 'No token provided' });
   }
 
   let decoded;
   try {
-    decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch {
     return res.status(401).json({ success: false, message: 'Invalid or expired token' });
   }

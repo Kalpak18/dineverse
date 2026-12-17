@@ -1,5 +1,7 @@
 // The customer's own DineVerse login (one account for every café).
 // Kept apart from staff logins, which own dineverse_token.
+import { endSession, isPlaceholder } from './session';
+
 const TOKEN = 'dineverse_customer_token';
 const PROFILE = 'dineverse_customer';
 
@@ -15,6 +17,7 @@ export function saveCustomer(token, customer) {
   window.dispatchEvent(new Event('customer:change'));
 }
 export function clearCustomer() {
+  if (isPlaceholder(getCustomerToken())) endSession('customer');
   try { localStorage.removeItem(TOKEN); localStorage.removeItem(PROFILE); } catch { /* storage unavailable */ }
   window.dispatchEvent(new Event('customer:change'));
 }

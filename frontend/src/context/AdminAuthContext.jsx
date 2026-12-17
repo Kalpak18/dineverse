@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { adminLogin, adminGetMe } from '../services/api';
+import { endSession } from '../utils/session';
 
 const AdminAuthContext = createContext(null);
 
@@ -30,6 +31,7 @@ export function AdminAuthProvider({ children }) {
   };
 
   const logout = () => {
+    endSession('admin');
     localStorage.removeItem('dineverse_admin_token');
     setAdmin(null);
   };

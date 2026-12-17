@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { riderGetMe } from '../services/api';
+import { endSession } from '../utils/session';
 
 const RiderAuthContext = createContext(null);
 
@@ -36,6 +37,7 @@ export function RiderAuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    endSession('rider');
     localStorage.removeItem('dineverse_rider_token');
     setRider(null);
   }, []);

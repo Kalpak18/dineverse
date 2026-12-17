@@ -1,10 +1,11 @@
 const jwt = require('jsonwebtoken');
 const db  = require('../config/database');
+const { tokenFrom } = require('./sessionCookies');
 
 // Customer JWTs travel in X-Customer-Token so they never collide with a staff
 // login on the same browser (that one owns the Authorization header).
 async function readCustomer(req) {
-  const raw = req.headers['x-customer-token'];
+  const raw = tokenFrom(req, req.headers['x-customer-token'], 'CUSTOMER');
   if (!raw) return null;
   let d;
   try { d = jwt.verify(raw, process.env.JWT_SECRET); } catch { return null; }

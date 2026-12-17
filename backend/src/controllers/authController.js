@@ -940,8 +940,10 @@ exports.deleteCafe = asyncHandler(async (req, res) => {
 
 // ─── Refresh Token ────────────────────────────────────────────
 exports.refreshToken = asyncHandler(async (req, res) => {
-  const { refreshToken } = req.body;
-  if (!refreshToken) return fail(res, 'Refresh token is required', 400);
+  // 'cookie' = the browser keeps it as an httpOnly cookie
+  const sent = req.body.refreshToken;
+  const refreshToken = sent === 'cookie' ? require('../middleware/sessionCookies').cookiesOf(req).dv_sr : sent;
+  if (!refreshToken) return fail(res, 'Refresh token is required', sent === 'cookie' ? 401 : 400);
 
   const cafeData = await validateRefreshToken(refreshToken);
   if (!cafeData) return fail(res, 'Invalid or expired refresh token', 401);

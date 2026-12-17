@@ -50,7 +50,8 @@ module.exports = async () => {
   if (process.env.E2E_SKIP_BUILD !== '1') {
     execFileSync('npx', ['vite', 'build'], {
       cwd: FRONTEND, stdio: 'ignore',
-      env: { ...process.env, VITE_BACKEND_URL: apiOrigin, VITE_API_URL: '' },
+      // Like production: the app calls the API on its own address (cookies live there)
+      env: { ...process.env, VITE_BACKEND_URL: apiOrigin, VITE_API_URL: `${apiOrigin}/api` },
     });
   }
 
@@ -75,6 +76,9 @@ module.exports = async () => {
       RZP_LOG: rzpLog,
       REDIS_URL: '',
       RESEND_API_KEY: '',
+      // business.localhost / rider.localhost are separate "sites" to a browser
+      // (business./rider./api.dine-verse.com are one) — see sessionCookies.js
+      SESSION_COOKIE_SAMESITE: 'none',
     },
   });
   api.unref();

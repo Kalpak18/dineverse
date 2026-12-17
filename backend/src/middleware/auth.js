@@ -1,14 +1,12 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const { tokenFrom, bearer } = require('./sessionCookies');
 
 const authenticate = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  const token = tokenFrom(req, bearer(req), 'OWNER');
+  if (!token) {
     return res.status(401).json({ success: false, message: 'No token provided', error: 'No token provided' });
   }
-
-  const token = authHeader.split(' ')[1];
 
   let decoded;
   try {

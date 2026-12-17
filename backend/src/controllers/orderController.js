@@ -13,6 +13,7 @@ const { generateOrderToken, hasOrderToken, sentOrderTokens, safeEqual } = requir
 const { refundPrepaidOrder, refundOrderItem } = require('../services/refundService');
 const { onlineOrderPaymentsEnabled } = require('../utils/platformSettings');
 const { geocodeAddress } = require('../services/geocodingService');
+const { deliveryKm } = require('../services/roadDistance');
 
 // Orders placed before migration 074 have no customer_token — let them
 // through so in-flight customers aren't locked out; they age out in a day.
@@ -129,13 +130,18 @@ async function resolveDelivery(cafe, body) {
     return { error: "We couldn't find that address on the map. Tap \"Use my current location\" or add your area, city and PIN code." };
   }
 
-  const distKm = haversineKm(parseFloat(cafe.latitude), parseFloat(cafe.longitude), point.lat, point.lng);
-  if (distKm > parseFloat(cafe.delivery_radius_km)) {
-    return { error: `Delivery is only available within ${parseFloat(cafe.delivery_radius_km)} km of this café (you're about ${distKm.toFixed(1)} km away)` };
+  // The delivery area is a circle on the map (what the café set); the fee
+  // follows the road the rider actually takes
+  const from = { lat: parseFloat(cafe.latitude), lng: parseFloat(cafe.longitude) };
+  const straight = haversineKm(from.lat, from.lng, point.lat, point.lng);
+  if (straight > parseFloat(cafe.delivery_radius_km)) {
+    return { error: `Delivery is only available within ${parseFloat(cafe.delivery_radius_km)} km of this café (you're about ${straight.toFixed(1)} km away)` };
   }
+  const perKm = parseFloat(cafe.delivery_fee_per_km) || 0;
+  const road = perKm > 0 ? await deliveryKm(from, point) : { km: +straight.toFixed(2), byRoad: false };
   // Whole rupees, like every delivery app — '₹24.29' looks like a glitch
-  const fee = Math.round(base + (parseFloat(cafe.delivery_fee_per_km) || 0) * distKm);
-  return { fee, distanceKm: parseFloat(distKm.toFixed(2)), lat: point.lat, lng: point.lng };
+  const fee = Math.round(base + perKm * road.km);
+  return { fee, distanceKm: road.km, byRoad: road.byRoad, lat: point.lat, lng: point.lng };
 }
 
 // ─── Public: delivery fee quote for the cart ──────────────────
@@ -157,7 +163,7 @@ exports.getDeliveryQuote = asyncHandler(async (req, res) => {
 
   const r = await resolveDelivery(cafeRes.rows[0], req.body || {});
   if (r.error) return fail(res, r.error, 400);
-  ok(res, { delivery_fee: r.fee, distance_km: r.distanceKm, delivery_lat: r.lat, delivery_lng: r.lng });
+  ok(res, { delivery_fee: r.fee, distance_km: r.distanceKm, by_road: !!r.byRoad, delivery_lat: r.lat, delivery_lng: r.lng });
 });
 
 exports.validateOrder = [
