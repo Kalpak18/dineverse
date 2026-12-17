@@ -8,7 +8,12 @@ name: Uptime check
 on:
   schedule:
     - cron: '*/5 * * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'Pretend the API is down (tests the alert email)'
+        type: boolean
+        default: false
 
 permissions:
   issues: write
@@ -34,6 +39,7 @@ jobs:
             echo "DOWN $1 ($2, last status ${code:-none})"; return 1
           }
           down=""
+          [ "${{ inputs.test_alert }}" = "true" ] && down=" TEST-ALERT,"
           check "API + database" https://api.dine-verse.com/health/ready '"status":"ok"' || down="$down API+database,"
           check "Customer site"  https://www.dine-verse.com/                 'DineVerse'     || down="$down customer-site,"
           check "Business site"  https://business.dine-verse.com/            'DineVerse'     || down="$down business-site,"
