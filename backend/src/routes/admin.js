@@ -8,7 +8,7 @@ const {
   forgotPassword, validateResetPassword, resetPassword,
   getSettings, updateSetting, getPublicSetting,
   broadcastEmail,
-  getCommissionReport, collectCashCommission, getSettlements, getGrowthStats,
+  getCommissionReport, collectCashCommission, remindBalance, rejectBalanceClaim, getSettlements, getGrowthStats,
 } = require('../controllers/adminController');
 const {
   getPlatformOffers, getPlatformOffer, createPlatformOffer,
@@ -45,6 +45,8 @@ router.post('/broadcast',      requireAdmin, broadcastEmail);
 router.get ('/commission',              requireAdmin, getCommissionReport);
 router.get ('/commission/settlements',  requireAdmin, getSettlements);
 router.post('/commission/collect',      requireAdmin, collectCashCommission);
+router.post('/commission/remind',       requireAdmin, remindBalance);
+router.post('/commission/claims/:id/reject', requireAdmin, rejectBalanceClaim);
 
 // Platform offers management
 router.get ('/offers',            requireAdmin, getPlatformOffers);

@@ -298,6 +298,10 @@ exports.webhookHandler = asyncHandler(async (req, res) => {
          RETURNING id`,
         [cafeId, razorpay_payment_id]
       );
+      await db.query(
+        `UPDATE orders SET commission_collected_at = NOW() WHERE cafe_id = $1 AND status = 'paid'
+            AND commission_status = 'auto_deducted' AND commission_collected_at IS NULL AND COALESCE(platform_discount_amount, 0) > 0`,
+        [cafeId]);
       await platformCharge.settleDue(db, cafeId);
       logger.info('Webhook commission settled: cafe %s payment %s, %d orders',
         cafeId, razorpay_payment_id, updated.rows.length);
@@ -622,7 +626,12 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
   //   plus any onlineCredit (DineVerse always owes for online platform offers, since Razorpay already split)
   // Platform charge (after the free months) for finished months
   const charge = await platformCharge.summary(db, cafeId);
-  const netSettlement      = cashGross - cashCredit - onlineCredit + charge.due;
+  // The one balance both sides see (same maths as the admin screen)
+  const bal = await require('../services/balance').balanceOf(db, cafeId);
+  const netSettlement      = bal ? bal.net : cashGross - cashCredit - onlineCredit + charge.due;
+  const { rows: history } = await db.query(
+    `SELECT id, settled_at, net_amount::float AS net, method, payment_reference, notes, orders_count
+       FROM commission_settlements WHERE cafe_id = $1 ORDER BY settled_at DESC NULLS LAST LIMIT 36`, [cafeId]);
   const owedToDineverse    = Math.max(0, netSettlement);
   const dineVerseOwesOwner = Math.max(0, -netSettlement);
 
@@ -634,6 +643,8 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
     fees: g.fees,
     growth_fee_pct: g.growth_fee_pct,
     platform_charge: charge,
+    balance: bal,                 // { fees_held, rewards, charges, net, pending_claim, upi_id }
+    history,                      // cleared balances, newest first
     // Signed balance: + you pay DineVerse, − DineVerse pays you
     net_balance: Math.round(netSettlement * 100) / 100,
 
@@ -695,30 +706,9 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
 exports.createCommissionPayment = asyncHandler(async (req, res) => {
   const cafeId = req.rootCafeId || req.cafeId;
 
-  const result = await db.query(
-    `SELECT
-       COALESCE(SUM(commission_amount), 0)        AS gross_owed,
-       COALESCE(SUM(platform_discount_amount), 0) AS discount_credit
-     FROM orders
-     WHERE cafe_id = $1 AND commission_status = 'cash_due' AND status = 'paid'`,
-    [cafeId]
-  );
-
-  const charges        = await platformCharge.dueAmount(db, cafeId);
-  const grossOwed      = parseFloat(result.rows[0].gross_owed || 0) + charges;
-  const discountCredit = parseFloat(result.rows[0].discount_credit || 0);
-  const amountOwed     = Math.max(0, grossOwed - discountCredit);
-
-  if (discountCredit >= grossOwed && grossOwed > 0) {
-    // DineVerse has fully covered (and possibly exceeded) what owner owes
-    return fail(
-      res,
-      `Your DineVerse rewards credit (₹${discountCredit.toFixed(2)}) covers your balance. Nothing to pay.`,
-      400
-    );
-  }
+  const amountOwed = (await commissionOwedPaise(cafeId)) / 100;
   if (amountOwed < 1) {
-    return fail(res, 'No commission balance due — you\'re all caught up!', 400);
+    return fail(res, 'Nothing to pay — your DineVerse balance is clear.', 400);
   }
 
   const amountPaise = Math.round(amountOwed * 100);
@@ -750,18 +740,9 @@ exports.createCommissionPayment = asyncHandler(async (req, res) => {
 
 // Amount (paise) a café currently owes in cash commission.
 async function commissionOwedPaise(cafeId) {
-  const owedRes = await db.query(
-    `SELECT
-       COALESCE(SUM(commission_amount), 0)        AS gross_owed,
-       COALESCE(SUM(platform_discount_amount), 0) AS discount_credit
-     FROM orders
-     WHERE cafe_id = $1 AND commission_status = 'cash_due' AND status = 'paid'`,
-    [cafeId]
-  );
-  const charges = await platformCharge.dueAmount(db, cafeId);
-  return Math.round(
-    Math.max(0, parseFloat(owedRes.rows[0].gross_owed) - parseFloat(owedRes.rows[0].discount_credit) + charges) * 100
-  );
+  // Same balance both screens show (fees held + platform charge − rewards credited)
+  const b = await require('../services/balance').balanceOf(db, cafeId);
+  return Math.round(Math.max(0, b ? b.net : 0) * 100);
 }
 
 // The Razorpay *order* notes are set server-side in createCommissionPayment;
@@ -850,6 +831,10 @@ exports.verifyCommissionPayment = asyncHandler(async (req, res) => {
     [cafeId, razorpay_payment_id]
   );
 
+  await db.query(
+    `UPDATE orders SET commission_collected_at = NOW() WHERE cafe_id = $1 AND status = 'paid'
+        AND commission_status = 'auto_deducted' AND commission_collected_at IS NULL AND COALESCE(platform_discount_amount, 0) > 0`,
+    [cafeId]);
   await platformCharge.settleDue(db, cafeId);
   logger.info(
     'Commission payment verified for café %s: payment %s, %d orders settled',
@@ -875,6 +860,12 @@ exports.notifyCommissionPayment = asyncHandler(async (req, res) => {
 
   const { rows: [cafe] } = await db.query('SELECT name, email FROM cafes WHERE id = $1', [cafeId]);
   const owed = (await commissionOwedPaise(cafeId)) / 100;
+  // One open "I've paid" at a time: a new one replaces the old
+  await db.query(`UPDATE balance_claims SET status = 'rejected', resolved_at = NOW() WHERE cafe_id = $1 AND status = 'pending'`, [cafeId]);
+  const { rows: [claim] } = await db.query(
+    `INSERT INTO balance_claims (cafe_id, amount, reference, method) VALUES ($1, $2, $3, $4) RETURNING *`,
+    [cafeId, amount.toFixed(2), reference, method]);
+  if (req.io) req.io.to('admin_room').emit('balance_claim', { ...claim, cafe_name: cafe.name });
   const { rows: [ticket] } = await db.query(
     `INSERT INTO support_tickets (cafe_id, cafe_name, cafe_email, subject, message)
      VALUES ($1, $2, $3, $4, $5)

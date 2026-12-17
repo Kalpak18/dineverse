@@ -181,6 +181,8 @@ export const getPublicSetting         = (key) => api.get(`/admin/public-settings
 export const adminGetCommissionReport = (params) => adminApi.get('/admin/commission', { params });
 export const adminGetSettlements      = (params) => adminApi.get('/admin/commission/settlements', { params });
 export const adminCollectCommission   = (data)   => adminApi.post('/admin/commission/collect', data);
+export const adminRemindBalance       = (cafe_id) => adminApi.post('/admin/commission/remind', { cafe_id });
+export const adminRejectBalanceClaim  = (id)      => adminApi.post(`/admin/commission/claims/${id}/reject`);
 
 // Platform offers (admin)
 export const adminGetPlatformOffers      = (params) => adminApi.get('/admin/offers', { params });

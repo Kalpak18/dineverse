@@ -730,6 +730,13 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
     [from || null, to || null, status || null]
   );
 
+  const bal = new Map((await require('../services/balance').balances(db, rows.rows.map((r) => r.id))).map((b) => [b.cafe_id, b]));
+  for (const r of rows.rows) {
+    const b = bal.get(r.id);
+    if (!b) continue;
+    r.net_balance = b.net; r.cash_commission_owed = b.cafe_owes; r.pending_claim = b.pending_claim;
+    r.rewards_credit = b.rewards; r.fees_held = b.fees_held;
+  }
   const totals = rows.rows.reduce((acc, r) => ({
     online_commission_collected: acc.online_commission_collected + parseFloat(r.online_commission_collected),
     cash_commission_owed:        acc.cash_commission_owed        + parseFloat(r.cash_commission_owed),
@@ -759,102 +766,67 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
 });
 
 // ─── POST /api/admin/commission/collect ───────────────────────
-// Mark a café's outstanding cash commissions as collected.
-// Admin calls this after receiving payment from the café (bank transfer / UPI).
-// Creates a settlement record and updates all matching orders' commission_status.
+// "Clear balance": the money moved (café → DineVerse confirmed received, or
+// DineVerse → café paid by UPI). Everything up to now is settled, the
+// settlement is kept as history, and a new count starts at zero.
 exports.collectCashCommission = asyncHandler(async (req, res) => {
-  const { cafe_id, from, to, payment_reference, notes } = req.body;
+  const { cafe_id, payment_reference, notes } = req.body;
   if (!cafe_id) return fail(res, 'cafe_id is required');
-  // How the money moved (either way): upi | bank | razorpay
-  const method = ['upi', 'bank', 'razorpay'].includes(req.body.method) ? req.body.method : 'upi';
+  const method = ['upi', 'bank', 'razorpay', 'cash'].includes(req.body.method) ? req.body.method : 'upi';
+  const balance = require('../services/balance');
 
   const client = await db.pool.connect();
+  let done;
   try {
     await client.query('BEGIN');
-
-    // Lock and fetch all cash_due orders for this café in the period
-    const ordersRes = await client.query(
-      `SELECT id, final_amount, commission_amount, platform_discount_amount, created_at
-       FROM orders
-       WHERE cafe_id = $1
-         AND status = 'paid'
-         AND commission_status = 'cash_due'
-         AND ($2::date IS NULL OR created_at >= $2)
-         AND ($3::date IS NULL OR created_at <= $3 + INTERVAL '1 day')
-       FOR UPDATE`,
-      [cafe_id, from || null, to || null]
-    );
-
-    const platformCharge = require('../services/platformCharge');
-    const chargeDue = await platformCharge.dueAmount(client, cafe_id);
-    if (ordersRes.rows.length === 0 && !(chargeDue > 0)) {
-      await client.query('ROLLBACK');
-      return fail(res, 'Nothing outstanding for this café in the given period', 404);
-    }
-
-    const orderIds     = ordersRes.rows.map((r) => r.id);
-    const totalGmv     = ordersRes.rows.reduce((s, r) => s + parseFloat(r.final_amount), 0);
-    const grossComm    = ordersRes.rows.reduce((s, r) => s + parseFloat(r.commission_amount), 0) + chargeDue;
-    const credit       = ordersRes.rows.reduce((s, r) => s + parseFloat(r.platform_discount_amount || 0), 0);
-    // What the café actually remits: commission minus DineVerse-funded discounts
-    const totalComm    = Math.max(0, grossComm - credit);
-    const net          = Math.round((grossComm - credit) * 100) / 100; // − = DineVerse paid the café
-    const now          = new Date();
-
-    // Mark orders as collected
-    await client.query(
-      `UPDATE orders
-       SET commission_status = 'collected', commission_collected_at = NOW()
-       WHERE id = ANY($1)`,
-      [orderIds]
-    );
-
-    // Create settlement record
-    const settlementRes = await client.query(
-      `INSERT INTO commission_settlements
-         (cafe_id, period_from, period_to, orders_count, total_gmv,
-          cash_commission, online_commission, total_commission,
-          status, settled_at, payment_reference, notes, net_amount, method)
-       VALUES ($1, $2, $3, $4, $5, $6, 0, $6, 'settled', NOW(), $7, $8, $9, $10)
-       RETURNING *`,
-      [
-        cafe_id,
-        from || (ordersRes.rows.length ? ordersRes.rows.reduce((min, r) => r.created_at < min ? r.created_at : min, ordersRes.rows[0].created_at) : now),
-        to   || now,
-        orderIds.length,
-        totalGmv.toFixed(2),
-        totalComm.toFixed(2),
-        payment_reference || null,
-        [notes, chargeDue > 0 ? `Platform charge ₹${chargeDue.toFixed(2)}` : null,
-          credit > 0 ? `Fees + charge ₹${grossComm.toFixed(2)} − rewards credited ₹${credit.toFixed(2)}` : null]
-          .filter(Boolean).join(' · ') || null,
-        net, method,
-      ]
-    );
-
-    await platformCharge.settleDue(client, cafe_id, settlementRes.rows[0].id);
+    await client.query('SELECT 1 FROM cafes WHERE id = $1 FOR UPDATE', [cafe_id]);
+    done = await balance.settle(client, cafe_id, {
+      method, reference: String(payment_reference || '').trim().slice(0, 100) || null,
+      notes: String(notes || '').trim().slice(0, 300) || null,
+    });
+    if (!done) { await client.query('ROLLBACK'); return fail(res, 'Nothing outstanding for this café', 404); }
     await client.query('COMMIT');
-
-    logger.info(
-      'Admin collected cash commission: café=%s orders=%d total=₹%s ref=%s',
-      cafe_id, orderIds.length, totalComm.toFixed(2), payment_reference || 'none'
-    );
-
-    ok(res, {
-      settlement:      settlementRes.rows[0],
-      orders_settled:  orderIds.length,
-      amount_collected: parseFloat(totalComm.toFixed(2)),
-      net,
-    }, net < 0
-      ? `Recorded: DineVerse paid the café ₹${(-net).toFixed(2)} (${orderIds.length} orders)`
-      : `₹${totalComm.toFixed(2)} commission collected from ${orderIds.length} orders`);
-
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();
   }
+
+  const net = parseFloat(done.settlement.net_amount);
+  const amt = `₹${Math.abs(net).toFixed(2)}`;
+  const ref = done.settlement.payment_reference ? ` (ref ${done.settlement.payment_reference})` : '';
+  logger.info('Balance cleared: café=%s net=%s method=%s ref=%s', cafe_id, net, method, done.settlement.payment_reference || 'none');
+  notify(req.io, cafe_id, done.balance.email, net < 0
+    ? { type: 'balance_cleared', title: `DineVerse paid you ${amt}`, body: `Sent to your UPI${ref}. Your balance is now ₹0.`, email: true }
+    : { type: 'balance_cleared', title: `Payment of ${amt} received`, body: `Thank you${ref}. Your DineVerse balance is now ₹0.`, email: true }
+  ).catch(() => {});
+  ok(res, { settlement: done.settlement, net, amount_collected: Math.max(0, net) },
+    net < 0 ? `Recorded: DineVerse paid the café ${amt}` : net > 0 ? `${amt} received — balance cleared` : 'Balance cleared');
+});
+
+// ─── POST /api/admin/commission/remind ────────────────────────
+// Remind one café (or every café with a balance) about what's pending
+exports.remindBalance = asyncHandler(async (req, res) => {
+  const { remindBalances } = require('../services/balanceReminders');
+  const sent = await remindBalances(req.io, req.body.cafe_id ? [req.body.cafe_id] : null);
+  ok(res, { sent }, sent ? `Reminder sent to ${sent} café${sent === 1 ? '' : 's'}` : 'No balance pending');
+});
+
+// ─── POST /api/admin/commission/claims/:id/reject ─────────────
+// The café said "I've paid" but the money never arrived
+exports.rejectBalanceClaim = asyncHandler(async (req, res) => {
+  const { rows: [c] } = await db.query(
+    `UPDATE balance_claims SET status = 'rejected', resolved_at = NOW()
+      WHERE id = $1 AND status = 'pending' RETURNING cafe_id, amount, reference`, [req.params.id]);
+  if (!c) return fail(res, 'Claim not found', 404);
+  const { rows: [cafe] } = await db.query('SELECT email FROM cafes WHERE id = $1', [c.cafe_id]);
+  notify(req.io, c.cafe_id, cafe?.email, {
+    type: 'balance_claim_rejected', title: 'Payment not found',
+    body: `We could not find your payment of ₹${parseFloat(c.amount).toFixed(2)}${c.reference ? ` (ref ${c.reference})` : ''}. Please check and send it again from Billing.`,
+    email: true,
+  }).catch(() => {});
+  ok(res, {}, 'Marked as not received — the café was told');
 });
 
 // ─── GET /api/admin/commission/settlements ────────────────────

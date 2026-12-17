@@ -135,7 +135,9 @@ async function incomeThisMonth(q) {
         WHERE fee_online > 0 AND advance_paid_at >= DATE_TRUNC('month', NOW()))
      SELECT
        (SELECT COALESCE(SUM(amount_paise), 0) / 100.0 FROM payments
-         WHERE status = 'completed' AND created_at >= DATE_TRUNC('month', NOW())) AS subscriptions,
+         WHERE status = 'completed' AND created_at >= DATE_TRUNC('month', NOW()))
+       + (SELECT COALESCE(SUM(amount), 0) FROM platform_charges
+           WHERE status = 'settled' AND settled_at >= DATE_TRUNC('month', NOW())) AS subscriptions,
        (SELECT COALESCE(SUM(commission_amount), 0) FROM fee_orders) AS fees,
        (SELECT COALESCE(SUM(platform_fee), 0) FROM fee_orders WHERE platform_fee > 0) AS app_fees,
        (SELECT COUNT(*) FROM fee_orders WHERE platform_fee > 0) AS fee_orders`

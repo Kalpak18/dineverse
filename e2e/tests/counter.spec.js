@@ -28,7 +28,12 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/billing');
   await expect(page.getByText('₹8.00 platform fee to remit')).toBeVisible();
-  const upi = page.getByRole('link', { name: /Pay ₹8\.00 with any UPI app/ });
+  // Phone: tap to open the UPI app. Laptop: a QR to scan with the phone.
+  const phone = (page.viewportSize()?.width || 0) < 640;
+  const upi = phone
+    ? page.getByRole('link', { name: /Pay ₹8\.00 with any UPI app/ })
+    : page.getByTestId('upi-qr').locator('a[href^="upi:"]'); // hidden button on laptops, same link
+  if (!phone) await expect(page.getByRole('img', { name: 'UPI QR to pay ₹8.00 to dineverse@okaxis' })).toBeVisible();
   const href = await upi.getAttribute('href');
   expect(href).toMatch(/^upi:\/\/pay\?/);
   expect(new URLSearchParams(href.split('?')[1]).get('am')).toBe('8.00');
@@ -40,6 +45,8 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
   await page.getByRole('textbox', { name: /reference number/ }).fill('UTR998877');
   await page.getByRole('button', { name: 'Send to DineVerse' }).click();
   await expect(page.getByText('Thanks! We will confirm your payment shortly.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('claim-waiting')).toContainText('Waiting for DineVerse to confirm');
   const [ticket] = await q('SELECT subject, message FROM support_tickets WHERE cafe_id = $1', [c.cafe.id]);
   expect(ticket.subject).toContain('₹8.00');
   expect(ticket.message).toContain('UTR998877');
@@ -48,6 +55,8 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
   expect(collect.body.amount_collected).toBe(8);
   await page.reload();
   await expect(page.getByText('All platform fees remitted')).toBeVisible();
+  await page.getByTestId('balance-history').locator('summary').click();
+  await expect(page.getByTestId('balance-history')).toContainText('You paid ₹8.00');
 });
 
 test('payout (Razorpay) onboarding is hidden from owners in counter mode', async ({ page }) => {

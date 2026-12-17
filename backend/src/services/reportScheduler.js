@@ -379,10 +379,13 @@ module.exports = function initReportScheduler() {
     );
   }, { timezone: 'UTC' });
 
-  // Run expiry reminders at 09:00 AM IST = 03:30 UTC
-  cron.schedule('30 3 * * *', () => {
-    sendExpiryReminders().catch((err) =>
-      logger.error('[Expiry] Scheduler error: %s', err.message)
+  // (Plan-expiry reminders are off: cafés have no plans any more.)
+
+  // Month end: on the 1st at 10:00 IST (04:30 UTC) tell every café with a
+  // pending DineVerse balance what it owes or what DineVerse will send it
+  cron.schedule('30 4 1 * *', () => {
+    require('./balanceReminders').remindBalances(null).catch((err) =>
+      logger.error('[Balance] Month-end reminder error: %s', err.message)
     );
   }, { timezone: 'UTC' });
 
@@ -394,5 +397,5 @@ module.exports = function initReportScheduler() {
     );
   }, { timezone: 'UTC' });
 
-  logger.info('[Report] Daily report + expiry reminder + reservation auto-cancel schedulers started');
+  logger.info('[Report] Daily report + month-end balance reminder + reservation auto-cancel schedulers started');
 };

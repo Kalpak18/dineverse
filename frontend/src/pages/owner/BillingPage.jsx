@@ -3,6 +3,8 @@ import { getCommissionSummary, createCommissionPaymentOrder, verifyCommissionPay
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import UpiQr from '../../components/UpiQr';
+import { Link } from 'react-router-dom';
 import { loadRazorpayScript } from '../../utils/razorpayLoader';
 import { Banknote, Check, CircleCheck, CreditCard, Gift, Landmark, Lightbulb, Mail, Send, Smartphone, Zap } from 'lucide-react';
 
@@ -23,6 +25,41 @@ const STATUS_BADGE = {
   collected:     { text: 'Remitted',     cls: 'bg-gray-100 text-gray-500' },
   pending:       { text: 'Pending',      cls: 'bg-yellow-100 text-yellow-700' },
 };
+
+// Cleared balances, month by month (both directions)
+function BalanceHistory({ history }) {
+  if (!history?.length) return null;
+  const groups = [];
+  for (const h of history) {
+    const m = new Date(h.settled_at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    if (!groups.length || groups[groups.length - 1].month !== m) groups.push({ month: m, items: [] });
+    groups[groups.length - 1].items.push(h);
+  }
+  return (
+    <details className="rounded-2xl border border-gray-200 bg-white p-5" data-testid="balance-history">
+      <summary className="cursor-pointer font-semibold text-gray-900">Cleared balances</summary>
+      <div className="mt-3 space-y-3">
+        {groups.map((g) => (
+          <div key={g.month}>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{g.month}</p>
+            {g.items.map((h) => (
+              <div key={h.id} className="flex items-start justify-between gap-3 py-1.5 border-b border-gray-50 last:border-0 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium text-gray-900">{h.net < 0 ? `DineVerse paid you ₹${fmt(-h.net)}` : h.net > 0 ? `You paid ₹${fmt(h.net)}` : 'Balanced out (₹0)'}</p>
+                  {h.notes && <p className="text-xs text-gray-500 truncate">{h.notes}</p>}
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <p className="text-xs text-gray-500">{new Date(h.settled_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
+                  {h.payment_reference && <p className="text-[11px] text-gray-400 font-mono">{h.payment_reference}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
 
 // Platform charge: free months, then a share of food sales by size (same
 // rules as on business.dine-verse.com)
@@ -187,6 +224,7 @@ export default function BillingPage() {
       </div>
 
       <PlatformChargeCard pc={data.platform_charge} />
+      <BalanceHistory history={data.history} />
 
       {/* ── Settlement banner (3 states: owe / clear / DineVerse owes you) ── */}
       {dineVerseOwesYou > 0 ? (
@@ -206,6 +244,13 @@ export default function BillingPage() {
                 <div>· minus ₹{fmt(cashGross)} app fees you collected for DineVerse</div>
                 {data.platform_charge?.due > 0 && <div>· minus ₹{fmt(data.platform_charge.due)} platform charge</div>}
               </div>
+              {data.balance?.upi_id ? (
+                <p className="mt-2 text-sm text-purple-800">Sent to your UPI <b>{data.balance.upi_id}</b>. You will get a notification when it is paid.</p>
+              ) : (
+                <p className="mt-2 text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+                  Add your UPI ID in <Link to="/owner/profile" className="font-semibold underline">Profile</Link> so DineVerse can send it.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -225,6 +270,7 @@ export default function BillingPage() {
           </div>
           <RemitPanel
             amount={cashOwed}
+            claim={data.balance?.pending_claim}
             cafeName={cafe?.name}
             details={data.remit?.details}
             onReported={load}
@@ -480,7 +526,7 @@ export default function BillingPage() {
 // How a café pays DineVerse its platform fee without Razorpay: UPI (opens the
 // UPI app with the amount filled in) or bank transfer, then reports the
 // reference so the DineVerse team can confirm it and mark the fees collected.
-function RemitPanel({ amount, cafeName, details, onReported }) {
+function RemitPanel({ amount, cafeName, details, claim, onReported }) {
   const [form, setForm]       = useState(null); // null = closed
   const [sending, setSending] = useState(false);
   const upi  = details?.upi_id?.trim();
@@ -516,8 +562,18 @@ function RemitPanel({ amount, cafeName, details, onReported }) {
           DineVerse will share payment details with you. Once you have paid, tap “I've paid” below.
         </p>
       )}
+      {claim && (
+        <div className="rounded-xl bg-white border border-amber-300 px-3 py-2.5 text-sm text-amber-900" data-testid="claim-waiting">
+          <b>Waiting for DineVerse to confirm</b> your ₹{fmt(claim.amount)} (ref {claim.reference}). Your balance clears when it is confirmed.
+        </div>
+      )}
       {upi && (
-        <div className="rounded-xl bg-white border border-orange-200 p-3 space-y-2">
+        <div className="hidden sm:flex justify-center rounded-xl bg-white border border-orange-200 p-3">
+          <UpiQr vpa={upi} name={details.payee_name || 'DineVerse'} amount={amount} note={`DineVerse platform fee - ${cafeName || ''}`} />
+        </div>
+      )}
+      {upi && (
+        <div className="rounded-xl bg-white border border-orange-200 p-3 space-y-2 sm:hidden">
           <a href={upiLink} className="flex items-center justify-center gap-2 w-full min-h-[48px] rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm">
             <Smartphone className="w-4 h-4 flex-shrink-0" />Pay ₹{fmt(amount)} with any UPI app
           </a>
