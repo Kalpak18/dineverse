@@ -8,13 +8,13 @@ What to do when things break. Keep this file short and current — if a section 
 
 | Layer | Where | URL |
 |---|---|---|
-| Frontend | Vercel | https://dine-verse.com, https://dineverse.onrender.com (legacy) |
-| Backend | Render | https://dineverse.onrender.com |
-| Database | Neon (current) | console.neon.tech |
+| Frontend | Vercel | www.dine-verse.com, business.dine-verse.com, rider.dine-verse.com |
+| Backend | Contabo VPS (Docker) via Cloudflare Tunnel | https://api.dine-verse.com — see `deploy/oracle/README.md` |
+| Database | Postgres container on the same VPS | `deploy/oracle/docker-compose.yml` (`db` service) |
 | Object storage | AWS S3 | bucket: `cafestation2026`, region `ap-south-1` |
 | Error tracking | Sentry | sentry.io → projects: `dineverse-backend`, `dineverse-frontend` |
-| Uptime | UptimeRobot | uptimerobot.com → monitor: `dineverse-backend /health` |
-| Backups | GitHub Actions | `.github/workflows/db-backup.yml`, runs 03:00 IST nightly |
+| Uptime | GitHub Actions | `.github/workflows/uptime.yml`, every 5 min; down → "Site down" issue (email) |
+| Backups | `backup` container on the VPS | `deploy/oracle/backup/`, nightly to `/backups` + R2 bucket `dineverse-backups`; restore: `deploy/oracle/scripts/restore.sh` |
 
 ---
 

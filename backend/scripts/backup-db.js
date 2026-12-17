@@ -6,7 +6,7 @@
  * S3 lifecycle rule (set bucket policy: expire dineverse-backups/* after 7d).
  *
  * Run locally:  DATABASE_URL=... S3_BUCKET_NAME=... AWS_*=... node scripts/backup-db.js
- * Run in CI:    invoked from .github/workflows/db-backup.yml on cron
+ * Production backups run on the server instead (deploy/oracle/backup/).
  *
  * Requires pg_dump installed (apt: postgresql-client). The GH Action workflow
  * installs it before running this script.
