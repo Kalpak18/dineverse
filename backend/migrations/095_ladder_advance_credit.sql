@@ -9,8 +9,8 @@
 -- 2. App fee: takeaway ₹8 under ₹299, ₹12 from ₹299; delivery ₹12; dine-in ₹0.
 -- 3. Takeaway advance: the customer pays 50% or 100% to the café's own UPI
 --    before the order reaches the kitchen (stops no-show orders).
--- 4. Settlements say which way the money went and how (UPI, bank,
---    subscription credit), so cafés and DineVerse see the same numbers.
+-- 4. Settlements say which way the money went and how (UPI, bank), so
+--    cafés and DineVerse see the same numbers.
 
 ALTER TABLE orders
   ADD COLUMN IF NOT EXISTS ladder_key      VARCHAR(16),
@@ -33,11 +33,7 @@ ALTER TABLE service_requests
 
 ALTER TABLE commission_settlements
   ADD COLUMN IF NOT EXISTS net_amount NUMERIC(10,2),   -- + café paid DineVerse, − DineVerse paid café
-  ADD COLUMN IF NOT EXISTS method     VARCHAR(24);     -- upi | bank | razorpay | subscription_credit
-
-ALTER TABLE payments
-  ADD COLUMN IF NOT EXISTS credit_paise  INTEGER NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS credit_cutoff TIMESTAMPTZ;
+  ADD COLUMN IF NOT EXISTS method     VARCHAR(24);     -- upi | bank | razorpay
 
 UPDATE platform_settings
    SET value = value

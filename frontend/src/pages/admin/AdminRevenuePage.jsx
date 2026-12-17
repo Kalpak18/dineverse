@@ -247,7 +247,7 @@ export default function AdminRevenuePage() {
                             : <span className="text-green-400">₹{fmt(s.total_commission)} from café</span>}
                         </td>
                         <td className="px-4 py-3 text-xs text-gray-400">
-                          {{ upi: 'UPI', bank: 'Bank', razorpay: 'Razorpay', subscription_credit: 'Plan credit' }[s.method] || '—'}
+                          {{ upi: 'UPI', bank: 'Bank', razorpay: 'Razorpay'}[s.method] || '—'}
                         </td>
                         <td className="px-4 py-3 text-xs text-gray-500 font-mono">{s.payment_reference || '—'}</td>
                         <td className="px-4 py-3 text-gray-400 text-xs">

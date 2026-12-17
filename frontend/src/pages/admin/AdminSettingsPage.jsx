@@ -423,7 +423,7 @@ function GrowthSettings({ initial, onSave, saving }) {
         ))}
       </div>
       <p className="text-xs text-gray-500">
-        Rewards come straight off the customer's bill. Cafés pay nothing for them: DineVerse pays the café back (netted against the fees the café holds, then UPI or plan credit). Paid only from the pool: fees above the kept share + the profit share.
+        Rewards come straight off the customer's bill. Cafés pay nothing for them: DineVerse pays the café back (netted against the fees the café holds, the rest by UPI). Paid only from the pool: fees above the kept share + the profit share.
       </p>
       <button onClick={() => onSave(v)} disabled={saving}
         className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium rounded-lg disabled:opacity-50">

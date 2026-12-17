@@ -22,7 +22,7 @@ test('each app is its own installable app on its own address', async ({ page }, 
   await expect(page).toHaveURL(`${ORIGIN.business}/`);
   expect(await manifestOf(page)).toBe('/business.webmanifest');
   await expect(page).toHaveTitle(/DineVerse Business/);
-  await expect(page.getByRole('button', { name: 'Start 30-Day Free Trial' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start Free', exact: true }).last()).toBeVisible();
 
   await page.goto(`${ORIGIN.rider}/`);
   await expect(page).toHaveURL(`${ORIGIN.rider}/`);
@@ -61,7 +61,7 @@ test('old links and links into another app land in the right app', async ({ page
   await page.goto(`${CUSTOMER}/`);
   await page.getByRole('link', { name: /Own a café or restaurant/ }).click();
   await expect(page).toHaveURL(`${ORIGIN.business}/`);
-  await page.getByRole('button', { name: 'Start 30-Day Free Trial' }).click();
+  await page.getByRole('button', { name: 'Start Free', exact: true }).last().click();
   await expect(page).toHaveURL(`${ORIGIN.business}/owner/register`);
 });
 

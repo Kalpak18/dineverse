@@ -193,7 +193,7 @@ function TestimonialsSection() {
 
 const SEO_TITLE = 'DineVerse Business | QR Ordering, Kitchen Display & GST Billing for Cafés';
 const SEO_DESC  = 'Run your café or restaurant from one app: QR table ordering, live kitchen display, '
-  + 'GST billing, tables, staff and reports. 30-day free trial, no card needed. Made in India.';
+  + 'GST billing, tables, staff and reports. Free for cafés, no monthly fee. Made in India.';
 const SEO_URL   = 'https://business.dine-verse.com/';
 
 export default function BusinessHome() {
@@ -219,7 +219,7 @@ export default function BusinessHome() {
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web, Android',
           description: SEO_DESC,
-          offers: { '@type': 'Offer', price: '499', priceCurrency: 'INR', description: '30-day free trial, then from ₹499/month' },
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR', description: 'Free for cafés and restaurants. No monthly fee.' },
           publisher: { '@type': 'Organization', name: 'DineVerse', url: 'https://www.dine-verse.com/' },
         })}</script>
       </Helmet>
@@ -264,7 +264,7 @@ export default function BusinessHome() {
                 onClick={() => goBusiness('/owner/register')}
                 className="px-7 py-3.5 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl text-base transition-colors shadow-lg shadow-brand-200"
               >
-                Start 30-Day Free Trial
+                Start Free
               </button>
               <button
                 onClick={() => goBusiness('/owner/login')}
@@ -285,7 +285,7 @@ export default function BusinessHome() {
                 </span>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-3">No credit card required · Cancel anytime · From ₹499/month after trial</p>
+            <p className="text-xs text-gray-400 mt-3">Free for cafés · No monthly fee · No credit card</p>
           </div>
 
           {/* Phone mockup */}
@@ -353,7 +353,7 @@ export default function BusinessHome() {
           {[
             { value: 'QR-first', label: 'No app download for customers' },
             { value: 'GST-ready', label: 'Legal tax invoices, one tap' },
-            { value: '30 days', label: 'Free trial — no card needed' },
+            { value: '₹0', label: 'Free for cafés — no monthly fee' },
             { value: '< 1 hour', label: 'Setup to first live order' },
           ].map((stat) => (
             <div key={stat.label}>
@@ -592,7 +592,7 @@ export default function BusinessHome() {
               onClick={() => goBusiness('/owner/register')}
               className="px-8 py-4 bg-white hover:bg-gray-50 text-brand-600 font-bold rounded-xl transition-colors shadow-lg"
             >
-              Start Free Trial — No Card Needed
+              Start Free — No Card Needed
             </button>
             <a
               href="mailto:hello@dine-verse.com"
@@ -601,7 +601,7 @@ export default function BusinessHome() {
               Book a Demo
             </a>
           </div>
-          <p className="text-white/60 text-xs mt-4">30-day free trial · Full access · No credit card · Cancel anytime</p>
+          <p className="text-white/60 text-xs mt-4">Free for cafés · Full access · No monthly fee · No credit card</p>
         </div>
       </section>
 

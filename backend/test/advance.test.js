@@ -1,11 +1,9 @@
 // Takeaway advance: with a UPI ID set, takeaway needs 50% or full payment to
 // the café's own UPI before the kitchen sees the order. The cashier confirms
 // the UPI reference; unpaid orders are cancelled and their stock comes back.
-// Plus: rewards DineVerse owes a café come off its next subscription.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
-const { startServer, api, createCafe, createMenuItem, login, sleep, RZP_SECRET } = require('./helpers');
+const { startServer, api, createCafe, createMenuItem, login, sleep } = require('./helpers');
 
 let srv, cafe, item, owner;
 before(async () => {
@@ -104,40 +102,4 @@ test('dine-in and cafés without a UPI ID need no advance', async () => {
   });
   assert.equal(t.status, 201);
   assert.equal(t.body.order.advance_status, null);
-});
-
-test('rewards DineVerse owes a café come off its next plan, and those orders are settled', async () => {
-  const c2 = await createCafe(srv.db);
-  const token = (await login(srv.base, c2.email)).token;
-  // Two paid dine-in orders where DineVerse gave ₹15 + ₹30 rewards (no fees)
-  await srv.db.query(
-    `INSERT INTO orders (cafe_id, customer_name, table_number, order_type, total_amount, final_amount, status,
-                         platform_discount_amount, commission_amount, commission_status, paid_at)
-     VALUES ($1, 'A', '1', 'dine-in', 200, 185, 'paid', 15, 0, 'cash_due', NOW() - INTERVAL '1 hour'),
-            ($1, 'B', '2', 'dine-in', 300, 270, 'paid', 30, 0, 'cash_due', NOW() - INTERVAL '1 hour')`, [c2.id]);
-
-  const plans = await api(srv.base, 'GET', '/payments/plans', { token });
-  assert.equal(plans.body.dineverse_credit_rupees, 45);
-  assert.equal(plans.body.plans.find((p) => p.key === 'basic_1month').credit_rupees, 45);
-
-  const created = await api(srv.base, 'POST', '/payments/create-order', { token, body: { plan_key: 'basic_1month' } });
-  assert.equal(created.status, 200, JSON.stringify(created.body));
-  assert.equal(created.body.amount, 49900 - 4500); // ₹499 − ₹45
-  assert.equal(created.body.credit, 45);
-
-  const rzpOrder = created.body.order_id;
-  const pay = rzpOrder.replace('order_', 'pay_');
-  const sig = crypto.createHmac('sha256', RZP_SECRET).update(`${rzpOrder}|${pay}`).digest('hex');
-  const v = await api(srv.base, 'POST', '/payments/verify', {
-    token, body: { razorpay_order_id: rzpOrder, razorpay_payment_id: pay, razorpay_signature: sig },
-  });
-  assert.equal(v.status, 200, JSON.stringify(v.body));
-
-  const { rows } = await srv.db.query('SELECT DISTINCT commission_status FROM orders WHERE cafe_id = $1', [c2.id]);
-  assert.deepEqual(rows, [{ commission_status: 'collected' }]);
-  const { rows: [st] } = await srv.db.query(
-    'SELECT net_amount::float AS net, method, orders_count FROM commission_settlements WHERE cafe_id = $1', [c2.id]);
-  assert.deepEqual(st, { net: -45, method: 'subscription_credit', orders_count: 2 });
-  const after = await api(srv.base, 'GET', '/payments/plans', { token });
-  assert.equal(after.body.dineverse_credit_rupees, 0);
 });

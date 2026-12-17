@@ -157,7 +157,7 @@ export default function BillingPage() {
                 DineVerse owes you ₹{fmt(dineVerseOwesYou)}
               </p>
               <p className="text-sm text-purple-700 mt-0.5">
-                Rewards DineVerse gave your customers are more than the app fees you collected. We pay you the difference by UPI at month end, or take it off your plan when you renew. Nothing to do.
+                Rewards DineVerse gave your customers are more than the app fees you collected. We send you the difference by UPI at month end. Nothing to do.
               </p>
               <div className="mt-2 text-xs text-purple-600 space-y-0.5">
                 {platformCredit > 0 && <div>· ₹{fmt(platformCredit)} rewards paid by DineVerse (counter orders)</div>}
