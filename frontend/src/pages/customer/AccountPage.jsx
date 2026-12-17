@@ -268,7 +268,8 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
           )}
         </section>
 
-        {credits && (
+        {/* Old cashback balances only: savings now come straight off the bill */}
+        {credits?.balance > 0 && (
           <section className="rounded-2xl bg-gradient-to-br from-green-600 to-emerald-700 text-white p-4">
             <p className="text-xs uppercase tracking-wide text-green-100 font-semibold">DineVerse credits</p>
             <p className="text-3xl font-black mt-0.5">{rupees(credits.balance).replace('.00', '')}</p>

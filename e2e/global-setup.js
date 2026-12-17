@@ -35,6 +35,17 @@ module.exports = async () => {
   const dbUrl = Object.assign(new URL(adminUrl), { pathname: `/${dbName}` }).toString();
   execFileSync('node', ['scripts/migrate.js'], { cwd: BACKEND, env: { ...process.env, DATABASE_URL: dbUrl }, stdio: 'ignore' });
 
+  // DineVerse offers are paid from profit only. Give the test month some
+  // income (one subscription, ₹50,000) so offers are on, like a live month.
+  const seedDb = new Pool({ connectionString: dbUrl });
+  const { rows: [payer] } = await seedDb.query(
+    `INSERT INTO cafes (name, slug, email, password_hash, setup_completed, is_open)
+     VALUES ('Subscriber', 'e2e-subscriber', 'subscriber@t.com', 'x', false, false) RETURNING id`);
+  await seedDb.query(
+    `INSERT INTO payments (cafe_id, razorpay_order_id, amount_paise, plan_type, status)
+     VALUES ($1, 'order_e2e_income', 5000000, 'yearly', 'completed')`, [payer.id]);
+  await seedDb.end();
+
   // E2E_SKIP_BUILD=1 reuses the last e2e build (only valid if nothing rebuilt frontend/dist since)
   if (process.env.E2E_SKIP_BUILD !== '1') {
     execFileSync('npx', ['vite', 'build'], {

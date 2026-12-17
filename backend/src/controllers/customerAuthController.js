@@ -157,9 +157,9 @@ exports.perks = asyncHandler(async (req, res) => {
   if (!cafe) return fail(res, 'Café not found', 404);
   const s = await growth.settings();
   const p = await growth.perksFor(db, s, { cafeId: cafe.id, account: req.customer, phone: req.query.phone });
-  // A first-visit grant also needs budget left this month
-  if (p.first_visit && !(await growth.budgetAllows(db, s, Math.min(p.first_visit.max, 1)))) p.first_visit = null;
-  return ok(res, { perks: { first_visit: p.first_visit, credits: p.credits, max_use_pct: s.cashback.max_use_pct } });
+  // Savings are paid from profit: none left this month, none offered
+  if (!(await growth.budgetAllows(db, s, 1))) { p.first_visit = null; p.saving = null; }
+  return ok(res, { perks: { first_visit: p.first_visit, saving: p.saving, credits: p.credits, max_use_pct: s.cashback.max_use_pct } });
 });
 
 // Credits balance + history (account page)

@@ -1,6 +1,7 @@
 // DineVerse offers on a phone, dine-in: a guest sees the first-visit offer,
-// signs up from the cart, gets it on the bill; paying earns credits; the next
-// visit spends them. Menu prices never change; dine-in has no app fee.
+// signs up from the cart, gets it off the bill; the next visit gets the
+// every-order saving off the bill. Cafés pay nothing; menu prices never
+// change; dine-in has no app fee.
 const { test, expect } = require('../fixtures');
 const { seedCafe, login, q, api, advance, openMenu } = require('../support');
 
@@ -50,24 +51,25 @@ test('first-visit offer and credits on a dine-in order', async ({ page }, info) 
   await expect(page.getByText('First visit offer · DineVerse')).toBeVisible();
 
   const [o] = await q('SELECT id, final_amount::float AS f, first_visit_discount::float AS fv, growth_fee::float AS gf, platform_fee::float AS fee FROM orders WHERE cafe_id = $1', [c.cafe.id]);
-  expect(o).toMatchObject({ f: 238, fv: 42, gf: 11.2, fee: 0 });
+  expect(o).toMatchObject({ f: 238, fv: 42, gf: 0, fee: 0 });   // the café pays nothing
 
-  // Café takes cash at the counter → 5% back (₹11 on ₹238 of food)
+  // Café takes cash at the counter: ₹238 — no credits to explain
   await advance(owner.token, o.id, 'served');
   const paid = await api('PATCH', `/orders/${o.id}/status`, { token: owner.token, body: { status: 'paid', payment_mode: 'cash' } });
   expect(paid.status).toBe(200);
-  // Credits are added just after the payment is recorded
-  await expect.poll(async () => (await q('SELECT credits_earned::float AS e FROM orders WHERE id = $1', [o.id]))[0].e).toBe(11);
-  await page.reload();
-  await expect(page.getByText(/You earned ₹11\.00 DineVerse credits/)).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(500);
+  expect((await q('SELECT credits_earned::float AS e FROM orders WHERE id = $1', [o.id]))[0].e).toBe(0);
 
-  // Next visit: no first-visit offer, credits switch on by default
-  await toCart(page, c, 'Cold Coffee');
-  await expect(page.getByText('Use my DineVerse credits')).toBeVisible();
+  // Next visit: 5% off straight away (₹280 → ₹266), no first-visit offer
+  await toCart(page, c, 'Chicken Biryani');
   await expect(page.getByText('First visit 15% off')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Place Order/ })).toContainText('₹109.00');   // ₹120 − ₹11
+  await expect(page.getByText('Use my DineVerse credits')).toHaveCount(0);
+  await expect(page.getByText('5% off', { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Place Order/ })).toContainText('₹266.00');
   await page.getByRole('button', { name: /^Place Order/ }).click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);
-  await expect(page.getByText('DineVerse credits').first()).toBeVisible();
+  await expect(page.getByText('Saving · DineVerse').first()).toBeVisible();
+  const [o2] = await q('SELECT final_amount::float AS f, instant_discount::float AS s, growth_fee::float AS gf FROM orders WHERE cafe_id = $1 ORDER BY created_at DESC LIMIT 1', [c.cafe.id]);
+  expect(o2).toMatchObject({ f: 266, s: 14, gf: 0 });
 });

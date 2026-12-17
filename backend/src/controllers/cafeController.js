@@ -11,7 +11,10 @@ const withPaymentMode = async (cafe) => ({
   ...cafe,
   online_payments: !!cafe.razorpay_route_enabled && await onlineOrderPaymentsEnabled(),
   // App fee + DineVerse offers (admin settings; not part of the café cache)
-  growth: growth.publicView(await growth.settings()),
+  growth: await (async () => {
+    const s = await growth.settings();
+    return growth.publicView(s, await growth.offersOn(db, s));
+  })(),
 });
 
 // Public: get café by slug (for customer-facing pages)

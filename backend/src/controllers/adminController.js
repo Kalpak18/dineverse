@@ -501,6 +501,7 @@ exports.updateSetting = asyncHandler(async (req, res) => {
   );
 
   await clearSetting(key); // applies immediately on public paths
+  if (key === 'growth') require('../services/growth').resetOffersMemo();
   logger.info('Admin updated setting: %s', key);
   ok(res, { setting: result.rows[0] }, 'Setting updated');
 });
@@ -854,6 +855,8 @@ exports.getGrowthStats = asyncHandler(async (req, res) => {
        COALESCE(SUM(growth_fee) FILTER (WHERE status = 'paid'), 0)                     AS growth_fees,
        COALESCE(SUM(first_visit_discount), 0)                                           AS first_visit_spent,
        COUNT(*) FILTER (WHERE first_visit_discount > 0)                                 AS first_visit_orders,
+       COALESCE(SUM(instant_discount), 0)                                               AS saving_spent,
+       COUNT(*) FILTER (WHERE instant_discount > 0)                                     AS saving_orders,
        COALESCE(SUM(credits_used), 0)                                                   AS credits_spent,
        COUNT(*) FILTER (WHERE customer_account_id IS NOT NULL)                          AS account_orders,
        COUNT(*)                                                                         AS all_orders
@@ -866,14 +869,18 @@ exports.getGrowthStats = asyncHandler(async (req, res) => {
        (SELECT COUNT(*) FROM customer_accounts) AS accounts,
        (SELECT COUNT(*) FROM customer_accounts WHERE created_at >= DATE_TRUNC('month', NOW())) AS new_accounts`
   );
-  const spent = await growth.spentThisMonth(db);
+  const b = await growth.budget(db, s);
   ok(res, {
     settings: s,
     month: {
       app_fees: parseFloat(m.app_fees), growth_fees: parseFloat(m.growth_fees),
       first_visit_spent: parseFloat(m.first_visit_spent), first_visit_orders: Number(m.first_visit_orders),
+      saving_spent: parseFloat(m.saving_spent), saving_orders: Number(m.saving_orders),
+      // Profit-funded budget: received − running costs, share_pct % of that
+      subscriptions: b.subscriptions, fees_received: b.fees, received: b.received,
+      costs: b.costs, profit: b.profit, share_pct: b.share_pct, budget_left: b.left,
       credits_issued: parseFloat(c.credits_issued), credits_spent: parseFloat(m.credits_spent),
-      budget_used: spent, budget: s.monthly_budget,
+      budget_used: b.spent, budget: b.total,
       account_orders: Number(m.account_orders), all_orders: Number(m.all_orders),
     },
     accounts: Number(c.accounts), new_accounts: Number(c.new_accounts),

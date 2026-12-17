@@ -152,7 +152,8 @@ export default function CartPage() {
       .catch(() => setAllOffers([]));
   }, [slug]);
 
-  // DineVerse offers: app fee + first-visit offer + credits. Fresh from the
+  // DineVerse offers: app fee + first-visit / every-order saving (+ old
+  // credits). Fresh from the
   // café payload (admin can change them); perks only for logged-in customers.
   const [growthCfg, setGrowthCfg] = useState(() => session?.growth || null);
   const [perks, setPerks] = useState(null);
@@ -210,7 +211,7 @@ export default function CartPage() {
   const offerAmt = offerPreview?.applied ? Math.min(total, Math.max(0, parseFloat(offerPreview.discount_amount || 0))) : 0;
   // DineVerse-paid perks come after the café's own offer (same order as the server)
   const dv = computePerks(perks, Math.max(0, total - offerAmt), useCredits);
-  const discountAmt = offerAmt + dv.firstVisit + dv.credits;
+  const discountAmt = offerAmt + dv.firstVisit + dv.saving + dv.credits;
 
   if (hasGst) {
     if (taxInclusive) {
@@ -735,17 +736,21 @@ export default function CartPage() {
       </div>
 
       {/* DineVerse offers — the reason to order through the app, dine-in too */}
-      {!account && growthCfg?.first_visit && (
+      {!account && (growthCfg?.first_visit || growthCfg?.saving) && (
         <button type="button" onClick={() => navigate(`/account?from=${slug}&mode=signup`)}
           className="mx-4 mt-4 w-[calc(100%-2rem)] text-left rounded-xl border border-green-200 bg-green-50 p-3.5 flex items-center gap-3">
           <span className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><Gift className="w-5 h-5" /></span>
           <span className="flex-1 min-w-0">
             <span className="block font-bold text-green-800 text-sm">
-              Get {growthCfg.first_visit.percent}% off your first visit here
+              {growthCfg.first_visit
+                ? `Get ${growthCfg.first_visit.percent}% off your first visit here`
+                : `Get ${growthCfg.saving.percent}% off every order`}
             </span>
             <span className="block text-xs text-green-700 mt-0.5">
-              Up to {c(growthCfg.first_visit.max)} off{growthCfg.first_visit.min_bill > 0 ? ` on bills over ${c(growthCfg.first_visit.min_bill)}` : ''}
-              {growthCfg.cashback ? ` · ${growthCfg.cashback.percent}% back as credits on every order` : ''}. Free account, 30 seconds.
+              {[
+                growthCfg.first_visit && `Up to ${c(growthCfg.first_visit.max)} off${growthCfg.first_visit.min_bill > 0 ? ` on bills over ${c(growthCfg.first_visit.min_bill)}` : ''}`,
+                growthCfg.saving && `then ${growthCfg.saving.percent}% off every order`,
+              ].filter(Boolean).join(' · ')}. Taken off your bill. Free account, 30 seconds.
             </span>
           </span>
           <span className="text-green-700 font-bold text-sm flex-shrink-0">Sign up →</span>
@@ -1054,6 +1059,14 @@ export default function CartPage() {
               <span className="flex items-center gap-1"><Gift className="w-4 h-4" />First visit {perks.first_visit.percent}% off
                 <span className="text-[10px] bg-green-50 text-green-700 rounded px-1">DineVerse</span></span>
               <span>-{c(dv.firstVisit)}</span>
+            </div>
+          )}
+
+          {dv.saving > 0 && (
+            <div className="flex justify-between text-green-600 font-medium">
+              <span className="flex items-center gap-1"><Gift className="w-4 h-4" />{perks.saving.percent}% off
+                <span className="text-[10px] bg-green-50 text-green-700 rounded px-1">DineVerse</span></span>
+              <span>-{c(dv.saving)}</span>
             </div>
           )}
 

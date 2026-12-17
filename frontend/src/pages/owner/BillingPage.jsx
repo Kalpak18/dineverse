@@ -92,7 +92,7 @@ export default function BillingPage() {
 
   const rate              = parseFloat(data.commission_rate ?? 2);
   const appFee            = parseFloat(data.app_fee ?? 5);
-  const growthPct         = parseFloat(data.growth_fee_pct ?? 4);
+  const growthPct         = parseFloat(data.growth_fee_pct ?? 0);
   const cashOwed          = parseFloat(data.cash_commission_owed || 0);     // net after discount credit (clamped at 0)
   const cashGross         = parseFloat(data.cash_commission_gross || 0);    // before credit
   const platformCredit    = parseFloat(data.platform_discount_credit || 0); // DineVerse-funded offers (cash stream)
@@ -325,8 +325,10 @@ export default function BillingPage() {
                 <Gift className="w-4 h-4 mt-px flex-shrink-0 text-brand-500" />
                 <p>
                   <strong className="text-gray-700">DineVerse offers bring you customers.</strong>{' '}
-                  First-visit discounts and DineVerse credits are paid by DineVerse — you get your full price, taken off your fee bill.
-                  On those bills only, you pay a <strong className="text-gray-700">{growthPct}% growth fee</strong>. Regular orders: nothing.
+                  DineVerse savings on a customer's bill are paid by DineVerse — you get your full price, taken off your fee bill.
+                  {growthPct > 0
+                    ? <> On those bills only, you pay a <strong className="text-gray-700">{growthPct}% growth fee</strong>. Regular orders: nothing.</>
+                    : <> They cost you <strong className="text-gray-700">nothing</strong>.</>}
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">

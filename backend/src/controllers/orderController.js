@@ -489,25 +489,29 @@ exports.createOrder = asyncHandler(async (req, res) => {
       offerId = null;
     }
 
-    // ── DineVerse perks: first visit at this café + credits (logged-in app
-    // customers only, never staff orders). Paid by DineVerse — they join the
-    // platform-funded discount the café's dues already net off.
+    // ── DineVerse savings: first visit at this café, or the every-order saving,
+    // plus old credits (logged-in app customers only, never staff orders).
+    // Paid by DineVerse from profit — they join the platform-funded discount
+    // the café's dues already net off, so the café still gets its full price.
     const growthCfg = await growth.settings();
     const offerDiscount = discountAmount;
     const platformOfferPart = offerFundedBy === 'platform' ? discountAmount : 0;
     let firstVisitDiscount = 0;
+    let instantDiscount = 0;
     let creditsUsed = 0;
     if (req.customer && !staff) {
       const perks = await growth.perksFor(client, growthCfg, { cafeId, account: req.customer, phone: customer_phone });
       const base = Math.max(0, total - discountAmount);
       let d = growth.computeDiscounts(growthCfg, perks, base, req.body.use_credits === true);
-      if (d.firstVisit > 0 && !(await growth.budgetAllows(client, growthCfg, d.firstVisit))) {
-        d = growth.computeDiscounts(growthCfg, { ...perks, first_visit: null }, base, req.body.use_credits === true);
+      // Out of profit budget: no new savings (old credits are still honoured)
+      if (d.firstVisit + d.saving > 0 && !(await growth.budgetAllows(client, growthCfg, d.firstVisit + d.saving))) {
+        d = growth.computeDiscounts(growthCfg, { ...perks, first_visit: null, saving: null }, base, req.body.use_credits === true);
       }
       firstVisitDiscount = d.firstVisit;
+      instantDiscount = d.saving;
       creditsUsed = d.credits;
     }
-    const dvDiscount = firstVisitDiscount + creditsUsed;
+    const dvDiscount = firstVisitDiscount + instantDiscount + creditsUsed;
     discountAmount += dvDiscount;
     finalAmount    -= dvDiscount;
     // Café pays the growth fee only when DineVerse brought/kept this customer
@@ -677,8 +681,8 @@ exports.createOrder = asyncHandler(async (req, res) => {
     }
     if (dvDiscount > 0 || growthFee > 0) {
       await client.query(
-        'UPDATE orders SET first_visit_discount = $2, credits_used = $3, growth_fee = $4 WHERE id = $1',
-        [order.id, firstVisitDiscount, creditsUsed, growthFee]
+        'UPDATE orders SET first_visit_discount = $2, credits_used = $3, growth_fee = $4, instant_discount = $5 WHERE id = $1',
+        [order.id, firstVisitDiscount, creditsUsed, growthFee, instantDiscount]
       );
       if (creditsUsed > 0) {
         await client.query(
@@ -1090,7 +1094,7 @@ exports.getOrders = asyncHandler(async (req, res) => {
               -- the bill shows the platform charge line; without these its
               -- lines didn't add up to the total
               o.platform_fee, o.platform_fee_rate,
-              o.first_visit_discount, o.credits_used, o.credits_earned, o.platform_discount_amount,
+              o.first_visit_discount, o.instant_discount, o.credits_used, o.credits_earned, o.platform_discount_amount,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
@@ -1487,7 +1491,7 @@ exports.getOrderStatus = asyncHandler(async (req, res) => {
             o.total_amount, o.tax_amount, o.tax_rate, o.discount_amount,
             o.tip_amount, o.delivery_fee, o.final_amount, o.cancellation_reason,
             o.platform_fee, o.platform_fee_rate,
-            o.first_visit_discount, o.credits_used, o.credits_earned,
+            o.first_visit_discount, o.instant_discount, o.credits_used, o.credits_earned,
             o.delivery_status, o.delivery_address, o.delivery_lat, o.delivery_lng,
             o.driver_name, o.driver_phone, o.driver_lat, o.driver_lng,
             o.driver_updated_at, o.delivered_at, o.delivery_failed_reason,
@@ -1749,7 +1753,7 @@ async function getOrderWithItems(orderId, cafeId = null) {
               o.total_amount, o.tax_amount, o.tax_rate, o.discount_amount,
               o.tip_amount, o.delivery_fee, o.final_amount,
               o.platform_fee, o.platform_fee_rate,
-              o.first_visit_discount, o.credits_used, o.credits_earned,
+              o.first_visit_discount, o.instant_discount, o.credits_used, o.credits_earned,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
               o.notes, o.created_at, o.updated_at,
               o.delivery_address, o.delivery_address2, o.delivery_city, o.delivery_zipcode,

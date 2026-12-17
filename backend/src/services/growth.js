@@ -1,17 +1,16 @@
-// Growth offers (phase 1) — DineVerse-funded perks that bring customers back
-// to the app for every café visit, dine-in included.
+// Growth offers — DineVerse-funded savings that bring customers into the app
+// for every café visit, dine-in included. Every saving comes straight off the
+// bill (the customer just pays less at the counter); cafés pay nothing.
 //
 //   First visit   % off a customer's first order at a café (once per person
 //                 per café: by account AND by phone), above a minimum bill
-//   Credits       % cashback when an order is paid, spendable at any café;
-//                 the balance lapses after N days without an order
-//   App fee       flat ₹ on app delivery/takeaway (replaces the % charge);
-//                 QR dine-in and staff orders pay none
-//   Growth fee    the café pays % of the bill only on orders where a
-//                 DineVerse perk was used ("pay for diners we bring")
-//   Budget        first-visit discounts + credits issued this month never
-//                 exceed the admin's monthly budget; spending credits that
-//                 were already issued is always honoured
+//   Every order   smaller % off any other order by a logged-in customer
+//                 (never both on one order — the bigger one applies)
+//   App fee       flat ₹ on app delivery/takeaway; QR dine-in pays none
+//   Budget        only from profit: profit_share_pct % of (money DineVerse
+//                 actually received this month − monthly_costs). No profit,
+//                 no offers — they hide by themselves.
+//   Credits       old cashback balances stay spendable; none are given now
 //
 // DineVerse-funded rupees go into orders.platform_discount_amount, which the
 // café's dues already net off (paymentController). Settings: platform_settings
@@ -23,9 +22,11 @@ const { getSetting } = require('../utils/platformSettings');
 const DEFAULTS = {
   app_fee: 5,
   first_visit: { enabled: true, percent: 15, max: 75, min_bill: 199 },
-  cashback: { enabled: true, percent: 5, max_per_order: 50, max_use_pct: 50, inactivity_days: 90 },
-  growth_fee_pct: 4,
-  monthly_budget: 10000,
+  saving: { enabled: true, percent: 5, max: 25, min_bill: 199 },
+  cashback: { enabled: false, percent: 5, max_per_order: 50, max_use_pct: 50, inactivity_days: 90 },
+  growth_fee_pct: 0,
+  profit_share_pct: 30,
+  monthly_costs: 1300,
 };
 
 const num = (v, d) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : d);
@@ -35,6 +36,7 @@ async function settings() {
   const s = (await getSetting('growth', DEFAULTS)) || DEFAULTS;
   const fv = { ...DEFAULTS.first_visit, ...(s.first_visit || {}) };
   const cb = { ...DEFAULTS.cashback, ...(s.cashback || {}) };
+  const sv = { ...DEFAULTS.saving, ...(s.saving || {}) };
   return {
     app_fee: Math.max(0, num(s.app_fee, DEFAULTS.app_fee)),
     first_visit: {
@@ -43,23 +45,34 @@ async function settings() {
       max: Math.max(0, num(fv.max, 75)),
       min_bill: Math.max(0, num(fv.min_bill, 0)),
     },
+    saving: {
+      enabled: sv.enabled !== false,
+      percent: Math.max(0, Math.min(100, num(sv.percent, 5))),
+      max: Math.max(0, num(sv.max, 25)),
+      min_bill: Math.max(0, num(sv.min_bill, 0)),
+    },
     cashback: {
-      enabled: cb.enabled !== false,
+      enabled: cb.enabled === true,
       percent: Math.max(0, Math.min(100, num(cb.percent, 5))),
       max_per_order: Math.max(0, num(cb.max_per_order, 50)),
       max_use_pct: Math.max(0, Math.min(100, num(cb.max_use_pct, 50))),
       inactivity_days: Math.max(1, num(cb.inactivity_days, 90)),
     },
-    growth_fee_pct: Math.max(0, Math.min(100, num(s.growth_fee_pct, 4))),
-    monthly_budget: Math.max(0, num(s.monthly_budget, 0)),
+    growth_fee_pct: Math.max(0, Math.min(100, num(s.growth_fee_pct, 0))),
+    profit_share_pct: Math.max(0, Math.min(100, num(s.profit_share_pct, 30))),
+    monthly_costs: Math.max(0, num(s.monthly_costs, 1300)),
   };
 }
 
-// What customers may see (public café payload, cart nudges)
-function publicView(s) {
+// What customers may see (public café payload, cart nudges). offersOn=false
+// (no budget left) hides the offers so nobody is promised what we can't pay.
+function publicView(s, offersOn = true) {
   return {
     app_fee: s.app_fee,
-    first_visit: s.first_visit.enabled ? { percent: s.first_visit.percent, max: s.first_visit.max, min_bill: s.first_visit.min_bill } : null,
+    first_visit: offersOn && s.first_visit.enabled && s.first_visit.percent > 0
+      ? { percent: s.first_visit.percent, max: s.first_visit.max, min_bill: s.first_visit.min_bill } : null,
+    saving: offersOn && s.saving.enabled && s.saving.percent > 0
+      ? { percent: s.saving.percent, max: s.saving.max, min_bill: s.saving.min_bill } : null,
     cashback: s.cashback.enabled ? { percent: s.cashback.percent, max_per_order: s.cashback.max_per_order, max_use_pct: s.cashback.max_use_pct } : null,
   };
 }
@@ -68,17 +81,42 @@ function publicView(s) {
 const appFeeFor = (s, orderType, isStaffOrder) =>
   (!isStaffOrder && (orderType === 'delivery' || orderType === 'takeaway')) ? s.app_fee : 0;
 
-// DineVerse money committed this month: first-visit discounts on live orders
-// + credits issued. Credits spent later were already counted when issued.
+// DineVerse money committed this month: savings on live orders + credits
+// issued. Credits spent later were already counted when issued.
 async function spentThisMonth(q) {
   const { rows: [r] } = await q.query(
     `SELECT
-       (SELECT COALESCE(SUM(first_visit_discount), 0) FROM orders
+       (SELECT COALESCE(SUM(first_visit_discount + instant_discount), 0) FROM orders
          WHERE created_at >= DATE_TRUNC('month', NOW()) AND status <> 'cancelled') +
        (SELECT COALESCE(SUM(amount), 0) FROM customer_credits
          WHERE kind = 'earn' AND created_at >= DATE_TRUNC('month', NOW())) AS spent`
   );
   return parseFloat(r.spent);
+}
+
+// Money DineVerse actually received this month: café subscriptions paid, plus
+// fees cafés have remitted (or that were taken from online payments). Fees
+// still owed at the counter don't count until they arrive.
+async function incomeThisMonth(q) {
+  const { rows: [r] } = await q.query(
+    `SELECT
+       (SELECT COALESCE(SUM(amount_paise), 0) / 100.0 FROM payments
+         WHERE status = 'completed' AND created_at >= DATE_TRUNC('month', NOW())) AS subscriptions,
+       (SELECT COALESCE(SUM(commission_amount), 0) FROM orders
+         WHERE (commission_status = 'collected' AND commission_collected_at >= DATE_TRUNC('month', NOW()))
+            OR (commission_status = 'auto_deducted' AND COALESCE(paid_at, updated_at) >= DATE_TRUNC('month', NOW()))) AS fees`
+  );
+  return { subscriptions: r2(parseFloat(r.subscriptions)), fees: r2(parseFloat(r.fees)) };
+}
+
+// This month's offer budget, from profit only
+async function budget(q, s) {
+  const income = await incomeThisMonth(q);
+  const received = r2(income.subscriptions + income.fees);
+  const profit = r2(received - s.monthly_costs);
+  const total = profit > 0 ? Math.floor(profit * s.profit_share_pct / 100) : 0;
+  const spent = await spentThisMonth(q);
+  return { ...income, received, costs: s.monthly_costs, profit, share_pct: s.profit_share_pct, total, spent, left: r2(Math.max(0, total - spent)) };
 }
 
 async function creditBalance(q, accountId, inactivityDays) {
@@ -127,7 +165,7 @@ async function visitedBefore(q, cafeId, accountId, phones) {
 
 // Perks a logged-in customer has at a café right now (for the cart + checkout)
 async function perksFor(q, s, { cafeId, account, phone }) {
-  const out = { first_visit: null, credits: 0, insider: false };
+  const out = { first_visit: null, saving: null, credits: 0, insider: false };
   if (!account) return out;
   if (await isCafeInsider(q, cafeId, account)) { out.insider = true; return out; }
   if (s.cashback.enabled || s.cashback.max_use_pct > 0) {
@@ -136,6 +174,9 @@ async function perksFor(q, s, { cafeId, account, phone }) {
   if (s.first_visit.enabled && s.first_visit.percent > 0 &&
       !(await visitedBefore(q, cafeId, account.id, [account.phone, phone]))) {
     out.first_visit = { percent: s.first_visit.percent, max: s.first_visit.max, min_bill: s.first_visit.min_bill };
+  }
+  if (s.saving.enabled && s.saving.percent > 0) {
+    out.saving = { percent: s.saving.percent, max: s.saving.max, min_bill: s.saving.min_bill };
   }
   return out;
 }
@@ -147,18 +188,35 @@ function computeDiscounts(s, perks, base, useCredits) {
   if (perks.first_visit && base >= perks.first_visit.min_bill) {
     firstVisit = Math.min(Math.round(base * perks.first_visit.percent / 100), perks.first_visit.max);
   }
+  // Every-order saving only when the first-visit offer doesn't apply
+  let saving = 0;
+  if (!firstVisit && perks.saving && base >= perks.saving.min_bill) {
+    saving = Math.min(Math.round(base * perks.saving.percent / 100), perks.saving.max);
+  }
   let credits = 0;
   if (useCredits && perks.credits > 0) {
-    const room = Math.floor((base - firstVisit) * s.cashback.max_use_pct / 100);
+    const room = Math.floor((base - firstVisit - saving) * s.cashback.max_use_pct / 100);
     credits = Math.max(0, Math.min(Math.floor(perks.credits), room));
   }
-  return { firstVisit, credits };
+  return { firstVisit, saving, credits };
 }
 
-// Budget check for a new first-visit grant (inside the order transaction)
+// Is there any offer budget left? Cached a minute: the café page asks on
+// every QR scan, and the order itself still checks exactly.
+let offersMemo = { at: 0, on: false };
+async function offersOn(q, s) {
+  if (Date.now() - offersMemo.at < 60000) return offersMemo.on;
+  let on = false;
+  try { on = (await budget(q, s)).left >= 1; } catch (err) { logger.warn('offer budget check failed: %s', err.message); }
+  offersMemo = { at: Date.now(), on };
+  return on;
+}
+const resetOffersMemo = () => { offersMemo = { at: 0, on: false }; };
+
+// Budget check for a new saving (inside the order transaction)
 async function budgetAllows(q, s, amount) {
   if (amount <= 0) return true;
-  return (await spentThisMonth(q)) + amount <= s.monthly_budget;
+  return (await budget(q, s)).left >= amount;
 }
 
 // When an order is paid: cashback credits (once per order, within budget)
@@ -192,5 +250,5 @@ async function earnCashback(orderId) {
 
 module.exports = {
   DEFAULTS, settings, publicView, appFeeFor, perksFor, computeDiscounts,
-  budgetAllows, creditBalance, earnCashback, spentThisMonth, r2,
+  budgetAllows, budget, offersOn, resetOffersMemo, incomeThisMonth, creditBalance, earnCashback, spentThisMonth, r2,
 };

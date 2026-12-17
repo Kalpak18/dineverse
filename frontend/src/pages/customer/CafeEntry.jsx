@@ -554,13 +554,16 @@ export default function CafeEntry() {
         </div>
 
         {/* DineVerse offer — why a guest should make a free account */}
-        {!getCustomer() && cafe?.growth?.first_visit && (
+        {!getCustomer() && (cafe?.growth?.first_visit || cafe?.growth?.saving) && (
           <Link to={`/account?from=${slug}&mode=signup`}
             className="mb-3 flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3">
             <span className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><Gift className="w-5 h-5" /></span>
             <span className="flex-1 min-w-0 text-sm text-green-800">
-              <b>{cafe.growth.first_visit.percent}% off your first visit</b> here with a free DineVerse account
-              {cafe.growth.cashback ? <span className="block text-xs text-green-700">+ {cafe.growth.cashback.percent}% back as credits on every order</span> : null}
+              {cafe.growth.first_visit
+                ? <><b>{cafe.growth.first_visit.percent}% off your first visit</b> here with a free DineVerse account</>
+                : <><b>{cafe.growth.saving.percent}% off every order</b> with a free DineVerse account</>}
+              {cafe.growth.first_visit && cafe.growth.saving
+                ? <span className="block text-xs text-green-700">then {cafe.growth.saving.percent}% off every order, taken off your bill</span> : null}
             </span>
             <span className="text-sm font-bold text-green-700 flex-shrink-0">Sign up →</span>
           </Link>
