@@ -1,0 +1,57 @@
+name: Uptime check
+
+# Every 5 minutes: is the API (with its database) and are both websites up?
+# Down after 3 tries → opens a "Site down" issue (GitHub emails the owner).
+# Back up → closes it (another email). Free for public repos.
+# GitHub may start scheduled runs a few minutes late when it is busy.
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check sites
+        id: check
+        run: |
+          check() {  # name url must-contain
+            for i in 1 2 3; do
+              body=$(curl -s --max-time 15 -w '\n%{http_code}' "$2") && code=$(echo "$body" | tail -1)
+              if [ "$code" = "200" ] && echo "$body" | grep -q "$3"; then echo "OK   $1"; return 0; fi
+              sleep 20
+            done
+            echo "DOWN $1 ($2, last status ${code:-none})"; return 1
+          }
+          down=""
+          check "API + database" https://api.dine-verse.com/health/ready '"status":"ok"' || down="$down API+database,"
+          check "Customer site"  https://www.dine-verse.com/                 'DineVerse'     || down="$down customer-site,"
+          check "Business site"  https://business.dine-verse.com/            'DineVerse'     || down="$down business-site,"
+          echo "down=${down%,}" >> "$GITHUB_OUTPUT"
+
+      - name: Open or close the alert issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOWN: ${{ steps.check.outputs.down }}
+        run: |
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label site-down --json number --jq '.[0].number')
+          if [ -n "$DOWN" ]; then
+            if [ -z "$open" ]; then
+              gh label create site-down -R "$GITHUB_REPOSITORY" --color B60205 --description "Uptime alert" 2>/dev/null || true
+              gh issue create -R "$GITHUB_REPOSITORY" --label site-down \
+                --title "Site down:$DOWN" \
+                --body "Down since $(TZ=Asia/Kolkata date '+%d %b %H:%M IST'):$DOWN. Checked 3 times, 20 s apart. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" -R "$GITHUB_REPOSITORY" --comment "Back up at $(TZ=Asia/Kolkata date '+%d %b %H:%M IST')."
+          fi
