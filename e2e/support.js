@@ -122,6 +122,15 @@ async function openMenu(page, { name = 'Asha', phone = '9876543210' } = {}) {
   await page.getByRole('button', { name: /View Menu/ }).click();
 }
 
+// Sign-up step 2: the 6-digit code that was "emailed" (read from the DB)
+async function finishSignup(page, email) {
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('heading', { name: 'Check your email' }).waitFor();
+  const [{ otp }] = await q('SELECT otp FROM otp_codes WHERE key = $1', [`customer_signup:${email.toLowerCase()}`]);
+  await page.getByLabel('6-digit code').fill(otp);
+  await page.getByRole('button', { name: 'Create account' }).click();
+}
+
 // Customer orders through the real UI (QR scan → menu → cart → confirm)
 async function orderViaUi(page, c, { items = ['Cold Coffee'], table = '1', qr = true, name = 'Asha', phone = '9876543210', type } = {}) {
   const qs = type ? '' : `?table=${table}${qr ? `&t=${c.tables[table].qr_token}` : ''}`;
@@ -190,6 +199,6 @@ async function setOnlinePayments(enabled) {
 }
 
 module.exports = {
-  state, db, q, api, seedCafe, login, signIn, placeOrder, openMenu, orderViaUi, advance, webhook, fakeRazorpay,
+  state, db, q, api, seedCafe, login, signIn, placeOrder, openMenu, finishSignup, orderViaUi, advance, webhook, fakeRazorpay,
   adminToken, setOnlinePayments, rzpCalls, sign, watchPage, PASSWORD,
 };

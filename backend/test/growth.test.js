@@ -38,8 +38,11 @@ after(async () => { await srv.stop(); });
 let n = 0;
 async function account(phone, email) {
   n += 1;
+  const addr = email || `g${n}-${Date.now()}@t.com`;
+  assert.equal((await api(srv.base, 'POST', '/customer-auth/signup-code', { body: { email: addr } })).status, 200);
+  const { rows: [{ otp }] } = await srv.db.query('SELECT otp FROM otp_codes WHERE key = $1', [`customer_signup:${addr.toLowerCase()}`]);
   const r = await api(srv.base, 'POST', '/customer-auth/register', {
-    body: { name: `C${n}`, email: email || `g${n}-${Date.now()}@t.com`, phone, password: 'secret123' },
+    body: { name: `C${n}`, email: addr, phone, password: 'secret123', code: otp },
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body.token;

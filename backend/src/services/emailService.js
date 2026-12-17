@@ -10,6 +10,56 @@ const { riderUrl } = require('../utils/appUrl');
 const SENDER_NAME  = 'DineVerse';
 const SENDER_EMAIL = process.env.RESEND_SENDER_EMAIL || 'noreply@dine-verse.com';
 
+// ── Free-plan guard ─────────────────────────────────────────────────────
+// Resend's free plan: 100 emails a day, 3,000 a month. Every send is counted.
+// "Optional" emails (daily reports, alerts, broadcasts, reminders) stop once
+// only the reserve is left, so sign-up / login / password codes always get
+// through. Raise the limits (env) after moving to a paid plan.
+const DAILY_LIMIT   = Number(process.env.EMAIL_DAILY_LIMIT || 100);
+const MONTHLY_LIMIT = Number(process.env.EMAIL_MONTHLY_LIMIT || 3000);
+const CODE_RESERVE  = Number(process.env.EMAIL_CODE_RESERVE || 40);   // per day
+let db;
+const dbq = (...a) => { db = db || require('../config/database'); return db.query(...a); };
+
+async function usage() {
+  const { rows: [r] } = await dbq(
+    `SELECT COALESCE(SUM(sent) FILTER (WHERE day = (NOW() AT TIME ZONE 'UTC')::date), 0)::int AS today,
+            COALESCE(SUM(sent) FILTER (WHERE day >= DATE_TRUNC('month', NOW() AT TIME ZONE 'UTC')::date), 0)::int AS month,
+            COALESCE(SUM(skipped) FILTER (WHERE day = (NOW() AT TIME ZONE 'UTC')::date), 0)::int AS skipped_today
+       FROM email_daily WHERE day >= DATE_TRUNC('month', NOW() AT TIME ZONE 'UTC')::date`
+  );
+  return { ...r, daily_limit: DAILY_LIMIT, monthly_limit: MONTHLY_LIMIT, code_reserve: CODE_RESERVE };
+}
+const bump = (col) => dbq(
+  `INSERT INTO email_daily (day, ${col}) VALUES ((NOW() AT TIME ZONE 'UTC')::date, 1)
+   ON CONFLICT (day) DO UPDATE SET ${col} = email_daily.${col} + 1`
+).catch((err) => logger.warn('email counter failed: %s', err.message));
+
+class EmailLimitError extends Error {}
+
+/**
+ * Send one email through Resend, counted against the free plan.
+ * optional: true → skipped (EmailLimitError) when only the code reserve is left.
+ */
+async function send(to, subject, html, { optional = false } = {}) {
+  let u = null;
+  try { u = await usage(); } catch (err) { logger.warn('email usage check failed: %s', err.message); }
+  if (u) {
+    const reserveDay = optional ? CODE_RESERVE : 0;
+    const reserveMonth = optional ? CODE_RESERVE * 15 : 0;
+    if (u.today >= DAILY_LIMIT - reserveDay || u.month >= MONTHLY_LIMIT - reserveMonth) {
+      await bump('skipped');
+      logger.warn('email %s to %s skipped: free plan limit (%d today, %d this month)',
+        optional ? '(optional)' : '', to, u.today, u.month);
+      throw new EmailLimitError(optional
+        ? 'Daily email limit kept for sign-in codes — skipped'
+        : 'We can\'t send emails right now (daily limit reached). Please try again tomorrow.');
+    }
+  }
+  await resendSend(to, subject, html);
+  await bump('sent');
+}
+
 function resendSend(to, subject, html) {
   return new Promise((resolve, reject) => {
     const apiKey = process.env.RESEND_API_KEY;
@@ -51,18 +101,18 @@ function resendSend(to, subject, html) {
   });
 }
 
-exports.sendOtpEmail = async (toEmail, otp) => {
+exports.sendOtpEmail = async (toEmail, otp, intro = 'Use the code below to verify your email on DineVerse.') => {
   const html = `
     <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
       <h2 style="color:#f97316;margin-bottom:8px">Verify your email</h2>
-      <p style="color:#374151;margin-bottom:24px">Use the code below to complete your DineVerse café registration.</p>
+      <p style="color:#374151;margin-bottom:24px">${intro}</p>
       <div style="background:#fff7ed;border:2px solid #fdba74;border-radius:12px;padding:24px;text-align:center;margin-bottom:24px">
         <span style="font-size:36px;font-weight:700;letter-spacing:8px;color:#c2410c">${otp}</span>
       </div>
-      <p style="color:#6b7280;font-size:13px">This code expires in <strong>10 minutes</strong>. If you didn't request this, ignore this email.</p>
+      <p style="color:#6b7280;font-size:13px">This code expires in <strong>5 minutes</strong>. If you didn't request this, ignore this email.</p>
     </div>`;
   try {
-    await resendSend(toEmail, 'Your DineVerse verification code', html);
+    await send(toEmail, 'Your DineVerse verification code', html);
     logger.info('OTP email sent to %s', toEmail);
   } catch (err) {
     logger.error('OTP email failed: %s', err.message);
@@ -83,7 +133,7 @@ exports.sendPasswordResetEmail = async (toEmail, otp) => {
       <p style="color:#9ca3af;font-size:12px">DineVerse — Café Ordering Platform</p>
     </div>`;
   try {
-    await resendSend(toEmail, 'Reset your DineVerse password', html);
+    await send(toEmail, 'Reset your DineVerse password', html);
     logger.info('Password reset email sent to %s', toEmail);
   } catch (err) {
     logger.error('Password reset email failed: %s', err.message);
@@ -93,7 +143,7 @@ exports.sendPasswordResetEmail = async (toEmail, otp) => {
 
 exports.sendBroadcastEmail = async (toEmail, subject, htmlBody) => {
   try {
-    await resendSend(toEmail, subject, htmlBody);
+    await send(toEmail, subject, htmlBody, { optional: true });
   } catch (err) {
     logger.error('Broadcast email failed for %s: %s', toEmail, err.message);
     throw new Error(`Failed to send broadcast email: ${err.message}`);
@@ -140,7 +190,7 @@ exports.sendRiderWelcomeEmail = async (toEmail, riderName) => {
       </p>
     </div>`;
   try {
-    await resendSend(toEmail, 'Welcome to DineVerse Rider', html);
+    await send(toEmail, 'Welcome to DineVerse Rider', html, { optional: true });
     logger.info('Rider welcome email sent to %s', toEmail);
   } catch (err) {
     logger.error('Rider welcome email failed for %s: %s', toEmail, err.message);
@@ -184,7 +234,7 @@ exports.sendRiderInviteEmail = async (toEmail, riderName, cafeName, ownerName) =
       </p>
     </div>`;
   try {
-    await resendSend(toEmail, `${cafeName} invited you as a delivery rider on DineVerse`, html);
+    await send(toEmail, `${cafeName} invited you as a delivery rider on DineVerse`, html);
     logger.info('Rider invite email sent to %s for cafe %s', toEmail, cafeName);
   } catch (err) {
     logger.error('Rider invite email failed for %s: %s', toEmail, err.message);
@@ -192,4 +242,8 @@ exports.sendRiderInviteEmail = async (toEmail, riderName, cafeName, ownerName) =
 };
 
 // Raw send — used internally by notificationService for alert emails
-exports.resendSendRaw = resendSend;
+// Reports, alerts, reminders: optional (stop before codes run out)
+exports.resendSendRaw = (to, subject, html) => send(to, subject, html, { optional: true });
+exports.send = send;
+exports.emailUsage = usage;
+exports.EmailLimitError = EmailLimitError;

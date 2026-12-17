@@ -171,6 +171,8 @@ async function perksFor(q, s, { cafeId, account, phone }) {
   if (s.cashback.enabled || s.cashback.max_use_pct > 0) {
     out.credits = await creditBalance(q, account.id, s.cashback.inactivity_days);
   }
+  // New savings only with a verified email (stops fake accounts farming offers)
+  if (!account.email_verified_at) return out;
   if (s.first_visit.enabled && s.first_visit.percent > 0 &&
       !(await visitedBefore(q, cafeId, account.id, [account.phone, phone]))) {
     out.first_visit = { percent: s.first_visit.percent, max: s.first_visit.max, min_bill: s.first_visit.min_bill };

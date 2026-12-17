@@ -3,7 +3,7 @@
 // every-order saving off the bill. Cafés pay nothing; menu prices never
 // change; dine-in has no app fee.
 const { test, expect } = require('../fixtures');
-const { seedCafe, login, q, api, advance, openMenu } = require('../support');
+const { seedCafe, login, q, api, advance, openMenu, finishSignup } = require('../support');
 
 // Dine-in the real way: scan the table's QR code
 async function toCart(page, c, dish, name) {
@@ -38,7 +38,7 @@ test('first-visit offer and credits on a dine-in order', async ({ page }, info) 
   await page.getByLabel('Email').fill(email);
   await page.getByRole('textbox', { name: 'Mobile number' }).fill('9877700007');
   await page.getByLabel('Password').fill('secret123');
-  await page.getByRole('button', { name: 'Create account' }).click();
+  await finishSignup(page, email);
 
   // Back in the cart with the offer on the bill: ₹280 − 15% (₹42) = ₹238
   await page.waitForURL(/\/cart/);

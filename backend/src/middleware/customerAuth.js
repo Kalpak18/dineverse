@@ -10,7 +10,7 @@ async function readCustomer(req) {
   try { d = jwt.verify(raw, process.env.JWT_SECRET); } catch { return null; }
   if (d.role !== 'CUSTOMER' || !d.customerId) return null;
   const r = await db.query(
-    'SELECT id, name, email, phone, token_version FROM customer_accounts WHERE id = $1 AND is_active = true',
+    'SELECT id, name, email, phone, token_version, email_verified_at FROM customer_accounts WHERE id = $1 AND is_active = true',
     [d.customerId]
   );
   const c = r.rows[0];

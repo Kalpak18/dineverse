@@ -488,7 +488,10 @@ export default api;
 
 // ─── Customer accounts ────────────────────────────────────────
 const custHdr = () => ({ headers: { 'X-Customer-Token': getCustomerToken() || '' } });
+export const customerSignupCode = (email) => api.post('/customer-auth/signup-code', { email });
 export const customerRegister = (data)  => api.post('/customer-auth/register', data);
+export const customerVerifySend = ()     => api.post('/customer-auth/verify-email/send', {}, custHdr());
+export const customerVerify   = (code)  => api.post('/customer-auth/verify-email', { code }, custHdr());
 export const customerLogin    = (data)  => api.post('/customer-auth/login', data);
 export const customerForgot   = (email) => api.post('/customer-auth/forgot-password', { email });
 export const customerReset    = (data)  => api.post('/customer-auth/reset-password', data);

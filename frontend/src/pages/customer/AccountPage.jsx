@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { User } from 'lucide-react';
+import { User, MailCheck } from 'lucide-react';
 import PhoneInput from '../../components/PhoneInput';
 import {
-  customerLogin, customerRegister, customerForgot, customerReset,
+  customerLogin, customerRegister, customerForgot, customerReset, customerSignupCode, customerVerifySend, customerVerify,
   customerMe, customerUpdate, customerOrders, customerClaim, customerCredits,
 } from '../../services/api';
 import { getCustomer, saveCustomer, clearCustomer, deviceOrders } from '../../utils/customerAccount';
@@ -73,7 +73,17 @@ export default function AccountPage() {
         const { data } = await customerLogin({ email: form.email, password: form.password });
         await signedIn(data, `Welcome back, ${data.customer.name.split(' ')[0]}!`);
       } else if (mode === 'signup') {
-        const { data } = await customerRegister({ name: form.name, email: form.email, phone: form.phone, password: form.password });
+        // Check the form here first, so a typo doesn't waste an email code
+        const digits = String(form.phone || '').replace(/^\+\d+\s/, '').replace(/\D/g, '');
+        if (!form.name.trim()) throw new Error('Please enter your name');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) throw new Error('Please enter a valid email');
+        if (digits.length < 6) throw new Error('Please enter a valid mobile number');
+        if (form.password.length < 8) throw new Error('Password must be at least 8 characters');
+        await customerSignupCode(form.email.trim());
+        toast.success('Check your email for a 6-digit code');
+        setMode('signup-code');
+      } else if (mode === 'signup-code') {
+        const { data } = await customerRegister({ name: form.name, email: form.email, phone: form.phone, password: form.password, code: form.code });
         await signedIn(data, 'Account created');
       } else if (mode === 'forgot') {
         await customerForgot(form.email);
@@ -84,7 +94,7 @@ export default function AccountPage() {
         await signedIn(data, 'Password changed — you are logged in');
       }
     } catch (e2) {
-      setErr(errMsg(e2, 'Something went wrong — please try again'));
+      setErr(e2?.response ? errMsg(e2, 'Something went wrong — please try again') : (e2?.message || 'Something went wrong — please try again'));
     } finally {
       setBusy(false);
     }
@@ -97,6 +107,7 @@ export default function AccountPage() {
   const titles = {
     login: ['Log in', 'See your orders on any phone and get member offers.'],
     signup: ['Create your account', 'One account for every café on DineVerse.'],
+    'signup-code': ['Check your email', `We sent a 6-digit code to ${form.email}. It works for 5 minutes.`],
     forgot: ['Forgot password?', 'Enter your email and we will send you a 6-digit code.'],
     reset: ['Enter the code', `We sent a 6-digit code to ${form.email}. It works for 5 minutes.`],
   };
@@ -119,7 +130,7 @@ export default function AccountPage() {
               <input id="acc-name" className="input" autoComplete="name" placeholder="e.g. Rahul" value={form.name} onChange={set('name')} />
             </div>
           )}
-          {mode !== 'reset' && (
+          {mode !== 'reset' && mode !== 'signup-code' && (
             <div>
               <label className="label" htmlFor="acc-email">Email</label>
               <input id="acc-email" className="input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none"
@@ -132,14 +143,14 @@ export default function AccountPage() {
               <PhoneInput id="acc-phone" value={form.phone} placeholder="e.g. 9876543210" onChange={set('phone')} />
             </div>
           )}
-          {mode === 'reset' && (
+          {(mode === 'reset' || mode === 'signup-code') && (
             <div>
               <label className="label" htmlFor="acc-code">6-digit code</label>
               <input id="acc-code" className="input tracking-[0.4em] text-lg font-bold" inputMode="numeric" autoComplete="one-time-code"
                 maxLength={6} placeholder="••••••" value={form.code} onChange={(e) => set('code')(e.target.value.replace(/\D/g, ''))} />
             </div>
           )}
-          {mode !== 'forgot' && (
+          {mode !== 'forgot' && mode !== 'signup-code' && (
             <div>
               <label className="label" htmlFor="acc-pw">{mode === 'reset' ? 'New password' : 'Password'}</label>
               <div className="relative">
@@ -157,7 +168,7 @@ export default function AccountPage() {
           {err && <p role="alert" className="rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2.5">{err}</p>}
 
           <button type="submit" disabled={busy} className="btn-primary w-full min-h-[48px] text-base">
-            {busy ? 'Please wait…' : { login: 'Log in', signup: 'Create account', forgot: 'Send code', reset: 'Change password' }[mode]}
+            {busy ? 'Please wait…' : { login: 'Log in', signup: 'Continue', 'signup-code': 'Create account', forgot: 'Send code', reset: 'Change password' }[mode]}
           </button>
         </form>
 
@@ -175,6 +186,14 @@ export default function AccountPage() {
             <button type="button" disabled={busy} onClick={async () => {
               try { await customerForgot(form.email); toast.success('New code sent'); } catch (e2) { setErr(errMsg(e2, 'Could not send the code')); }
             }} className="min-h-[40px] font-semibold text-brand-600">Send a new code</button>
+          )}
+          {mode === 'signup-code' && (
+            <>
+              <button type="button" disabled={busy} onClick={async () => {
+                try { await customerSignupCode(form.email.trim()); toast.success('New code sent'); } catch (e2) { setErr(errMsg(e2, 'Could not send the code')); }
+              }} className="min-h-[40px] font-semibold text-brand-600">Send a new code</button>
+              <p><button type="button" onClick={() => { setErr(''); setMode('signup'); }} className="min-h-[40px] font-semibold text-gray-600">← Change email</button></p>
+            </>
           )}
           {(mode === 'forgot' || mode === 'reset') && (
             <p><button type="button" onClick={() => { setErr(''); setMode('login'); }} className="min-h-[40px] font-semibold text-gray-600">← Back to log in</button></p>
@@ -223,6 +242,28 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
     } finally { setSaving(false); }
   };
 
+  // Accounts made before email codes verify once (savings need it)
+  const [verify, setVerify] = useState({ sent: false, code: '', busy: false });
+  const sendVerify = async () => {
+    setVerify((v) => ({ ...v, busy: true }));
+    try {
+      await customerVerifySend();
+      setVerify((v) => ({ ...v, sent: true }));
+      toast.success(`Code sent to ${customer.email}`);
+    } catch (e) { toast.error(errMsg(e, 'Could not send the code')); }
+    finally { setVerify((v) => ({ ...v, busy: false })); }
+  };
+  const confirmVerify = async () => {
+    setVerify((v) => ({ ...v, busy: true }));
+    try {
+      const { data } = await customerVerify(verify.code);
+      saveCustomer(null, data.customer);
+      setCustomer(data.customer);
+      toast.success('Email verified — DineVerse savings are on');
+    } catch (e) { toast.error(errMsg(e, 'Wrong code')); }
+    finally { setVerify((v) => ({ ...v, busy: false })); }
+  };
+
   const track = (o) => {
     // Keep items this phone already has; the confirmation page fetches them otherwise
     const { items_text, ...rest } = o;
@@ -267,6 +308,24 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
             </div>
           )}
         </section>
+
+        {customer.email_verified === false && (
+          <section className="card border-amber-200 bg-amber-50">
+            <p className="font-bold text-gray-900 flex items-center gap-2"><MailCheck className="w-5 h-5 text-amber-600" />Verify your email</p>
+            <p className="text-sm text-gray-600 mt-1">One quick step to get DineVerse savings on your bills. We'll send a 6-digit code to {customer.email}.</p>
+            {verify.sent ? (
+              <div className="mt-3 flex gap-2">
+                <input aria-label="6-digit code" className="input flex-1 tracking-[0.4em] text-lg font-bold" inputMode="numeric" autoComplete="one-time-code"
+                  maxLength={6} placeholder="••••••" value={verify.code} onChange={(e) => setVerify((v) => ({ ...v, code: e.target.value.replace(/\D/g, '') }))} />
+                <button type="button" onClick={confirmVerify} disabled={verify.busy || verify.code.length !== 6} className="btn-primary min-h-[44px] px-4">Verify</button>
+              </div>
+            ) : (
+              <button type="button" onClick={sendVerify} disabled={verify.busy} className="btn-primary mt-3 min-h-[44px] w-full">
+                {verify.busy ? 'Sending…' : 'Send code'}
+              </button>
+            )}
+          </section>
+        )}
 
         {/* Old cashback balances only: savings now come straight off the bill */}
         {credits?.balance > 0 && (

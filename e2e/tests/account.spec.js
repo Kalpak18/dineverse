@@ -28,9 +28,16 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   await page.getByLabel('Email').fill(email);
   await page.getByRole('textbox', { name: 'Mobile number' }).fill('9822222222');
   await page.getByLabel('Password').fill('short');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('alert')).toContainText('at least 8 characters');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('alert')).toContainText('at least 8 characters');   // no code wasted
   await page.getByLabel('Password').fill('secret123');
+  // The account is made only with the code from the email
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('6-digit code').fill('000000');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  const [{ otp: signupCode }] = await q('SELECT otp FROM otp_codes WHERE key = $1', [`customer_signup:${email}`]);
+  await page.getByLabel('6-digit code').fill(signupCode);
   await page.getByRole('button', { name: 'Create account' }).click();
   // Signed up from the café → straight back to it; the account tab shows the account
   await page.waitForURL(/\/cafe\//);

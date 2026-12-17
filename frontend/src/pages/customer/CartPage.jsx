@@ -761,6 +761,12 @@ export default function CartPage() {
           <Gift className="w-4 h-4 inline-block align-[-3px] mr-1.5" />Add {c(perks.first_visit.min_bill - Math.max(0, total - offerAmt))} more to get <b>{perks.first_visit.percent}% off</b> your first visit here
         </p>
       )}
+      {account && perks?.needs_verification && (growthCfg?.first_visit || growthCfg?.saving) && (
+        <button type="button" onClick={() => navigate(`/account?from=${slug}`)}
+          className="mx-4 mt-4 w-[calc(100%-2rem)] text-left rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+          <Gift className="w-4 h-4 inline-block align-[-3px] mr-1.5" />Verify your email to get <b>{growthCfg.first_visit ? `${growthCfg.first_visit.percent}% off your first visit` : `${growthCfg.saving.percent}% off`}</b> here →
+        </button>
+      )}
       {account && perks?.credits > 0 && (
         <label className="mx-4 mt-4 flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3.5 min-h-[52px] cursor-pointer">
           <input type="checkbox" className="w-5 h-5 accent-green-600" checked={useCredits} onChange={(e) => setUseCredits(e.target.checked)} />

@@ -3,38 +3,12 @@
  * Sends yesterday's summary to every active café that had orders.
  */
 const cron = require('node-cron');
-const https = require('https');
 const db = require('../config/database');
 const logger = require('../utils/logger');
 const { businessUrl } = require('../utils/appUrl');
 
-function resendSend(to, subject, html) {
-  return new Promise((resolve, reject) => {
-    const body = JSON.stringify({
-      from:    `DineVerse <${process.env.RESEND_SENDER_EMAIL || 'noreply@dine-verse.com'}>`,
-      to:      [to],
-      subject,
-      html,
-    });
-    const req = https.request({
-      hostname: 'api.resend.com',
-      path:     '/emails',
-      method:   'POST',
-      headers: {
-        'Content-Type':   'application/json',
-        'Authorization':  `Bearer ${process.env.RESEND_API_KEY}`,
-        'Content-Length': Buffer.byteLength(body),
-      },
-    }, (res) => {
-      let data = '';
-      res.on('data', (c) => { data += c; });
-      res.on('end', () => res.statusCode < 300 ? resolve() : reject(new Error(`Resend ${res.statusCode}: ${data}`)));
-    });
-    req.on('error', reject);
-    req.write(body);
-    req.end();
-  });
-}
+// Counted against the free email plan; reports stop before sign-in codes run out
+const resendSend = (to, subject, html) => require('./emailService').resendSendRaw(to, subject, html);
 
 const STAR = '★';
 const EMPTY_STAR = '☆';

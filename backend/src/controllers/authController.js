@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const db = require('../config/database');
 const { createOtp, verifyOtp, checkSendCooldown } = require('../utils/otpStore');
-const { sendOtpEmail, sendPasswordResetEmail } = require('../services/emailService');
+const { sendOtpEmail, sendPasswordResetEmail, EmailLimitError } = require('../services/emailService');
 const { geocodeAddress } = require('../services/geocodingService');
 const logger = require('../utils/logger');
 const { ok, fail, validationFail } = require('../utils/respond');
@@ -163,10 +163,11 @@ exports.sendOtp = asyncHandler(async (req, res) => {
   }
 
   try {
-    await sendOtpEmail(email, otp);
+    await sendOtpEmail(email, otp, 'Use the code below to complete your DineVerse café registration.');
     ok(res, {}, 'Verification code sent to your email');
   } catch (error) {
     logger.error('OTP email error for %s: %s', email, error.message);
+    if (error instanceof EmailLimitError) return fail(res, error.message, 503, 'EMAIL_LIMIT');
     return fail(res, 'Failed to send verification email — please check your email address and try again.');
   }
 });

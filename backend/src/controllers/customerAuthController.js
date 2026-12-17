@@ -4,13 +4,32 @@ const bcrypt = require('bcryptjs');
 const jwt    = require('jsonwebtoken');
 const db     = require('../config/database');
 const { createOtp, verifyOtp, checkSendCooldown } = require('../utils/otpStore');
-const { sendPasswordResetEmail } = require('../services/emailService');
+const { sendPasswordResetEmail, sendOtpEmail, EmailLimitError } = require('../services/emailService');
 const { ok, fail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
 const logger       = require('../utils/logger');
 const growth       = require('../services/growth');
 
 const RESET = 'customer_reset';
+const SIGNUP = 'customer_signup';
+const VERIFY = 'customer_verify';
+
+// Email a 6-digit code (60s between sends). Returns an error response or null.
+async function sendCode(res, email, purpose, intro) {
+  const wait = await checkSendCooldown(email, purpose);
+  if (wait) return fail(res, `Please wait ${wait.retryAfter}s before asking for another code`, 429, 'OTP_COOLDOWN');
+  const otp = await createOtp(email, purpose);
+  if (!process.env.RESEND_API_KEY) {
+    logger.warn('RESEND_API_KEY not set — %s code for %s: %s (dev only)', purpose, email, otp);
+    return null;
+  }
+  try { await sendOtpEmail(email, otp, intro); } catch (e) {
+    logger.error('customer %s email failed: %s', purpose, e.message);
+    if (e instanceof EmailLimitError) return fail(res, e.message, 503, 'EMAIL_LIMIT');
+    return fail(res, 'Could not send the email. Please check the address and try again.', 502);
+  }
+  return null;
+}
 const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
 const cleanEmail = (e) => String(e || '').trim().toLowerCase();
 // "+91 98xxxxxxxx" or a bare 10-digit Indian number; other countries 6–12 digits
@@ -27,8 +46,19 @@ const sign = (c) => jwt.sign(
   process.env.JWT_SECRET,
   { expiresIn: '90d' }   // customers shouldn't be logged out between dinners
 );
-const pub = (c) => ({ id: c.id, name: c.name, email: c.email, phone: c.phone });
+const pub = (c) => ({ id: c.id, name: c.name, email: c.email, phone: c.phone, email_verified: !!c.email_verified_at });
 
+// Step 1 of sign-up: a 6-digit code to the email (proves it's really theirs)
+exports.signupCode = asyncHandler(async (req, res) => {
+  const email = cleanEmail(req.body.email);
+  if (!isEmail(email)) return fail(res, 'Please enter a valid email');
+  const taken = await db.query('SELECT 1 FROM customer_accounts WHERE LOWER(email) = $1', [email]);
+  if (taken.rows.length) return fail(res, 'An account with this email already exists — log in instead', 409, 'EMAIL_TAKEN');
+  const err = await sendCode(res, email, SIGNUP, 'Use the code below to create your DineVerse account.');
+  return err || ok(res, {}, 'We sent a 6-digit code to your email');
+});
+
+// Step 2: the account is created only with the right code
 exports.register = asyncHandler(async (req, res) => {
   const name  = String(req.body.name || '').trim();
   const email = cleanEmail(req.body.email);
@@ -38,12 +68,16 @@ exports.register = asyncHandler(async (req, res) => {
   if (!isEmail(email)) return fail(res, 'Please enter a valid email');
   if (phone === undefined || phone === null) return fail(res, 'Please enter a valid mobile number');
   if (password.length < 8) return fail(res, 'Password must be at least 8 characters');
+  const code = String(req.body.code || '').trim();
+  if (!/^\d{6}$/.test(code)) return fail(res, 'Enter the 6-digit code we emailed you', 400, 'OTP_REQUIRED');
+  const v = await verifyOtp(email, code, SIGNUP);
+  if (!v.valid) return fail(res, v.reason, 400, 'OTP_INVALID');
 
   const hash = await bcrypt.hash(password, 12);
   try {
     const r = await db.query(
-      `INSERT INTO customer_accounts (name, email, phone, password_hash, last_login_at)
-       VALUES ($1, $2, $3, $4, NOW()) RETURNING id, name, email, phone, token_version`,
+      `INSERT INTO customer_accounts (name, email, phone, password_hash, last_login_at, email_verified_at)
+       VALUES ($1, $2, $3, $4, NOW(), NOW()) RETURNING id, name, email, phone, token_version, email_verified_at`,
       [name.slice(0, 100), email, phone, hash]
     );
     const c = r.rows[0];
@@ -97,8 +131,9 @@ exports.resetPassword = asyncHandler(async (req, res) => {
   const hash = await bcrypt.hash(password, 12);
   // New password signs out every other phone
   const r = await db.query(
-    `UPDATE customer_accounts SET password_hash = $2, token_version = token_version + 1, last_login_at = NOW()
-     WHERE LOWER(email) = $1 AND is_active = true RETURNING id, name, email, phone, token_version`,
+    `UPDATE customer_accounts SET password_hash = $2, token_version = token_version + 1, last_login_at = NOW(),
+            email_verified_at = COALESCE(email_verified_at, NOW())   -- the code proved the email
+     WHERE LOWER(email) = $1 AND is_active = true RETURNING id, name, email, phone, token_version, email_verified_at`,
     [email, hash]
   );
   if (!r.rows.length) return fail(res, 'Account not found', 404);
@@ -107,13 +142,31 @@ exports.resetPassword = asyncHandler(async (req, res) => {
 
 exports.me = (req, res) => ok(res, { customer: pub(req.customer) });
 
+// Accounts made before email codes: verify once to get DineVerse savings
+exports.verifyEmailSend = asyncHandler(async (req, res) => {
+  if (req.customer.email_verified_at) return ok(res, { customer: pub(req.customer) }, 'Email already verified');
+  const err = await sendCode(res, cleanEmail(req.customer.email), VERIFY, 'Use the code below to verify your email and unlock DineVerse savings.');
+  return err || ok(res, {}, 'We sent a 6-digit code to your email');
+});
+
+exports.verifyEmail = asyncHandler(async (req, res) => {
+  const code = String(req.body.code || '').trim();
+  if (!/^\d{6}$/.test(code)) return fail(res, 'Enter the 6-digit code from the email');
+  const v = await verifyOtp(cleanEmail(req.customer.email), code, VERIFY);
+  if (!v.valid) return fail(res, v.reason, 400, 'OTP_INVALID');
+  const r = await db.query(
+    `UPDATE customer_accounts SET email_verified_at = COALESCE(email_verified_at, NOW())
+      WHERE id = $1 RETURNING id, name, email, phone, email_verified_at`, [req.customer.id]);
+  return ok(res, { customer: pub(r.rows[0]) }, 'Email verified');
+});
+
 exports.updateMe = asyncHandler(async (req, res) => {
   const name  = req.body.name  !== undefined ? String(req.body.name).trim() : req.customer.name;
   const phone = req.body.phone !== undefined ? cleanPhone(req.body.phone) : req.customer.phone;
   if (!name) return fail(res, 'Please enter your name');
   if (phone === undefined) return fail(res, 'Please enter a valid mobile number');
   const r = await db.query(
-    'UPDATE customer_accounts SET name = $2, phone = $3 WHERE id = $1 RETURNING id, name, email, phone',
+    'UPDATE customer_accounts SET name = $2, phone = $3 WHERE id = $1 RETURNING id, name, email, phone, email_verified_at',
     [req.customer.id, name.slice(0, 100), phone]
   );
   return ok(res, { customer: pub(r.rows[0]) });
@@ -159,7 +212,11 @@ exports.perks = asyncHandler(async (req, res) => {
   const p = await growth.perksFor(db, s, { cafeId: cafe.id, account: req.customer, phone: req.query.phone });
   // Savings are paid from profit: none left this month, none offered
   if (!(await growth.budgetAllows(db, s, 1))) { p.first_visit = null; p.saving = null; }
-  return ok(res, { perks: { first_visit: p.first_visit, saving: p.saving, credits: p.credits, max_use_pct: s.cashback.max_use_pct } });
+  return ok(res, { perks: {
+    first_visit: p.first_visit, saving: p.saving, credits: p.credits, max_use_pct: s.cashback.max_use_pct,
+    // Savings wait for a verified email; tell the cart so it can ask
+    needs_verification: !req.customer.email_verified_at,
+  } });
 });
 
 // Credits balance + history (account page)
