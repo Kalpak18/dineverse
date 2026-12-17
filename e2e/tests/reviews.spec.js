@@ -21,8 +21,8 @@ test('explore: rating pill, filters, and reviews from the card; owner replies', 
   await q('UPDATE cafes SET is_open = false WHERE id = $1', [closed.cafe.id]);
 
   await page.goto('/explore');
-  await page.getByPlaceholder(/Search cafés/).fill(tag);
-  await page.getByPlaceholder(/Search cafés/).press('Enter');
+  await page.getByLabel(/Search cafés/).fill(tag);
+  await page.getByLabel(/Search cafés/).press('Enter');
   const cards = page.getByTestId('cafe-card');
   await expect(cards).toHaveCount(3);
   const goodCard = cards.filter({ hasText: `${tag} Good` });

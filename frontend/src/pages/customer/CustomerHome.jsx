@@ -27,7 +27,7 @@ const FEATURES = [
   { icon: ShoppingBag,   title: 'Dine-in, takeaway, delivery', text: 'Order at the table, pick up on the way, or get it delivered.' },
   { icon: Receipt,       title: 'Call waiter, ask for the bill', text: 'One tap from your phone, no waving needed.' },
   { icon: CalendarCheck, title: 'Book a table', text: 'Reserve ahead at cafés that take bookings.' },
-  { icon: Gift,          title: 'First-visit discount and credits', text: 'Free DineVerse account: a discount on your first visit and credits on every order.' },
+  { icon: Gift,          title: 'First-visit discount and rewards', text: 'Free DineVerse account: a discount on your first visit and rewards as you keep coming back.' },
   { icon: MapPin,        title: 'Cafés near you', text: 'Find places around you on a list or a map.' },
 ];
 
@@ -35,7 +35,7 @@ const FAQ = [
   ['Do I need to download an app?', 'No. Scan the QR code on your table and the menu opens in your phone browser. You can also install DineVerse on your home screen for quicker access.'],
   ['How do I pay?', 'You pay the café directly at the counter, by cash or UPI, just like always.'],
   ['Can I track my order?', 'Yes. After ordering you see live updates as the kitchen accepts, cooks and serves your order.'],
-  ['Is there an offer for new customers?', 'Yes. With a free DineVerse account you get a discount on your first visit to a café and credits on every order, usable at any DineVerse café.'],
+  ['Is there an offer for new customers?', 'Yes. With a free DineVerse account you get a discount on your first visit to a café, then more rewards as you keep coming back.'],
   ['Which cafés are on DineVerse?', 'Open "Find cafés near you" to see DineVerse cafés and restaurants around you.'],
 ];
 
@@ -118,7 +118,7 @@ export default function CustomerHome() {
             </div>
             <div className="mt-6 inline-flex items-center gap-2 text-sm text-green-800 bg-green-50 border border-green-200 rounded-xl px-4 py-2.5">
               <Gift className="w-4 h-4 flex-shrink-0" />
-              <span>Free account: a discount on your first visit and credits on every order</span>
+              <span>Free account: a discount on your first visit and rewards as you keep coming back</span>
             </div>
           </div>
 

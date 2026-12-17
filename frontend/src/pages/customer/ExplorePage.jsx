@@ -319,12 +319,14 @@ export default function ExplorePage() {
             <input
               ref={inputRef}
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-300 bg-gray-50 pr-8"
-              placeholder="Search cafés by name or city…"
+              placeholder="Café or city…"
+              aria-label="Search cafés by name or city"
               value={query}
               onChange={handleQueryChange}
               onKeyDown={handleKeyDown}
               autoComplete="off"
-              autoFocus
+              // Computers: ready to type. Phones: no keyboard covering the cafés.
+              autoFocus={typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches}
             />
             {query && (
               <button
@@ -506,7 +508,8 @@ export default function ExplorePage() {
                 </div>
                 <p className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-3">
                   {shown.length} {shown.length === 1 ? 'place' : 'places'}
-                  {query.trim() ? <> for “{query.trim()}”</> : ' around you'}
+                  {query.trim() ? <> for “{query.trim()}”</>
+                    : approxLoc || parseFloat(shown[0]?.distance_km) <= 30 ? ' around you' : ' nearest to you'}
                 </p>
                 {approxLoc && !query.trim() && (
                   <p className="text-xs text-gray-500 -mt-2 mb-3 flex items-center gap-1.5">
