@@ -9,6 +9,29 @@ import { getCustomer } from '../../utils/customerAccount';
 const FALLBACK_LAT = 19.076;
 const FALLBACK_LNG = 72.8777;
 
+// Remembered between visits so Back / refresh don't start from zero:
+// the last location (30 min) and the last nearby list (shown at once, then
+// quietly refreshed)
+const LOC_KEY = 'dv_explore_loc';
+const LIST_KEY = 'dv_explore_list';
+const LOC_FRESH_MS = 30 * 60 * 1000;
+const readJSON = (store, key) => { try { return JSON.parse(store.getItem(key) || 'null'); } catch { return null; } };
+const writeJSON = (store, key, v) => { try { store.setItem(key, JSON.stringify(v)); } catch { /* storage full/blocked */ } };
+const savedLoc = () => {
+  const l = readJSON(localStorage, LOC_KEY);
+  return l && Date.now() - l.at < LOC_FRESH_MS ? l : null;
+};
+
+function CardSkeleton() {
+  return (
+    <div className="animate-pulse" aria-hidden="true">
+      <div className="h-44 rounded-2xl bg-gray-200" />
+      <div className="h-4 w-2/3 bg-gray-200 rounded mt-3" />
+      <div className="h-3 w-1/2 bg-gray-100 rounded mt-2" />
+    </div>
+  );
+}
+
 function highlight(text, query) {
   if (!query || !text) return text;
   const idx = text.toLowerCase().indexOf(query.toLowerCase());
@@ -110,16 +133,18 @@ function Chip({ on, onClick, children, testid }) {
 export default function ExplorePage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const [cafes, setCafes] = useState([]);
+  const cached = useRef(readJSON(sessionStorage, LIST_KEY)).current;
+  const [cafes, setCafes] = useState(() => cached?.cafes || []);
   const [suggestions, setSuggestions] = useState([]); // shown in dropdown while typing
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false); // API failed — don't pretend there are no cafés
-  const [locLoading, setLocLoading] = useState(true);
-  const [committed, setCommitted] = useState(false); // true after Enter/click — shows result pane
+  const [locLoading, setLocLoading] = useState(!cached);
+  const [approxLoc, setApproxLoc] = useState(false); // location off/denied: showing cafés anyway
+  const [committed, setCommitted] = useState(!!cached); // true after Enter/click — shows result pane
   const [userLat, setUserLat] = useState(null);
   const [userLng, setUserLng] = useState(null);
   const [activeIdx, setActiveIdx] = useState(-1); // keyboard nav in dropdown
-  const [offer, setOffer] = useState(null);         // DineVerse first-order offer, when on
+  const [offer, setOffer] = useState(() => cached?.offer || null); // DineVerse first-order offer, when on
   const [sort, setSort] = useState('near');
   const [filters, setFilters] = useState([]);
   const toggle = (k) => setFilters((f) => (f.includes(k) ? f.filter((x) => x !== k) : [...f, k]));
@@ -127,12 +152,13 @@ export default function ExplorePage() {
   const debounceRef = useRef(null);
   const abortRef = useRef(null);
 
-  const fetchCafes = useCallback(async (q, lat, lng, forCommit = false) => {
+  // quiet: refresh what's already on screen without a spinner
+  const fetchCafes = useCallback(async (q, lat, lng, forCommit = false, quiet = false) => {
     if (abortRef.current) abortRef.current = false;
     const token = {};
     abortRef.current = token;
 
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const { data } = await getNearbyCafes(lat, lng, { q: q || undefined });
       if (abortRef.current !== token) return;
@@ -141,39 +167,60 @@ export default function ExplorePage() {
         setOffer(data.offer || null);
         setSuggestions([]);
         setFetchError(false);
+        if (!q) writeJSON(sessionStorage, LIST_KEY, { cafes: data.cafes, offer: data.offer || null });
       } else {
         setSuggestions(data.cafes.slice(0, 6));
       }
     } catch {
       if (abortRef.current !== token) return;
       if (forCommit) {
-        setCafes([]);
-        setFetchError(true);
+        if (!quiet) { setCafes([]); setFetchError(true); }   // a failed quiet refresh keeps the list
       } else setSuggestions([]);
     } finally {
       if (abortRef.current === token) setLoading(false);
     }
   }, []);
 
-  // Get user location on mount, then immediately load nearby cafes
+  // Location → nearby cafés. Back/refresh: the last list shows at once and a
+  // remembered location is reused, so it never starts from zero again. The
+  // phone's location is still asked for in the background (a cached fix is
+  // fine) and the list updates quietly if they moved.
   useEffect(() => {
-    const onCoords = (lat, lng) => {
+    let done = false;
+    const onCoords = (lat, lng, { approx = false, quiet = false } = {}) => {
       setUserLat(lat);
       setUserLng(lng);
+      setApproxLoc(approx);
       setLocLoading(false);
-      fetchCafes('', lat, lng, true);
       setCommitted(true);
+      fetchCafes('', lat, lng, true, quiet);
     };
+    const loc = savedLoc();
+    const hadList = !!cached;
+    if (loc) onCoords(loc.lat, loc.lng, { quiet: hadList });
+    else if (hadList) setCommitted(true);
 
-    if (!navigator.geolocation) {
-      onCoords(FALLBACK_LAT, FALLBACK_LNG);
-      return;
+    const finish = (lat, lng, approx) => {
+      if (done) return;
+      done = true;
+      clearTimeout(safety);
+      if (!approx) writeJSON(localStorage, LOC_KEY, { lat, lng, at: Date.now() });
+      // Already showing this spot? Nothing to redo.
+      if (loc && !approx && Math.abs(loc.lat - lat) < 0.005 && Math.abs(loc.lng - lng) < 0.005) return;
+      if (loc && approx) return;                 // keep the remembered spot
+      onCoords(lat, lng, { approx, quiet: hadList || !!loc });
+    };
+    // The phone may never answer (location prompt ignored): show cafés anyway
+    const safety = setTimeout(() => finish(FALLBACK_LAT, FALLBACK_LNG, true), 8000);
+    if (!navigator.geolocation) finish(FALLBACK_LAT, FALLBACK_LNG, true);
+    else {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => finish(pos.coords.latitude, pos.coords.longitude, false),
+        ()    => finish(FALLBACK_LAT, FALLBACK_LNG, true),
+        { timeout: 7000, maximumAge: 10 * 60 * 1000, enableHighAccuracy: false }
+      );
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => onCoords(pos.coords.latitude, pos.coords.longitude),
-      ()    => onCoords(FALLBACK_LAT, FALLBACK_LNG),
-      { timeout: 6000 }
-    );
+    return () => { done = true; clearTimeout(safety); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Debounced suggestion fetch as user types
@@ -384,22 +431,38 @@ export default function ExplorePage() {
       {/* Body */}
       <div className="max-w-5xl mx-auto px-4 py-8">
 
+        {/* First visit: finding the location, then the cafés */}
+        {!query && !committed && locLoading && (
+          <div data-testid="explore-loading">
+            <div className="flex items-center justify-center gap-2.5 text-sm font-semibold text-gray-600 mb-6" role="status">
+              <span className="w-5 h-5 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
+              Finding cafés near you…
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6">
+              {[0, 1, 2].map((i) => <CardSkeleton key={i} />)}
+            </div>
+          </div>
+        )}
+
         {/* Empty state — nothing typed */}
-        {!query && !committed && (
+        {!query && !committed && !locLoading && (
           <div className="text-center py-24">
             <div className="w-16 h-16 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4"><Search className="w-8 h-8" /></div>
             <h2 className="text-xl font-bold text-gray-800 mb-2">Search for a Café</h2>
             <p className="text-gray-400 text-sm">Type a café name, city, or area to get started</p>
-            {locLoading && (
-              <p className="text-xs text-gray-400 mt-3">Getting your location…</p>
-            )}
           </div>
         )}
 
         {/* Loading */}
         {loading && committed && (
-          <div className="flex justify-center py-20">
-            <div className="w-8 h-8 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
+          <div data-testid="explore-loading">
+            <div className="flex items-center justify-center gap-2.5 text-sm font-semibold text-gray-600 mb-6" role="status">
+              <span className="w-5 h-5 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
+              {query.trim() ? 'Searching…' : 'Finding cafés near you…'}
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6">
+              {[0, 1, 2].map((i) => <CardSkeleton key={i} />)}
+            </div>
           </div>
         )}
 
@@ -445,6 +508,11 @@ export default function ExplorePage() {
                   {shown.length} {shown.length === 1 ? 'place' : 'places'}
                   {query.trim() ? <> for “{query.trim()}”</> : ' around you'}
                 </p>
+                {approxLoc && !query.trim() && (
+                  <p className="text-xs text-gray-500 -mt-2 mb-3 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5" />Location is off, so these aren't sorted by distance. Turn it on for cafés nearest you.
+                  </p>
+                )}
                 {shown.length === 0 ? (
                   <div className="text-center py-14">
                     <p className="font-semibold text-gray-800">Nothing matches these filters</p>
