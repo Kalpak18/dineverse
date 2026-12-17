@@ -73,10 +73,50 @@
 
     <!-- Misc -->
     <meta name="format-detection" content="telephone=no" />
+
+    <!-- Readable look for the page text shown before the app starts -->
+    <style>
+      #root > main { max-width: 720px; margin: 0 auto; padding: 48px 20px; font-family: Inter, system-ui, sans-serif; color: #111827; line-height: 1.6; }
+      #root > main h1 { font-size: 30px; line-height: 1.2; margin: 0 0 16px; }
+      #root > main h2 { font-size: 20px; margin: 28px 0 8px; }
+      #root > main a { color: #ea580c; }
+    </style>
+    <!-- Structured data (read by search engines; not executed) -->
+    <script type="application/ld+json">
+    [
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "DineVerse",
+        "url": "https://www.dine-verse.com/",
+        "logo": "https://www.dine-verse.com/icons/header_logo_round_512x512.png"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "DineVerse",
+        "url": "https://www.dine-verse.com/"
+      }
+    ]
+    </script>
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Same content as the home page, readable before JavaScript loads. React replaces it on start. -->
+      <main>
+        <h1>Order from your table. No waiting.</h1>
+        <p>DineVerse lets you scan the QR on your table, see the full menu with photos and prices, order from your phone and track it live. Dine-in, takeaway and delivery from cafés and restaurants near you. No app download needed.</p>
+        <h2>How it works</h2>
+        <ul>
+          <li>Scan the QR code on your table, or pick a café near you.</li>
+          <li>Order in a few taps from the full menu.</li>
+          <li>Watch your order go from kitchen to table, live.</li>
+          <li>Call the waiter or ask for the bill with one tap, and book a table at cafés that take bookings.</li>
+        </ul>
+        <p><a href="/explore">Find cafés near you</a> · <a href="/map">Cafés on a map</a> · <a href="/scan">Scan a table QR</a> · <a href="https://business.dine-verse.com/">Own a café or restaurant?</a></p>
+      </main>
+    </div>
 
     <!-- App -->
     <script type="module" src="/src/entries/customer.jsx"></script>

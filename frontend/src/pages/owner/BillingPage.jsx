@@ -24,6 +24,45 @@ const STATUS_BADGE = {
   pending:       { text: 'Pending',      cls: 'bg-yellow-100 text-yellow-700' },
 };
 
+// Platform charge: free months, then a share of food sales by size (same
+// rules as on business.dine-verse.com)
+function PlatformChargeCard({ pc }) {
+  if (!pc) return null;
+  const until = new Date(pc.free_until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-5" data-testid="platform-charge">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Platform charge</p>
+          {pc.in_free_period ? (
+            <p className="text-lg font-bold text-gray-900 mt-0.5">Free until {until}</p>
+          ) : (
+            <p className="text-lg font-bold text-gray-900 mt-0.5">₹{fmt(pc.this_month.amount)} this month so far</p>
+          )}
+          <p className="text-sm text-gray-600 mt-0.5">
+            {pc.tier.label} ({pc.tables} table{pc.tables === 1 ? '' : 's'}): {pc.tier.pct}% of food sales, max ₹{fmtInt(pc.tier.cap)} a month
+            {pc.in_free_period ? ', from the day after.' : `. Sales so far ₹${fmt(pc.this_month.sales)}.`}
+          </p>
+        </div>
+        {pc.due > 0 && (
+          <div className="text-right flex-shrink-0">
+            <p className="text-xs text-gray-500">Due</p>
+            <p className="text-lg font-black text-orange-600">₹{fmt(pc.due)}</p>
+          </div>
+        )}
+      </div>
+      <details className="mt-3 text-sm text-gray-600">
+        <summary className="cursor-pointer font-semibold text-gray-800">How it works</summary>
+        <ul className="mt-2 space-y-1 list-disc pl-5">
+          <li>Food sales = paid bills before tax. Not counted: the customer's app fee, delivery fee and tips, and the money you gave away in your own offers.</li>
+          <li>Size goes by your active tables: {pc.tiers.map((t, i) => `${t.max_tables == null ? `${(pc.tiers[i - 1]?.max_tables || 0) + 1}+ tables` : `up to ${t.max_tables} tables`} ${t.pct}% (max ₹${fmtInt(t.cap)})`).join(' · ')}.</li>
+          <li>Worked out once a month and settled with your DineVerse balance: if DineVerse holds money for you, it is taken from that; otherwise you pay it by UPI.</li>
+        </ul>
+      </details>
+    </div>
+  );
+}
+
 export default function BillingPage() {
   const { cafe } = useAuth();
   const [data, setData]       = useState(null);
@@ -147,6 +186,8 @@ export default function BillingPage() {
         </p>
       </div>
 
+      <PlatformChargeCard pc={data.platform_charge} />
+
       {/* ── Settlement banner (3 states: owe / clear / DineVerse owes you) ── */}
       {dineVerseOwesYou > 0 ? (
         <div className="rounded-2xl border-2 border-purple-300 bg-purple-50 p-5">
@@ -157,12 +198,13 @@ export default function BillingPage() {
                 DineVerse owes you ₹{fmt(dineVerseOwesYou)}
               </p>
               <p className="text-sm text-purple-700 mt-0.5">
-                Rewards DineVerse gave your customers are more than the app fees you collected. We send you the difference by UPI at month end. Nothing to do.
+                DineVerse rewards credited to you are more than what you owe DineVerse. The difference is sent to your UPI at month end. Nothing to do.
               </p>
               <div className="mt-2 text-xs text-purple-600 space-y-0.5">
-                {platformCredit > 0 && <div>· ₹{fmt(platformCredit)} rewards paid by DineVerse (counter orders)</div>}
-                {onlineCredit > 0   && <div>· ₹{fmt(onlineCredit)} rewards paid by DineVerse (online orders)</div>}
+                {platformCredit > 0 && <div>· ₹{fmt(platformCredit)} DineVerse rewards credited (counter orders)</div>}
+                {onlineCredit > 0   && <div>· ₹{fmt(onlineCredit)} DineVerse rewards credited (online orders)</div>}
                 <div>· minus ₹{fmt(cashGross)} app fees you collected for DineVerse</div>
+                {data.platform_charge?.due > 0 && <div>· minus ₹{fmt(data.platform_charge.due)} platform charge</div>}
               </div>
             </div>
           </div>
@@ -174,10 +216,10 @@ export default function BillingPage() {
             <div className="flex-1 min-w-0">
               <p className="font-bold text-orange-800 text-base">
                 ₹{fmt(cashOwed)} platform fee to remit
-                {platformCredit > 0 && <span className="ml-2 text-sm font-normal text-purple-600">(after ₹{fmt(platformCredit)} DineVerse credit)</span>}
+                {platformCredit > 0 && <span className="ml-2 text-sm font-normal text-purple-600">(after ₹{fmt(platformCredit)} rewards credited)</span>}
               </p>
               <p className="text-sm text-orange-700 mt-0.5">
-                App fees customers paid at your counter, plus growth fees on bills DineVerse offers brought you, minus what DineVerse paid for those offers. Please remit it at least once a month.
+                App fees customers paid at your counter{data.platform_charge?.due > 0 ? ` plus your platform charge (₹${fmt(data.platform_charge.due)})` : ''}, minus DineVerse rewards credited to you. Please pay it at least once a month.
               </p>
             </div>
           </div>
@@ -325,7 +367,7 @@ export default function BillingPage() {
                 <Gift className="w-4 h-4 mt-px flex-shrink-0 text-brand-500" />
                 <p>
                   <strong className="text-gray-700">DineVerse offers bring you customers.</strong>{' '}
-                  DineVerse savings on a customer's bill are paid by DineVerse — you get your full price, taken off your fee bill.
+                  DineVerse rewards on a customer's bill are credited to you in full. Your own offers come off your bill as you set them.
                   {growthPct > 0
                     ? <> On those bills only, you pay a <strong className="text-gray-700">{growthPct}% growth fee</strong>. Regular orders: nothing.</>
                     : <> They cost you <strong className="text-gray-700">nothing</strong>.</>}

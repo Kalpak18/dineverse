@@ -679,6 +679,11 @@ exports.notifyCafe = asyncHandler(async (req, res) => {
 // Admin uses this to know which cafés owe money and how much.
 exports.getCommissionReport = asyncHandler(async (req, res) => {
   const { from, to, status } = req.query; // status: 'cash_due' | 'auto_deducted' | 'all'
+  // Bring each café's platform charge up to date (finished months)
+  const platformCharge = require('../services/platformCharge');
+  const pcCfg = await platformCharge.config();
+  const { rows: active } = await db.query('SELECT id FROM cafes WHERE is_active = true');
+  for (const c of active) await platformCharge.syncCharges(db, c.id, pcCfg);
 
   const rows = await db.query(
     `SELECT
@@ -691,11 +696,12 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
        -- Cash: commission owed by café to DineVerse, net of DineVerse-funded
        -- offer discounts (same figure the owner sees and pays)
        GREATEST(COALESCE(SUM(o.commission_amount - COALESCE(o.platform_discount_amount, 0))
-                FILTER (WHERE o.commission_status = 'cash_due'), 0), 0) AS cash_commission_owed,
+                FILTER (WHERE o.commission_status = 'cash_due'), 0) + COALESCE(pc.due, 0), 0) AS cash_commission_owed,
+       COALESCE(pc.due, 0) AS platform_charge_due,
        COALESCE(COUNT(*)                FILTER (WHERE o.commission_status = 'cash_due'), 0) AS cash_orders_pending,
        -- Signed: + the café owes DineVerse, − DineVerse owes the café (rewards > fees)
        COALESCE(SUM(o.commission_amount - COALESCE(o.platform_discount_amount, 0))
-                FILTER (WHERE o.commission_status = 'cash_due'), 0) AS net_balance,
+                FILTER (WHERE o.commission_status = 'cash_due'), 0) + COALESCE(pc.due, 0) AS net_balance,
        c.upi_id,
 
        -- Previously collected cash commissions
@@ -711,12 +717,14 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
        AND o.status = 'paid'
        AND ($1::date IS NULL OR o.created_at >= $1)
        AND ($2::date IS NULL OR o.created_at <= $2 + INTERVAL '1 day')
+     LEFT JOIN (SELECT cafe_id, SUM(amount) AS due FROM platform_charges WHERE status = 'due' GROUP BY cafe_id) pc
+       ON pc.cafe_id = c.id
      WHERE c.is_active = true
-     GROUP BY c.id, c.name, c.email, c.slug, c.commission_rate, c.upi_id
+     GROUP BY c.id, c.name, c.email, c.slug, c.commission_rate, c.upi_id, pc.due
      HAVING ($3::text IS NULL OR $3 = 'all'
              OR ($3 = 'owe_cafe' AND COALESCE(SUM(o.commission_amount - COALESCE(o.platform_discount_amount, 0))
-                                          FILTER (WHERE o.commission_status = 'cash_due'), 0) < 0)
-             OR ($3 = 'cash_due' AND COALESCE(SUM(o.commission_amount) FILTER (WHERE o.commission_status = 'cash_due'), 0) > 0)
+                                          FILTER (WHERE o.commission_status = 'cash_due'), 0) + COALESCE(pc.due, 0) < 0)
+             OR ($3 = 'cash_due' AND COALESCE(SUM(o.commission_amount) FILTER (WHERE o.commission_status = 'cash_due'), 0) + COALESCE(pc.due, 0) > 0)
              OR ($3 = 'auto_deducted' AND COALESCE(SUM(o.commission_amount) FILTER (WHERE o.commission_status = 'auto_deducted'), 0) > 0))
      ORDER BY cash_commission_owed DESC, c.name`,
     [from || null, to || null, status || null]
@@ -737,6 +745,7 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
       online_commission_collected:  parseFloat(r.online_commission_collected),
       cash_commission_owed:         parseFloat(r.cash_commission_owed),
       net_balance:                  parseFloat(r.net_balance),
+      platform_charge_due:          parseFloat(r.platform_charge_due),
       dineverse_owes:               Math.max(0, -parseFloat(r.net_balance)),
       cash_commission_collected:    parseFloat(r.cash_commission_collected),
       cash_orders_pending:          parseInt(r.cash_orders_pending),
@@ -776,14 +785,16 @@ exports.collectCashCommission = asyncHandler(async (req, res) => {
       [cafe_id, from || null, to || null]
     );
 
-    if (ordersRes.rows.length === 0) {
+    const platformCharge = require('../services/platformCharge');
+    const chargeDue = await platformCharge.dueAmount(client, cafe_id);
+    if (ordersRes.rows.length === 0 && !(chargeDue > 0)) {
       await client.query('ROLLBACK');
-      return fail(res, 'No outstanding cash commissions found for this café in the given period', 404);
+      return fail(res, 'Nothing outstanding for this café in the given period', 404);
     }
 
     const orderIds     = ordersRes.rows.map((r) => r.id);
     const totalGmv     = ordersRes.rows.reduce((s, r) => s + parseFloat(r.final_amount), 0);
-    const grossComm    = ordersRes.rows.reduce((s, r) => s + parseFloat(r.commission_amount), 0);
+    const grossComm    = ordersRes.rows.reduce((s, r) => s + parseFloat(r.commission_amount), 0) + chargeDue;
     const credit       = ordersRes.rows.reduce((s, r) => s + parseFloat(r.platform_discount_amount || 0), 0);
     // What the café actually remits: commission minus DineVerse-funded discounts
     const totalComm    = Math.max(0, grossComm - credit);
@@ -808,18 +819,20 @@ exports.collectCashCommission = asyncHandler(async (req, res) => {
        RETURNING *`,
       [
         cafe_id,
-        from || ordersRes.rows.reduce((min, r) => r.created_at < min ? r.created_at : min, ordersRes.rows[0].created_at),
+        from || (ordersRes.rows.length ? ordersRes.rows.reduce((min, r) => r.created_at < min ? r.created_at : min, ordersRes.rows[0].created_at) : now),
         to   || now,
         orderIds.length,
         totalGmv.toFixed(2),
         totalComm.toFixed(2),
         payment_reference || null,
-        [notes, credit > 0 ? `Commission ₹${grossComm.toFixed(2)} − DineVerse offer credit ₹${credit.toFixed(2)}` : null]
+        [notes, chargeDue > 0 ? `Platform charge ₹${chargeDue.toFixed(2)}` : null,
+          credit > 0 ? `Fees + charge ₹${grossComm.toFixed(2)} − rewards credited ₹${credit.toFixed(2)}` : null]
           .filter(Boolean).join(' · ') || null,
         net, method,
       ]
     );
 
+    await platformCharge.settleDue(client, cafe_id, settlementRes.rows[0].id);
     await client.query('COMMIT');
 
     logger.info(

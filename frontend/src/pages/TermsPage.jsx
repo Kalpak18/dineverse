@@ -19,7 +19,7 @@ export default function TermsPage() {
         <p>
           DineVerse provides a cloud-based restaurant and café management platform including digital menus,
           QR-based ordering, kitchen display, billing, analytics, staff management, and related features
-          (collectively, "Services"). The Platform is provided on a subscription basis after a free trial period.
+          (collectively, "Services"). The Platform is free for the first 3 months, then charged as a share of food sales (see section 4).
         </p>
       </section>
 
@@ -29,20 +29,22 @@ export default function TermsPage() {
           <li>You must provide accurate, complete, and current information during registration.</li>
           <li>You are responsible for maintaining the confidentiality of your login credentials.</li>
           <li>You must be at least 18 years old and legally authorised to operate a food business.</li>
-          <li>One account may be used for multiple outlets under the same subscription.</li>
+          <li>One account may be used for multiple outlets; the platform charge is worked out for each outlet.</li>
           <li>You must notify us immediately at <a href="mailto:support@dine-verse.com" className="text-brand-600 hover:underline">support@dine-verse.com</a> of any unauthorised use of your account.</li>
         </ul>
       </section>
 
       <section>
-        <h2 className="text-lg font-bold text-gray-900 mb-2">4. Subscription & Payments</h2>
+        <h2 className="text-lg font-bold text-gray-900 mb-2">4. Platform Charge & Payments</h2>
         <ul className="list-disc pl-5 space-y-1.5">
-          <li>A free trial is offered with full feature access. No credit card is required for the trial.</li>
-          <li>After the trial, continued use requires a paid subscription.</li>
+          <li>The first 3 months from registration are free, with full feature access. No credit card is required.</li>
+          <li>After that, a monthly platform charge applies: 2% of food sales for outlets with up to 8 active tables (at most ₹1,499 a month), 3% for 9 to 20 tables (at most ₹2,999), and 4% for 21 or more tables (at most ₹4,999).</li>
+          <li>Food sales means paid bills before tax, excluding tips, delivery fees, the customer app fee, and discounts from the outlet's own offers. DineVerse rewards used by customers count as sales because the outlet is paid for them in full.</li>
+          <li>Customers pay a small app fee on app takeaway and delivery orders (shown on their bill). Outlets do not pay it.</li>
+          <li>The charge is settled monthly with the outlet's DineVerse balance: where DineVerse holds money for the outlet, the charge is deducted from it; otherwise the outlet pays the balance by UPI or Razorpay. Every order is listed on the Billing screen.</li>
           <li>Payments are processed securely via Razorpay. DineVerse does not store your card or bank details.</li>
           <li>All prices are in Indian Rupees (INR) and inclusive of applicable taxes unless stated otherwise.</li>
-          <li>Subscription fees are charged in advance for the selected billing period.</li>
-          <li>Prices are subject to change with 30 days' prior notice via email.</li>
+          <li>Prices may change only with 30 days' prior notice by email, and changes never apply to past months.</li>
         </ul>
         <p className="mt-3">
           For our complete refund and cancellation policy, see our{' '}
@@ -108,7 +110,7 @@ export default function TermsPage() {
         <h2 className="text-lg font-bold text-gray-900 mb-2">10. Termination</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>You may cancel your account at any time by contacting support.</li>
-          <li>We may suspend or terminate accounts that violate these Terms, engage in fraudulent activity, or fail to pay subscription fees after due notice.</li>
+          <li>We may suspend or terminate accounts that violate these Terms, engage in fraudulent activity, or fail to pay platform charges after due notice.</li>
           <li>Upon termination, your data is retained for 30 days to allow export, after which it is permanently deleted subject to legal retention obligations.</li>
         </ul>
       </section>
@@ -119,7 +121,7 @@ export default function TermsPage() {
           To the maximum extent permitted by applicable law, DineVerse shall not be liable for any
           indirect, incidental, special, or consequential damages arising from your use of the Platform,
           including loss of revenue, data loss, or business interruption. Our total aggregate liability
-          is limited to the subscription fees paid by you in the 3 months preceding the claim.
+          is limited to the platform charges paid by you in the 3 months preceding the claim.
         </p>
       </section>
 

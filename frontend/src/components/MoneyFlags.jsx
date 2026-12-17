@@ -30,8 +30,8 @@ export default function MoneyFlags({ order, currency }) {
         </span>
       )}
       {dv > 0 && (
-        <span className={`${chip} bg-violet-50 text-violet-700 border-violet-200`} title="DineVerse pays this back to you">
-          <Gift className="w-3 h-3" />DineVerse pays {c(dv)}
+        <span className={`${chip} bg-violet-50 text-violet-700 border-violet-200`} title="Added to your DineVerse balance">
+          <Gift className="w-3 h-3" />Reward {c(dv)} · credited
         </span>
       )}
       {fee > 0 && (

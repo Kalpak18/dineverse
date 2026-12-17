@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const db = require('../config/database');
 const logger = require('../utils/logger');
 const { ok, fail } = require('../utils/respond');
+const platformCharge = require('../services/platformCharge');
 const asyncHandler = require('../utils/asyncHandler');
 const cache = require('../utils/cache');
 const { getSetting, onlineOrderPaymentsEnabled } = require('../utils/platformSettings');
@@ -297,6 +298,7 @@ exports.webhookHandler = asyncHandler(async (req, res) => {
          RETURNING id`,
         [cafeId, razorpay_payment_id]
       );
+      await platformCharge.settleDue(db, cafeId);
       logger.info('Webhook commission settled: cafe %s payment %s, %d orders',
         cafeId, razorpay_payment_id, updated.rows.length);
     } catch (err) {
@@ -618,7 +620,9 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
   //   cashGross - cashCredit   > 0 → owner remits this to DineVerse
   //   cashGross - cashCredit   < 0 → DineVerse owes owner the difference (covered by platform-funded discounts)
   //   plus any onlineCredit (DineVerse always owes for online platform offers, since Razorpay already split)
-  const netSettlement      = cashGross - cashCredit - onlineCredit;
+  // Platform charge (after the free months) for finished months
+  const charge = await platformCharge.summary(db, cafeId);
+  const netSettlement      = cashGross - cashCredit - onlineCredit + charge.due;
   const owedToDineverse    = Math.max(0, netSettlement);
   const dineVerseOwesOwner = Math.max(0, -netSettlement);
 
@@ -629,6 +633,9 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
     // bills where a DineVerse offer brought the customer
     fees: g.fees,
     growth_fee_pct: g.growth_fee_pct,
+    platform_charge: charge,
+    // Signed balance: + you pay DineVerse, − DineVerse pays you
+    net_balance: Math.round(netSettlement * 100) / 100,
 
     // ── All-time ──
     total_gmv:          parseFloat(s.total_gmv),
@@ -697,7 +704,8 @@ exports.createCommissionPayment = asyncHandler(async (req, res) => {
     [cafeId]
   );
 
-  const grossOwed      = parseFloat(result.rows[0].gross_owed || 0);
+  const charges        = await platformCharge.dueAmount(db, cafeId);
+  const grossOwed      = parseFloat(result.rows[0].gross_owed || 0) + charges;
   const discountCredit = parseFloat(result.rows[0].discount_credit || 0);
   const amountOwed     = Math.max(0, grossOwed - discountCredit);
 
@@ -705,7 +713,7 @@ exports.createCommissionPayment = asyncHandler(async (req, res) => {
     // DineVerse has fully covered (and possibly exceeded) what owner owes
     return fail(
       res,
-      `Your DineVerse offer credit (₹${discountCredit.toFixed(2)}) covers your commission. Nothing to remit.`,
+      `Your DineVerse rewards credit (₹${discountCredit.toFixed(2)}) covers your balance. Nothing to pay.`,
       400
     );
   }
@@ -750,8 +758,9 @@ async function commissionOwedPaise(cafeId) {
      WHERE cafe_id = $1 AND commission_status = 'cash_due' AND status = 'paid'`,
     [cafeId]
   );
+  const charges = await platformCharge.dueAmount(db, cafeId);
   return Math.round(
-    Math.max(0, parseFloat(owedRes.rows[0].gross_owed) - parseFloat(owedRes.rows[0].discount_credit)) * 100
+    Math.max(0, parseFloat(owedRes.rows[0].gross_owed) - parseFloat(owedRes.rows[0].discount_credit) + charges) * 100
   );
 }
 
@@ -841,6 +850,7 @@ exports.verifyCommissionPayment = asyncHandler(async (req, res) => {
     [cafeId, razorpay_payment_id]
   );
 
+  await platformCharge.settleDue(db, cafeId);
   logger.info(
     'Commission payment verified for café %s: payment %s, %d orders settled',
     cafeId, razorpay_payment_id, updated.rows.length

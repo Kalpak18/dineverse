@@ -73,7 +73,7 @@ export function buildBillRows(order) {
   const cafeOffer  = Math.max(0, discount - firstVisit - reward - credits);
   if (cafeOffer > 0)  rows.push({ label: 'Discount',                 amount: cafeOffer,   kind: 'subtract' });
   if (firstVisit > 0) rows.push({ label: 'First visit offer (DineVerse)', amount: firstVisit, kind: 'subtract' });
-  if (reward > 0)     rows.push({ label: 'Reward (paid by DineVerse)', amount: reward,     kind: 'subtract' });
+  if (reward > 0)     rows.push({ label: 'DineVerse reward', amount: reward,     kind: 'subtract' });
   if (credits > 0)    rows.push({ label: 'DineVerse credits',        amount: credits,     kind: 'subtract' });
   if (tip > 0)      rows.push({ label: 'Tip',                       amount: tip,         kind: 'add' });
   if (delivery > 0) rows.push({ label: 'Delivery fee',              amount: delivery,    kind: 'add' });

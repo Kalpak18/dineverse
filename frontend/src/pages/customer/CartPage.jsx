@@ -215,9 +215,15 @@ export default function CartPage() {
   const taxInclusive = session?.tax_inclusive === true; // default false — add tax on top
 
   let taxableAmt, totalTax, grandTotal;
-  const offerAmt = offerPreview?.applied ? Math.min(total, Math.max(0, parseFloat(offerPreview.discount_amount || 0))) : 0;
-  // DineVerse-paid perks come after the café's own offer (same order as the server)
-  const dv = computePerks(perks, Math.max(0, total - offerAmt), useCredits);
+  // One offer per order (same rule as the server): the café's offer OR the
+  // DineVerse reward. offerChoice null = the bigger saving; the customer can
+  // switch with Apply.
+  const [offerChoice, setOfferChoice] = useState(null); // null | 'cafe' | 'dineverse'
+  const cafeOfferAmt = offerPreview?.applied ? Math.min(total, Math.max(0, parseFloat(offerPreview.discount_amount || 0))) : 0;
+  const rewardAvail = computePerks(perks, total, false).reward;
+  const useReward = rewardAvail > 0 && (offerChoice === 'dineverse' || (offerChoice !== 'cafe' && rewardAvail > cafeOfferAmt));
+  const offerAmt = useReward ? 0 : cafeOfferAmt;
+  const dv = computePerks(useReward ? perks : { ...perks, ladder: null }, Math.max(0, total - offerAmt), useCredits);
   const discountAmt = offerAmt + dv.reward + dv.credits;
   const reward = perks?.ladder?.reward || null;
 
@@ -540,7 +546,8 @@ export default function CartPage() {
       client_quoted_total: grandTotal,
       use_credits:        dv.credits > 0 || undefined,
       ...(needsAdvance && { advance_pct: advancePct }),
-      coupon_code: couponApplied ? couponInput.trim() : null,
+      coupon_code: couponApplied && !useReward ? couponInput.trim() : null,
+      ...(offerChoice && { offer_choice: offerChoice }),
       // Scanned table QR → server confirms the table; without it the order is
       // held for staff to confirm (never lands on another table's bill)
       ...(session.table_token && { table_token: session.table_token }),
@@ -960,7 +967,10 @@ export default function CartPage() {
       <OffersPanel
         offers={allOffers}
         total={total}
-        offerPreview={offerPreview}
+        offerPreview={useReward ? null : offerPreview}
+        reward={account && reward ? { ...reward, applied: useReward, eligible: total >= reward.min_bill } : null}
+        onApplyReward={() => setOfferChoice('dineverse')}
+        onRemoveReward={() => setOfferChoice('cafe')}
         couponApplied={couponApplied}
         couponLoading={couponLoading}
         appliedCode={couponInput}
@@ -983,6 +993,7 @@ export default function CartPage() {
             });
             setOfferPreview(data);
             setCouponApplied(true);
+            setOfferChoice('cafe');
             toast.success(`Coupon applied — you save ${c(data.discount_amount)}`);
           } catch (err) {
             setCouponInput('');
@@ -1074,8 +1085,7 @@ export default function CartPage() {
 
           {dv.reward > 0 && (
             <div className="flex justify-between text-green-600 font-medium" data-testid="reward-line">
-              <span className="flex items-center gap-1"><Gift className="w-4 h-4" />Reward
-                <span className="text-[10px] bg-green-50 text-green-700 rounded px-1">Paid by DineVerse</span></span>
+              <span className="flex items-center gap-1"><Gift className="w-4 h-4" />DineVerse reward</span>
               <span>-{c(dv.reward)}</span>
             </div>
           )}
@@ -1487,7 +1497,7 @@ export default function CartPage() {
 //   • Locked offers (min_order not met) show progress: "Add ₹X more".
 //   • Combo offers point the customer back to the menu's Deals tab.
 // ────────────────────────────────────────────────────────────────────
-function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading, appliedCode, currencyFmt, onApplyCode, onRemove }) {
+function OffersPanel({ offers, total, offerPreview, reward, onApplyReward, onRemoveReward, couponApplied, couponLoading, appliedCode, currencyFmt, onApplyCode, onRemove }) {
   const c = currencyFmt;
   const orderTotal = parseFloat(total) || 0;
 
@@ -1534,15 +1544,26 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
               {appliedName} {couponApplied && appliedCode ? `· ${appliedCode}` : ''}
             </p>
             <p className={`text-xs ${appliedFundedBy === 'platform' ? 'text-purple-600' : 'text-green-600'}`}>
-              You saved {c(appliedDiscount)}{appliedFundedBy === 'platform' ? ' · DineVerse offer' : ''}
+              You saved {c(appliedDiscount)}
             </p>
           </div>
           <button onClick={onRemove} className="text-xs font-semibold text-gray-500 hover:text-red-500 px-2 py-1">Remove</button>
         </div>
       )}
 
+      {reward?.applied && (
+        <div className="flex items-center gap-2 rounded-xl px-4 py-3 border-2 mb-3 bg-green-50 border-green-300" data-testid="reward-applied">
+          <Check className="w-5 h-5 text-green-600 flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold truncate text-green-800">DineVerse reward</p>
+            <p className="text-xs text-green-600">You saved {c(reward.amount)}</p>
+          </div>
+          <button onClick={onRemoveReward} className="text-xs font-semibold text-gray-500 hover:text-red-500 px-2 py-1">Remove</button>
+        </div>
+      )}
+
       {/* Offers list */}
-      {visibleOffers.length === 0 && comboCount === 0 ? null : (
+      {visibleOffers.length === 0 && comboCount === 0 && !reward ? null : (
         <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
           <div className="px-4 py-3 bg-gradient-to-r from-brand-50 via-brand-100 to-brand-50 border-b border-gray-100 flex items-center justify-between">
             <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5"><PartyPopper className="w-4 h-4 text-brand-600" />Offers for you</h3>
@@ -1551,7 +1572,31 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
             </span>
           </div>
 
+          <p className="px-4 py-1.5 text-[11px] text-gray-500 border-b border-gray-50">One offer per order. The best one is applied for you.</p>
           <div className="divide-y divide-gray-50 max-h-72 overflow-y-auto">
+            {reward && (
+              <div className={`px-4 py-3 flex items-start gap-3 ${reward.applied ? 'bg-green-50/50' : ''}`} data-testid="reward-offer">
+                <div className="flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center bg-green-100 text-green-700"><Gift className="w-5 h-5" /></div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-black uppercase text-green-700">{c(reward.amount)} OFF</span>
+                    <span className="text-[10px] bg-green-100 text-green-700 font-bold px-1.5 rounded">DineVerse</span>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-800 mt-0.5">Your DineVerse reward</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    {reward.eligible ? `On bills of ${c(reward.min_bill)} or more` : `Add ${c(Math.max(0, reward.min_bill - orderTotal))} more to unlock`}
+                  </p>
+                </div>
+                <div className="flex-shrink-0 self-center">
+                  {reward.applied ? (
+                    <span className="inline-block text-[10px] font-bold text-green-700 bg-green-100 px-2 py-1 rounded-md">APPLIED</span>
+                  ) : reward.eligible ? (
+                    <button onClick={onApplyReward} data-testid="apply-reward"
+                      className="text-xs font-bold text-brand-600 border border-brand-300 rounded-lg px-3 py-1.5 hover:bg-brand-50">Apply</button>
+                  ) : <span className="inline-block text-[10px] font-medium text-gray-400">—</span>}
+                </div>
+              </div>
+            )}
             {visibleOffers.map((o) => {
               const applied  = isApplied(o);
               const eligible = orderTotal >= parseFloat(o.min_order_amount || 0);
@@ -1626,6 +1671,9 @@ function OffersPanel({ offers, total, offerPreview, couponApplied, couponLoading
                       >
                         {couponLoading ? '…' : 'Apply'}
                       </button>
+                    ) : reward?.applied ? (
+                      <button onClick={onRemoveReward}
+                        className="text-xs font-bold text-brand-600 border border-brand-300 rounded-lg px-3 py-1.5 hover:bg-brand-50">Apply</button>
                     ) : (
                       <span className="inline-block text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-1 rounded-md">AUTO</span>
                     )}

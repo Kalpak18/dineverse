@@ -8,30 +8,31 @@ export default function RefundPage() {
       <section>
         <h2 className="text-lg font-bold text-gray-900 mb-2">1. Overview</h2>
         <p>
-          This Refund & Cancellation Policy applies to subscription payments made to DineVerse for access
-          to the platform. It also clarifies our role with respect to customer orders placed through
+          This Refund & Cancellation Policy applies to platform charges paid to DineVerse by cafés and
+          restaurants. It also clarifies our role with respect to customer orders placed through
           DineVerse-powered café pages.
         </p>
       </section>
 
       <section>
-        <h2 className="text-lg font-bold text-gray-900 mb-2">2. Free Trial</h2>
+        <h2 className="text-lg font-bold text-gray-900 mb-2">2. Free First 3 Months</h2>
         <p>
-          DineVerse offers a free trial period with full feature access. No payment is required during
-          the trial period. No refund is applicable for the free trial as no charges are made.
+          The first 3 months after registration are free with full feature access. No payment is required
+          and nothing is charged for that period.
         </p>
       </section>
 
       <section>
-        <h2 className="text-lg font-bold text-gray-900 mb-2">3. Subscription Cancellation</h2>
+        <h2 className="text-lg font-bold text-gray-900 mb-2">3. Cancellation</h2>
         <ul className="list-disc pl-5 space-y-2">
           <li>
-            You may cancel your DineVerse subscription at any time by contacting us at{' '}
+            You may stop using DineVerse at any time by contacting us at{' '}
             <a href="mailto:support@dine-verse.com" className="text-brand-600 hover:underline">support@dine-verse.com</a>.
+            There is no lock-in and no cancellation fee.
           </li>
           <li>
-            Upon cancellation, your account remains active until the end of the current paid billing period.
-            No further charges will be made after that date.
+            The platform charge is a share of the food sales you actually made, so after you stop, the
+            only amount left is the charge for sales up to that day, settled with your final statement.
           </li>
           <li>
             You may export all your business data (menu items, orders, customer records) before or within
@@ -41,26 +42,21 @@ export default function RefundPage() {
       </section>
 
       <section>
-        <h2 className="text-lg font-bold text-gray-900 mb-2">4. Refund Policy for Subscriptions</h2>
+        <h2 className="text-lg font-bold text-gray-900 mb-2">4. Refunds of Platform Charges</h2>
         <ul className="list-disc pl-5 space-y-2">
           <li>
-            <strong>Annual plans:</strong> Refunds may be considered on a pro-rata basis if requested
-            within 7 days of the initial subscription payment, provided the platform has not been
-            actively used (no orders received, no menu published). Requests after 7 days are generally
-            not eligible for a refund.
+            <strong>Wrong charge:</strong> If a monthly charge was worked out wrongly (for example, a
+            cancelled order counted as a sale), the difference is refunded or credited on your next
+            statement.
           </li>
           <li>
-            <strong>Service interruption:</strong> If DineVerse experiences unplanned downtime exceeding
-            24 consecutive hours in a billing month, eligible subscribers may request a pro-rata credit
-            for the affected period.
+            <strong>Service interruption:</strong> If DineVerse has unplanned downtime of more than 24
+            consecutive hours in a month, you may ask for that month's charge to be reduced for the
+            affected days.
           </li>
           <li>
-            <strong>Duplicate charges:</strong> If you are charged more than once due to a technical error,
-            the duplicate charge will be refunded in full within 7 working days.
-          </li>
-          <li>
-            Refunds are not provided for partial months, unused features, or change-of-mind cancellations
-            after the 7-day window.
+            <strong>Duplicate payments:</strong> If you pay the same balance twice due to a technical error,
+            the duplicate is refunded in full within 7 working days.
           </li>
         </ul>
       </section>

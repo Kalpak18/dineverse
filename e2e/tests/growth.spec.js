@@ -42,13 +42,13 @@ test('reward ladder on a dine-in order: ₹15 off visit 1, then progress', async
 
   // Back in the cart with the reward on the bill: ₹280 − ₹15 = ₹265
   await page.waitForURL(/\/cart/);
-  await expect(page.getByTestId('reward-line')).toContainText('Paid by DineVerse');
+  await expect(page.getByTestId('reward-line')).toContainText('DineVerse reward');
   await expect(page.getByText('-₹15.00')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Place Order/ })).toContainText('₹265.00');
   await page.getByRole('button', { name: /^Place Order/ }).click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);
-  await expect(page.getByText('Reward · paid by DineVerse')).toBeVisible();
+  await expect(page.getByText('DineVerse reward', { exact: true })).toBeVisible();
 
   const [o] = await q(`SELECT id, final_amount::float AS f, instant_discount::float AS r, ladder_key AS k,
                               growth_fee::float AS gf, platform_fee::float AS fee, platform_discount_amount::float AS dv

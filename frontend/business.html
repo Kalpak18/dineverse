@@ -8,18 +8,18 @@
 
     <!-- SEO: data-rh lets each page's <Helmet> replace these with its own -->
     <title>DineVerse Business | QR Ordering, Kitchen Display &amp; GST Billing for Cafés</title>
-    <meta data-rh="true" name="description" content="Run your café or restaurant from one app: QR table ordering, live kitchen display, GST billing, tables, staff and reports. Free for cafés, no monthly fee." />
+    <meta data-rh="true" name="description" content="Run your café or restaurant from one app: QR table ordering, live kitchen display, GST billing, tables, staff and reports. Free for 3 months, then a small share of sales by size. No hidden charges." />
     <meta name="robots" content="index, follow" />
     <link data-rh="true" rel="canonical" href="https://business.dine-verse.com/" />
     <meta data-rh="true" property="og:site_name" content="DineVerse" />
     <meta data-rh="true" property="og:title" content="DineVerse Business | QR Ordering, Kitchen Display &amp; GST Billing for Cafés" />
-    <meta data-rh="true" property="og:description" content="Run your café or restaurant from one app: QR table ordering, live kitchen display, GST billing, tables, staff and reports. Free for cafés, no monthly fee." />
+    <meta data-rh="true" property="og:description" content="Run your café or restaurant from one app: QR table ordering, live kitchen display, GST billing, tables, staff and reports. Free for 3 months, then a small share of sales by size. No hidden charges." />
     <meta data-rh="true" property="og:image" content="https://www.dine-verse.com/preview.png" />
     <meta data-rh="true" property="og:url" content="https://business.dine-verse.com/" />
     <meta data-rh="true" property="og:type" content="website" />
     <meta data-rh="true" name="twitter:card" content="summary_large_image" />
     <meta data-rh="true" name="twitter:title" content="DineVerse Business | QR Ordering, Kitchen Display &amp; GST Billing for Cafés" />
-    <meta data-rh="true" name="twitter:description" content="Run your café or restaurant from one app: QR table ordering, live kitchen display, GST billing, tables, staff and reports. Free for cafés, no monthly fee." />
+    <meta data-rh="true" name="twitter:description" content="Run your café or restaurant from one app: QR table ordering, live kitchen display, GST billing, tables, staff and reports. Free for 3 months, then a small share of sales by size. No hidden charges." />
     <meta data-rh="true" name="twitter:image" content="https://www.dine-verse.com/preview.png" />
 
     <!-- Theme -->
@@ -69,10 +69,62 @@
 
     <!-- Misc -->
     <meta name="format-detection" content="telephone=no" />
+
+    <!-- Readable look for the page text shown before the app starts -->
+    <style>
+      #root > main { max-width: 720px; margin: 0 auto; padding: 48px 20px; font-family: Inter, system-ui, sans-serif; color: #111827; line-height: 1.6; }
+      #root > main h1 { font-size: 30px; line-height: 1.2; margin: 0 0 16px; }
+      #root > main h2 { font-size: 20px; margin: 28px 0 8px; }
+      #root > main a { color: #ea580c; }
+    </style>
+    <!-- Structured data (read by search engines; not executed) -->
+    <script type="application/ld+json">
+    [
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "DineVerse",
+        "url": "https://www.dine-verse.com/",
+        "logo": "https://business.dine-verse.com/icons/business-512.png",
+        "sameAs": ["https://business.dine-verse.com/"]
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "DineVerse Business",
+        "url": "https://business.dine-verse.com/",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, Android",
+        "description": "QR table ordering, live kitchen display, GST billing, tables, staff and reports for cafés and restaurants.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR",
+          "description": "Free for the first 3 months, then 2–4% of sales by size: up to 8 tables 2% (max ₹1,499 a month), 9–20 tables 3% (max ₹2,999), 21+ tables 4% (max ₹4,999). Customers pay a small app fee on app takeaway and delivery orders."
+        }
+      }
+    ]
+    </script>
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Same content as the home page, readable before JavaScript loads. React replaces it on start. -->
+      <main>
+        <h1>DineVerse Business: QR ordering, kitchen display and GST billing for cafés and restaurants</h1>
+        <p>Stop losing orders. Customers scan the QR on their table, browse your menu and order from their own phone. Your kitchen sees every order the moment it is placed, and the bill is ready when they are.</p>
+        <h2>From table to kitchen to bill</h2>
+        <ul>
+          <li>QR table ordering: customers order from their phone, no app download.</li>
+          <li>Live kitchen display: print KOTs, track every order, stay in sync.</li>
+          <li>GST billing: tax invoices in one click with CGST and SGST split and a UPI QR on every bill.</li>
+          <li>Takeaway and delivery, tables, staff accounts and reports on your bestsellers and peak hours.</li>
+        </ul>
+        <h2>Simple pricing</h2>
+        <p>Free for the first 3 months. After that, a small share of sales by size: up to 8 tables 2% (max ₹1,499 a month), 9–20 tables 3% (max ₹2,999), 21+ tables 4% (max ₹4,999). Offers you create are paid by you; DineVerse rewards are paid by DineVerse. No hidden charges.</p>
+        <p><a href="/owner/register">Register your café</a> · <a href="/owner/login">Log in</a> · <a href="https://www.dine-verse.com/">DineVerse for customers</a></p>
+      </main>
+    </div>
 
     <!-- App -->
     <script type="module" src="/src/entries/business.jsx"></script>

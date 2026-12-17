@@ -247,3 +247,42 @@ test('below the minimum bill there is no reward; guests get none; old credits st
   assert.equal(o.used, 20);
   assert.equal(o.final_amount, 165);
 });
+
+test('one offer per order: the café offer (paid by the café) or the DineVerse reward, never both', async () => {
+  const mk = await api(srv.base, 'POST', '/offers', { token: owner, body: { name: 'Flat 20', offer_type: 'fixed', discount_value: 20 } });
+  assert.equal(mk.status, 201, JSON.stringify(mk.body));
+  const offerId = mk.body.offer.id;
+  try {
+    // Auto: café's ₹20 beats the ₹15 first-visit reward → café offer only
+    let o = await row((await order(await account('9877700001'), {}, '9877700001')).id);
+    assert.equal(o.discount_amount, 20);
+    assert.equal(o.reward, 0);
+    assert.equal(o.ladder_key, null);
+    assert.equal(o.dv, 0);                         // DineVerse pays nothing: it's the café's offer
+
+    // Customer taps Apply on the DineVerse reward → reward only, no café offer
+    const placed = await order(await account('9877700002'), { offer_choice: 'dineverse' }, '9877700002');
+    o = await row(placed.id);
+    assert.equal(o.discount_amount, 15);
+    assert.equal(o.reward, 15);
+    assert.equal(o.ladder_key, 'first');
+    const { rows: [x] } = await srv.db.query('SELECT offer_id FROM orders WHERE id = $1', [placed.id]);
+    assert.equal(x.offer_id, null);
+
+    // Café offer smaller than the reward → the reward wins on auto; 'cafe' keeps the café's
+    await api(srv.base, 'PATCH', `/offers/${offerId}`, { token: owner, body: { discount_value: 10 } });
+    o = await row((await order(await account('9877700003'), {}, '9877700003')).id);
+    assert.equal(o.reward, 15);
+    assert.equal(o.discount_amount, 15);
+    o = await row((await order(await account('9877700004'), { offer_choice: 'cafe' }, '9877700004')).id);
+    assert.equal(o.reward, 0);
+    assert.equal(o.discount_amount, 10);
+    assert.equal(o.dv, 0);
+
+    // Guest (no account): just the café offer, as before
+    o = await row((await order(null, {}, '9877700005')).id);
+    assert.equal(o.discount_amount, 10);
+  } finally {
+    await api(srv.base, 'DELETE', `/offers/${offerId}`, { token: owner });
+  }
+});

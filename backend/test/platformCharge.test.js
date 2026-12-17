@@ -1,0 +1,71 @@
+// Platform charge: free 3 months, then a share of food sales by size (tables),
+// capped; settled with the café's DineVerse balance.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startServer, api, createCafe, login, adminToken } = require('./helpers');
+
+let srv;
+before(async () => { srv = await startServer(); });
+after(async () => { await srv.stop(); });
+
+async function cafeWith({ monthsAgo, tables }) {
+  const cafe = await createCafe(srv.db);
+  await srv.db.query(`UPDATE cafes SET created_at = NOW() - ($2 || ' months')::interval WHERE id = $1`, [cafe.id, monthsAgo]);
+  for (let i = 1; i <= tables; i++) {
+    await srv.db.query(`INSERT INTO cafe_tables (cafe_id, label) VALUES ($1, $2)`, [cafe.id, `T${i}`]);
+  }
+  return cafe;
+}
+// A paid bill last month (IST mid-month), with tax / app fee / tip that don't count
+async function paidLastMonth(cafeId, food, { tax = 0, fee = 0, tip = 0 } = {}) {
+  await srv.db.query(
+    `INSERT INTO orders (cafe_id, customer_name, order_type, status, total_amount, tax_amount, platform_fee, tip_amount,
+                         final_amount, payment_verified, paid_at, created_at, updated_at)
+     VALUES ($1, 'A', 'dine-in', 'paid', $2, $3, $4, $5, $6, true,
+             DATE_TRUNC('month', NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '15 days',
+             DATE_TRUNC('month', NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '15 days',
+             DATE_TRUNC('month', NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '15 days')`,
+    [cafeId, food, tax, fee, tip, food + tax + fee + tip]);
+}
+const summary = async (cafe) => {
+  const { token } = await login(srv.base, cafe.email);
+  const r = await api(srv.base, 'GET', '/payments/commission', { token });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return r.body;
+};
+
+test('new café: free for 3 months, nothing due', async () => {
+  const cafe = await cafeWith({ monthsAgo: 1, tables: 4 });
+  await paidLastMonth(cafe.id, 10000);
+  const s = await summary(cafe);
+  assert.equal(s.platform_charge.in_free_period, true);
+  assert.equal(s.platform_charge.due, 0);
+  assert.equal(s.platform_charge.tier.pct, 2);
+});
+
+test('after the free months: 3% for a 10-table restaurant on food sales only, then settled by admin', async () => {
+  const cafe = await cafeWith({ monthsAgo: 6, tables: 10 });
+  await paidLastMonth(cafe.id, 10000, { tax: 500, fee: 12, tip: 50 });
+  const s = await summary(cafe);
+  assert.equal(s.platform_charge.in_free_period, false);
+  assert.deepEqual(s.platform_charge.tier, { label: 'Restaurant', pct: 3, cap: 2999 });
+  assert.equal(s.platform_charge.due, 300);       // 3% of ₹10,000 — not of tax, fee or tip
+  assert.equal(s.net_balance, 300);               // café pays DineVerse
+
+  const report = await api(srv.base, 'GET', '/admin/commission?status=all', { token: adminToken() });
+  const mine = report.body.cafes.find((c) => c.id === cafe.id);
+  assert.equal(mine.platform_charge_due, 300);
+  assert.equal(mine.net_balance, 300);
+
+  const collect = await api(srv.base, 'POST', '/admin/commission/collect',
+    { token: adminToken(), body: { cafe_id: cafe.id, method: 'upi', payment_reference: 'UTR123456' } });
+  assert.equal(collect.status, 200, JSON.stringify(collect.body));
+  assert.equal(collect.body.net, 300);
+  assert.equal((await summary(cafe)).platform_charge.due, 0);
+});
+
+test('monthly cap: a busy small café never pays more than ₹1,499', async () => {
+  const cafe = await cafeWith({ monthsAgo: 6, tables: 3 });
+  await paidLastMonth(cafe.id, 200000);           // 2% would be ₹4,000
+  assert.equal((await summary(cafe)).platform_charge.due, 1499);
+});

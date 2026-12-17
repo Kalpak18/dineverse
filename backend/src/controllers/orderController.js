@@ -514,24 +514,35 @@ exports.createOrder = asyncHandler(async (req, res) => {
     // platform-funded discount the café's dues already net off, so the café
     // still gets its full price.
     const growthCfg = await growth.settings();
-    const offerDiscount = discountAmount;
-    const platformOfferPart = offerFundedBy === 'platform' ? discountAmount : 0;
     const firstVisitDiscount = 0;
     let instantDiscount = 0;
     let ladderKey = null;
     let creditsUsed = 0;
     if (req.customer && !staff) {
       const perks = await growth.perksFor(client, growthCfg, { cafeId, account: req.customer, phone: customer_phone });
-      const base = Math.max(0, total - discountAmount);
-      let d = growth.computeDiscounts(growthCfg, perks, base, req.body.use_credits === true);
-      // Pool too low: no reward (old credits are still honoured)
-      if (d.reward > 0 && !(await growth.budgetAllows(client, growthCfg, d.reward))) {
-        d = growth.computeDiscounts(growthCfg, { ...perks, ladder: null }, base, req.body.use_credits === true);
+      const useCredits = req.body.use_credits === true;
+      // One offer per order: the café's offer (paid by the café) OR the
+      // DineVerse reward, never both. offer_choice: 'dineverse' | 'cafe';
+      // without it the bigger saving for the customer wins.
+      let withReward = growth.computeDiscounts(growthCfg, perks, total, false);
+      if (withReward.reward > 0 && !(await growth.budgetAllows(client, growthCfg, withReward.reward))) {
+        withReward = { reward: 0 };
       }
+      const choice = req.body.offer_choice;
+      const takeReward = withReward.reward > 0 && (
+        choice === 'dineverse' || (choice !== 'cafe' && withReward.reward > discountAmount));
+      if (takeReward) {
+        offerId = null; platformOfferId = null; offerFundedBy = null;
+        discountAmount = 0; finalAmount = total;
+      }
+      const base = Math.max(0, total - discountAmount);
+      const d = growth.computeDiscounts(growthCfg, takeReward ? perks : { ...perks, ladder: null }, base, useCredits);
       instantDiscount = d.reward;
       ladderKey = d.rewardKey;
       creditsUsed = d.credits;
     }
+    const offerDiscount = discountAmount;
+    const platformOfferPart = offerFundedBy === 'platform' ? discountAmount : 0;
     const dvDiscount = firstVisitDiscount + instantDiscount + creditsUsed;
     discountAmount += dvDiscount;
     finalAmount    -= dvDiscount;
