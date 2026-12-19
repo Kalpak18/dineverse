@@ -7,6 +7,12 @@ const { seedCafe, signIn } = require('../support');
 
 const CUSTOMER = `http://localhost:${Number(process.env.E2E_WEB_PORT || 4610)}`;
 const host = (page) => new URL(page.url()).host;
+// Plain requests (not the browser) can't resolve *.localhost on every machine
+// (Linux CI): send them to localhost and name the address in the Host header.
+const fetchAt = (request, origin, pathname) => {
+  const u = new URL(origin);
+  return request.get(`${CUSTOMER}${pathname}`, { headers: { host: u.host } });
+};
 const manifestOf = (page) => page.locator('link[rel="manifest"]').getAttribute('href');
 
 test('each app is its own installable app on its own address', async ({ page }, info) => {
@@ -67,13 +73,13 @@ test('old links and links into another app land in the right app', async ({ page
 
 test('Google sees each address on its own: robots, sitemap, page addresses', async ({ page, request }, info) => {
   test.skip(info.project.name !== 'phone', 'addresses are the same on every screen size');
-  const robots = async (origin) => (await (await request.get(`${origin}/robots.txt`)).text());
+  const robots = async (origin) => (await (await fetchAt(request, origin, '/robots.txt')).text());
   expect(await robots(CUSTOMER)).toContain('Sitemap: https://www.dine-verse.com/sitemap.xml');
   expect(await robots(ORIGIN.business)).toContain('Sitemap: https://business.dine-verse.com/sitemap.xml');
   expect(await robots(ORIGIN.business)).toContain('Disallow: /owner/');
   expect(await robots(ORIGIN.rider)).toContain('Sitemap: https://rider.dine-verse.com/sitemap.xml');
   for (const [origin, home] of [[CUSTOMER, 'https://www.dine-verse.com/'], [ORIGIN.business, 'https://business.dine-verse.com/'], [ORIGIN.rider, 'https://rider.dine-verse.com/']]) {
-    const res = await request.get(`${origin}/sitemap.xml`);
+    const res = await fetchAt(request, origin, '/sitemap.xml');
     expect(res.headers()['content-type']).toMatch(/xml/);
     expect(await res.text()).toContain(`<loc>${home}</loc>`);
   }

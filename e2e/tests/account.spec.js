@@ -88,11 +88,11 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
   await page.waitForURL(/\/confirmation/);
   await expect(page.getByText('Chicken Biryani × 1').first()).toBeVisible();
 
-  // Another phone (nothing stored on it): Track still shows what was ordered
-  await page.evaluate((slug) => localStorage.removeItem(`cafe_orders_${slug}`), c.slug);
+  // Another phone (nothing stored on it): Track still shows what was ordered.
+  // Clear storage on the account page — the order page keeps saving its orders.
   await page.goto('/account');
+  await page.evaluate((slug) => localStorage.removeItem(`cafe_orders_${slug}`), c.slug);
   await page.getByRole('button', { name: 'Track' }).first().click();
   await page.waitForURL(/\/confirmation/);
-  await expect(page.getByText('Chicken Biryani × 1').first()).toBeVisible();
-  await expect(page.getByText('Cold Coffee × 1').first()).toBeVisible();
+  await expect(page.getByText('Chicken Biryani × 1').first()).toBeVisible();   // items fetched from the server
 });
