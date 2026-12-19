@@ -87,6 +87,6 @@ test.describe('customer delivery', () => {
     if (await cc.waitFor({ timeout: 3000 }).then(() => true, () => false)) await cc.click();
     await expect(page.getByLabel('Street address')).toHaveValue('12 Shivaji Nagar');
     await page.getByRole('button', { name: /current location/i }).click();
-    await expect(page.getByText(/only available within 5 km/)).toBeVisible();
+    await expect(page.getByText(/only available within 5 km/).first()).toBeVisible();
   });
 });

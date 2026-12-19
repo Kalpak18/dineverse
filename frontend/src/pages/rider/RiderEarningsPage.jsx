@@ -4,7 +4,8 @@ import toast from 'react-hot-toast';
 import { riderGetEarnings, riderGetHistory } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { getApiError } from '../../utils/apiError';
-import { Star, PartyPopper, Wrench, CreditCard, Wallet, Package, User, Motorbike } from 'lucide-react';
+import { fmtToken } from '../../utils/formatters';
+import { Star, CreditCard, Wallet, Package, User, Motorbike } from 'lucide-react';
 
 const fmt = (n) => `₹${Number(n || 0).toFixed(0)}`;
 const fmtDec = (n) => `₹${Number(n || 0).toFixed(2)}`;
@@ -19,32 +20,27 @@ function StatCard({ label, value, sub, accent = false }) {
   );
 }
 
+// One row per delivery from /rider/earnings: what this trip paid the rider
 function EarningsLedgerRow({ entry }) {
-  const sign = entry.amount >= 0 ? '+' : '';
-  const isPositive = entry.amount >= 0;
-  const TypeIcon = entry.type === 'delivery_fee' ? Motorbike :
-    entry.type === 'tip' ? Star :
-    entry.type === 'bonus' ? PartyPopper :
-    entry.type === 'adjustment' ? Wrench : CreditCard;
+  const earned = Number(entry.total_earned || 0);
+  const tip    = Number(entry.tip_amount || 0);
+  const when   = entry.earned_at ? new Date(entry.earned_at) : null;
   return (
     <div className="flex items-center gap-3 py-3.5 border-b border-gray-50 last:border-0">
-      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${isPositive ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
-        <TypeIcon className="w-4 h-4" />
+      <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-green-50 text-green-600">
+        {tip > 0 ? <Star className="w-4 h-4" /> : <Motorbike className="w-4 h-4" />}
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-gray-800 truncate">
-          {entry.description || (entry.type === 'delivery_fee' ? 'Delivery fee' :
-           entry.type === 'tip' ? 'Tip from customer' :
-           entry.type === 'bonus' ? 'Bonus' : 'Adjustment')}
+          {entry.cafe_name || 'Delivery'}
+          {entry.order_number != null && <span className="text-gray-400 font-medium"> · Order {fmtToken(entry.order_number, 'delivery')}</span>}
         </p>
         <p className="text-xs text-gray-400 mt-0.5">
-          {entry.order_id ? `Order #${String(entry.order_id).slice(-6).toUpperCase()} · ` : ''}
-          {new Date(entry.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+          Delivery fee {fmtDec(entry.delivery_fee)}{tip > 0 ? ` + tip ${fmtDec(tip)}` : ''}
+          {when && !Number.isNaN(when.getTime()) && ` · ${when.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
         </p>
       </div>
-      <span className={`text-sm font-bold ${isPositive ? 'text-green-600' : 'text-red-500'}`}>
-        {sign}{fmtDec(entry.amount)}
-      </span>
+      <span className="text-sm font-bold text-green-600">+{fmtDec(earned)}</span>
     </div>
   );
 }
@@ -60,15 +56,15 @@ function HistoryRow({ order }) {
               {isDelivered ? 'Delivered' : 'Failed'}
             </span>
             <span className="text-xs text-gray-400">
-              {new Date(order.delivered_at || order.updated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+              {new Date(order.delivered_at || order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
             </span>
           </div>
           <p className="text-sm font-semibold text-gray-800 truncate">{order.cafe_name || 'Café'}</p>
           <p className="text-xs text-gray-500 mt-0.5 truncate">{order.delivery_address}</p>
         </div>
-        {order.rider_earning != null && (
+        {order.total_earned != null && (
           <div className="text-right flex-shrink-0">
-            <p className="text-base font-black text-orange-600">{fmt(order.rider_earning)}</p>
+            <p className="text-base font-black text-orange-600">{fmt(order.total_earned)}</p>
             <p className="text-[10px] text-gray-400">earned</p>
           </div>
         )}
@@ -106,8 +102,9 @@ export default function RiderEarningsPage() {
     setLoadingH(true);
     try {
       const { data } = await riderGetHistory({ page: p, limit: 15 });
-      setHistory((prev) => reset ? (data.orders || []) : [...prev, ...(data.orders || [])]);
-      setHasMore((data.orders || []).length === 15);
+      const rows = data.deliveries || [];
+      setHistory((prev) => reset ? rows : [...prev, ...rows]);
+      setHasMore(rows.length === 15);
       setPage(p);
     } catch (err) {
       toast.error(getApiError(err));
@@ -121,10 +118,10 @@ export default function RiderEarningsPage() {
   const ledger  = earnings?.ledger  || [];
 
   const periodData = {
-    today: { earned: summary.today_earned, deliveries: summary.today_deliveries },
-    week:  { earned: summary.week_earned,  deliveries: summary.week_deliveries  },
-    month: { earned: summary.month_earned, deliveries: summary.month_deliveries },
-    all:   { earned: summary.total_earned, deliveries: summary.total_deliveries },
+    today: { earned: summary.today_earnings, deliveries: Number(summary.today_count || 0) },
+    week:  { earned: summary.week_earnings,  deliveries: Number(summary.week_count  || 0) },
+    month: { earned: summary.month_earnings, deliveries: Number(summary.month_count || 0) },
+    all:   { earned: summary.total_earnings, deliveries: Number(summary.total_count || 0) },
   };
   const curr = periodData[period] || {};
 
@@ -181,13 +178,13 @@ export default function RiderEarningsPage() {
                   <Wallet className="absolute right-4 top-3 w-16 h-16 opacity-10" />
                   <p className="text-orange-100 text-sm font-semibold mb-1">{PERIOD_LABELS[period]}</p>
                   <p className="text-4xl font-black">{fmt(curr.earned)}</p>
-                  <p className="text-orange-100 text-sm mt-1">{curr.deliveries ?? 0} deliveries</p>
+                  <p className="text-orange-100 text-sm mt-1">{curr.deliveries ?? 0} {curr.deliveries === 1 ? 'delivery' : 'deliveries'}</p>
                 </div>
 
                 {/* Sub stats */}
                 <div className="grid grid-cols-2 gap-3 mb-6">
-                  <StatCard label="Total earned" value={fmt(summary.total_earned)} sub={`${summary.total_deliveries ?? 0} trips total`} />
-                  <StatCard label="Avg per trip" value={summary.total_deliveries ? fmt(summary.total_earned / summary.total_deliveries) : '₹0'} sub="delivery fee" />
+                  <StatCard label="Total earned" value={fmt(summary.total_earnings)} sub={`${Number(summary.total_count || 0)} ${Number(summary.total_count) === 1 ? 'trip' : 'trips'} total`} />
+                  <StatCard label="Avg per trip" value={Number(summary.total_count) ? fmt(summary.total_earnings / summary.total_count) : '₹0'} sub="delivery fee" />
                 </div>
 
                 {/* Ledger */}

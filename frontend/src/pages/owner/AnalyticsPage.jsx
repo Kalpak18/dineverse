@@ -5,7 +5,7 @@ import { fmtCurrency } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
 import PageHint from '../../components/PageHint';
 import toast from 'react-hot-toast';
-import { ChartColumn, ClipboardList, Download, Medal, Receipt, ShoppingBag, TrendingDown, TrendingUp, Utensils, Wallet } from 'lucide-react';
+import { ChartColumn, ClipboardList, Download, Medal, Motorbike, Receipt, ShoppingBag, TrendingDown, TrendingUp, Utensils, Wallet } from 'lucide-react';
 
 const PERIODS = [
   { key: 'daily',   label: 'Today' },
@@ -295,12 +295,14 @@ export default function AnalyticsPage() {
           {data.orderTypeBreakdown.length > 0 && (
             <div className="card">
               <h2 className="font-semibold text-gray-900 mb-3">Order Type</h2>
-              <div className="flex gap-4">
+              <div className="flex gap-2 sm:gap-4">
                 {data.orderTypeBreakdown.map((t) => (
-                  <div key={t.order_type} className="flex-1 bg-gray-50 rounded-xl p-4 text-center">
+                  <div key={t.order_type} className="flex-1 min-w-0 bg-gray-50 rounded-xl p-3 sm:p-4 text-center">
                     <p className="text-2xl font-bold text-gray-900">{t.count}</p>
                     <p className="text-xs text-gray-500 mt-0.5 capitalize inline-flex items-center gap-1">
-                      {t.order_type === 'dine-in' ? <><Utensils className="w-3.5 h-3.5" />Dine In</> : <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</>}
+                      {t.order_type === 'dine-in' ? <><Utensils className="w-3.5 h-3.5" />Dine In</>
+                        : t.order_type === 'delivery' ? <><Motorbike className="w-3.5 h-3.5" />Delivery</>
+                        : <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</>}
                     </p>
                   </div>
                 ))}

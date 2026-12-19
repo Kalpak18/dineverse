@@ -13,7 +13,7 @@ const { sendToOwners } = require('./pushController');
 const { generateOrderToken, hasOrderToken, sentOrderTokens, safeEqual } = require('../utils/orderToken');
 const { refundPrepaidOrder, refundOrderItem } = require('../services/refundService');
 const { onlineOrderPaymentsEnabled } = require('../utils/platformSettings');
-const { geocodeAddress } = require('../services/geocodingService');
+const { geocodeDeliveryAddress } = require('../services/geocodingService');
 const { deliveryKm } = require('../services/roadDistance');
 
 // Orders placed before migration 074 have no customer_token — let them
@@ -121,14 +121,18 @@ async function resolveDelivery(cafe, body) {
   }
 
   let point = hasCoords ? { lat, lng } : null;
+  let approximate = false;
   if (!point) {
-    const g = await geocodeAddress([
-      body.delivery_address, body.delivery_address2, body.delivery_city, body.delivery_zipcode, 'India',
-    ]);
-    if (g) point = { lat: g.latitude, lng: g.longitude };
+    // Search only around the café: its delivery radius plus a margin, so an
+    // address just outside still gets the "only within X km" message
+    const g = await geocodeDeliveryAddress({
+      address: body.delivery_address, address2: body.delivery_address2,
+      city: body.delivery_city, zipcode: body.delivery_zipcode,
+    }, { lat: parseFloat(cafe.latitude), lng: parseFloat(cafe.longitude), km: (parseFloat(cafe.delivery_radius_km) || 5) + 5 });
+    if (g) { point = { lat: g.latitude, lng: g.longitude }; approximate = g.precision === 'pincode'; }
   }
   if (!point) {
-    return { error: "We couldn't find that address on the map. Tap \"Use my current location\" or add your area, city and PIN code." };
+    return { error: "We couldn't find that address on the map. Add your area, city and PIN code, or tap \"Use my current location\"." };
   }
 
   // The delivery area is a circle on the map (what the café set); the fee
@@ -136,13 +140,18 @@ async function resolveDelivery(cafe, body) {
   const from = { lat: parseFloat(cafe.latitude), lng: parseFloat(cafe.longitude) };
   const straight = haversineKm(from.lat, from.lng, point.lat, point.lng);
   if (straight > parseFloat(cafe.delivery_radius_km)) {
+    // A PIN code area's centre can be kilometres from the street, so never
+    // turn someone away on that guess: ask for a clearer address instead
+    if (approximate) {
+      return { error: "We couldn't find your street on the map. Add your area name (like Deccan or Kothrud), or tap \"Use my current location\"." };
+    }
     return { error: `Delivery is only available within ${parseFloat(cafe.delivery_radius_km)} km of this café (you're about ${straight.toFixed(1)} km away)` };
   }
   const perKm = parseFloat(cafe.delivery_fee_per_km) || 0;
   const road = perKm > 0 ? await deliveryKm(from, point) : { km: +straight.toFixed(2), byRoad: false };
   // Whole rupees, like every delivery app — '₹24.29' looks like a glitch
   const fee = Math.round(base + perKm * road.km);
-  return { fee, distanceKm: road.km, byRoad: road.byRoad, lat: point.lat, lng: point.lng };
+  return { fee, distanceKm: road.km, byRoad: road.byRoad, approximate, lat: point.lat, lng: point.lng };
 }
 
 // ─── Public: delivery fee quote for the cart ──────────────────
@@ -164,7 +173,7 @@ exports.getDeliveryQuote = asyncHandler(async (req, res) => {
 
   const r = await resolveDelivery(cafeRes.rows[0], req.body || {});
   if (r.error) return fail(res, r.error, 400);
-  ok(res, { delivery_fee: r.fee, distance_km: r.distanceKm, by_road: !!r.byRoad, delivery_lat: r.lat, delivery_lng: r.lng });
+  ok(res, { delivery_fee: r.fee, distance_km: r.distanceKm, by_road: !!r.byRoad, approximate: !!r.approximate, delivery_lat: r.lat, delivery_lng: r.lng });
 });
 
 exports.validateOrder = [

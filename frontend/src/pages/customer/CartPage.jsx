@@ -128,6 +128,8 @@ export default function CartPage() {
   const [deliveryQuote, setDeliveryQuote] = useState(null);
   const [addrErr, setAddrErr] = useState(false);
   const [quoting, setQuoting] = useState(false);
+  // Why the typed address couldn't be priced (shown under the address fields)
+  const [quoteErr, setQuoteErr] = useState('');
 
   const isDelivery = session?.order_type === 'delivery';
   const deliveryFeeBase  = Math.max(0, parseFloat(session?.delivery_fee_base  ?? 0) || 0);
@@ -153,8 +155,10 @@ export default function CartPage() {
           delivery_city:     deliveryForm.delivery_city.trim() || undefined,
           delivery_zipcode:  deliveryForm.delivery_zipcode.trim() || undefined,
         });
-        if (!stale) setDeliveryQuote({ ...data, source: 'address' });
-      } catch { /* shown when they tap Place Order */ }
+        if (!stale) { setDeliveryQuote({ ...data, source: 'address' }); setQuoteErr(''); }
+      } catch (err) {
+        if (!stale) setQuoteErr(getApiError(err));
+      }
       finally { if (!stale) setQuoting(false); }
     }, 1200);
     return () => { stale = true; clearTimeout(t); };
@@ -493,7 +497,7 @@ export default function CartPage() {
   };
 
   // Typed-address quotes go stale when the address changes; GPS quotes don't
-  const clearAddressQuote = () => setDeliveryQuote((q) => (q?.source === 'address' ? null : q));
+  const clearAddressQuote = () => { setQuoteErr(''); setDeliveryQuote((q) => (q?.source === 'address' ? null : q)); };
 
   // Name + phone are checked before the confirm sheet opens, so mistakes
   // show on the field itself instead of after "Yes, Place Order".
@@ -977,6 +981,14 @@ export default function CartPage() {
               onChange={(e) => { setDeliveryForm((f) => ({ ...f, delivery_zipcode: e.target.value })); clearAddressQuote(); }}
             />
           </div>
+          {quoteErr && !quoting && (
+            <p className="text-xs text-red-600" role="alert" data-testid="delivery-quote-error">{quoteErr}</p>
+          )}
+          {deliveryQuote?.approximate && !quoteErr && (
+            <p className="text-xs text-amber-700" data-testid="delivery-quote-approx">
+              We found your PIN code area, not the exact street, so the delivery fee is approximate. Tap "Use my current location" for an exact fee.
+            </p>
+          )}
           <input
             aria-label="Different phone for the rider"
             className="input"
@@ -1152,7 +1164,7 @@ export default function CartPage() {
             <div className="flex justify-between text-gray-600">
               <span className="inline-flex items-center gap-1.5"><Motorbike className="w-4 h-4" />Delivery fee</span>
               <span>
-                {deliveryQuote?.distance_km != null && <span className="text-xs text-gray-400 mr-1">{deliveryQuote.distance_km} km{deliveryQuote.by_road ? ' by road' : ''} ·</span>}
+                {deliveryQuote?.distance_km != null && <span className="text-xs text-gray-400 mr-1">{deliveryQuote.approximate ? 'about ' : ''}{deliveryQuote.distance_km} km{deliveryQuote.by_road ? ' by road' : ''} ·</span>}
                 {deliveryFee > 0 ? c(deliveryFee) : 'Free'}
               </span>
             </div>
