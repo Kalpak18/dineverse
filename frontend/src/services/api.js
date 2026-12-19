@@ -301,7 +301,7 @@ export const getKitchenOrders = () => api.get('/orders/kitchen');
 export const getOrderById = (id) => api.get(`/orders/${id}`);
 // bill_total: the whole bill the cash was handed over for (a table's bill
 // spans several orders) — the server works out change from it
-export const updateOrderStatus = (id, status, cash_received = null, cancellation_reason = null, payment_mode = null, payment_splits = null, bill_total = null) =>
+export const updateOrderStatus = (id, status, cash_received = null, cancellation_reason = null, payment_mode = null, payment_splits = null, bill_total = null, food_made = null) =>
   api.patch(`/orders/${id}/status`, {
     status,
     ...(cash_received != null && { cash_received }),
@@ -309,6 +309,7 @@ export const updateOrderStatus = (id, status, cash_received = null, cancellation
     ...(payment_mode && { payment_mode }),
     ...(payment_splits && { payment_splits }),
     ...(bill_total != null && { bill_total }),
+    ...(typeof food_made === 'boolean' && { food_made }),
   });
 export const setKitchenMode   = (id, mode)             => api.patch(`/orders/${id}/kitchen-mode`, { mode });
 export const updateItemStatus = (id, itemId, status)   => api.patch(`/orders/${id}/items/${itemId}/status`, { status });
@@ -317,7 +318,8 @@ export const acceptOrder = (id) => api.post(`/orders/${id}/accept`);
 export const rejectOrder = (id, reason) => api.post(`/orders/${id}/reject`, { reason });
 export const acceptItem    = (id, itemId)         => api.post(`/orders/${id}/items/${itemId}/accept`);
 export const rejectItem    = (id, itemId, reason) => api.post(`/orders/${id}/items/${itemId}/reject`, { reason });
-export const cancelOrderItem = (id, itemId, reason) => api.patch(`/orders/${id}/items/${itemId}/cancel`, { reason });
+// foodMade: staff's answer to "Was the food already made?" (raw stock goes back if not)
+export const cancelOrderItem = (id, itemId, reason, foodMade) => api.patch(`/orders/${id}/items/${itemId}/cancel`, { reason, ...(typeof foodMade === 'boolean' && { food_made: foodMade }) });
 export const reorderOrderItems = (id, items)      => api.patch(`/orders/${id}/items/reorder`, { items });
 export const generateOrderKot  = (id)             => api.post(`/orders/${id}/kot`);
 export const getKotHistory     = (id)             => api.get(`/orders/${id}/kot/history`);

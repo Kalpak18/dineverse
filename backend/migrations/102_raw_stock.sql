@@ -56,6 +56,12 @@ CREATE INDEX IF NOT EXISTS stock_moves_ingr_time_idx ON stock_moves (ingredient_
 CREATE INDEX IF NOT EXISTS stock_moves_cafe_time_idx ON stock_moves (cafe_id, created_at);
 CREATE INDEX IF NOT EXISTS stock_moves_order_idx     ON stock_moves (order_id) WHERE order_id IS NOT NULL;
 
+-- Staff's answer to "Was the food already made?" when cancelling:
+-- true = it was made (stays used, counts as waste), false = it wasn't (stock
+-- goes back), NULL = not asked (customer cancel, timeouts): decided below.
+ALTER TABLE orders      ADD COLUMN IF NOT EXISTS cancel_food_made BOOLEAN;
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS cancel_food_made BOOLEAN;
+
 -- A new order line takes its recipe out of stock: the dish recipe (the
 -- size's own recipe when it has one, else the dish's), plus each add-on's.
 CREATE OR REPLACE FUNCTION dv_stock_take() RETURNS trigger AS $$
@@ -125,14 +131,18 @@ CREATE OR REPLACE FUNCTION dv_stock_give_back(p_order UUID, p_item UUID) RETURNS
    WHERE i.id = s.ingredient_id;
 $$ LANGUAGE sql;
 
--- Cooked = the kitchen started it, or the order had moved past the counter.
--- Cooked food that is cancelled stays used (it shows as wasted in reports).
+-- Without an answer: cooked = the kitchen started it, or the order had moved
+-- past the counter. Cooked food that is cancelled stays used (waste in reports).
+-- Lines cancelled one by one were settled by their own trigger.
 CREATE OR REPLACE FUNCTION dv_stock_order_cancelled() RETURNS trigger AS $$
 DECLARE
   it RECORD;
 BEGIN
-  IF OLD.status IN ('preparing', 'ready', 'served', 'paid') THEN RETURN NEW; END IF;
-  FOR it IN SELECT id FROM order_items WHERE order_id = NEW.id AND item_status IN ('pending', 'cancelled') LOOP
+  IF NEW.cancel_food_made IS TRUE THEN RETURN NEW; END IF;
+  IF NEW.cancel_food_made IS NULL AND OLD.status IN ('preparing', 'ready', 'served', 'paid') THEN RETURN NEW; END IF;
+  FOR it IN SELECT id FROM order_items
+             WHERE order_id = NEW.id
+               AND (item_status = 'pending' OR (NEW.cancel_food_made IS FALSE AND item_status <> 'cancelled')) LOOP
     PERFORM dv_stock_give_back(NEW.id, it.id);
   END LOOP;
   RETURN NEW;
@@ -148,9 +158,12 @@ CREATE OR REPLACE FUNCTION dv_stock_item_cancelled() RETURNS trigger AS $$
 DECLARE
   st TEXT;
 BEGIN
-  IF OLD.item_status IN ('preparing', 'ready', 'served') THEN RETURN NEW; END IF;
-  SELECT status INTO st FROM orders WHERE id = NEW.order_id;
-  IF st IN ('preparing', 'ready', 'served', 'paid') THEN RETURN NEW; END IF;
+  IF NEW.cancel_food_made IS TRUE THEN RETURN NEW; END IF;
+  IF NEW.cancel_food_made IS NULL THEN
+    IF OLD.item_status IN ('preparing', 'ready', 'served') THEN RETURN NEW; END IF;
+    SELECT status INTO st FROM orders WHERE id = NEW.order_id;
+    IF st IN ('preparing', 'ready', 'served', 'paid') THEN RETURN NEW; END IF;
+  END IF;
   PERFORM dv_stock_give_back(NEW.order_id, NEW.id);
   RETURN NEW;
 END;

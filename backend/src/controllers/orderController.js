@@ -1452,6 +1452,11 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   const params = [status];
   let idx = 2;
 
+  // "Was the food already made?" — decides whether raw stock goes back
+  if (status === 'cancelled' && typeof req.body.food_made === 'boolean') {
+    setClauses.push(`cancel_food_made = $${idx++}`);
+    params.push(req.body.food_made);
+  }
   if (status === 'cancelled' && cancellation_reason) {
     setClauses.push(`cancellation_reason = $${idx++}`);
     params.push(cancellation_reason.trim().slice(0, 500));
@@ -2718,10 +2723,10 @@ exports.cancelItem = asyncHandler(async (req, res) => {
 
   const itemResult = await db.query(
     `UPDATE order_items
-     SET item_status = 'cancelled', cancellation_reason = $1, cancelled_at = NOW()
+     SET item_status = 'cancelled', cancellation_reason = $1, cancelled_at = NOW(), cancel_food_made = $4
      WHERE id = $2 AND order_id = $3 AND item_status != 'cancelled'
      RETURNING id, item_name`,
-    [reason.trim(), itemId, id]
+    [reason.trim(), itemId, id, typeof req.body.food_made === 'boolean' ? req.body.food_made : null]
   );
   if (itemResult.rows.length === 0) return fail(res, 'Item not found or already cancelled', 404);
 

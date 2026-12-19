@@ -333,12 +333,12 @@ export default function OrdersPage() {
 
   // Resolves with the saved order; throws if the change didn't apply (the
   // caller — e.g. the billing sheet — then stays open instead of claiming success)
-  const handleStatusUpdate = async (orderId, newStatus, cashReceived = null, cancellationReason = null, paymentMode = null, paymentSplits = null, billTotal = null) => {
+  const handleStatusUpdate = async (orderId, newStatus, cashReceived = null, cancellationReason = null, paymentMode = null, paymentSplits = null, billTotal = null, foodMade = null) => {
     if (inFlightRef.current.has(orderId)) return null; // same tap twice
     inFlightRef.current.add(orderId);
     try {
       const data = await send(orderId,
-        () => updateOrderStatus(orderId, newStatus, cashReceived, cancellationReason, paymentMode, paymentSplits, billTotal),
+        () => updateOrderStatus(orderId, newStatus, cashReceived, cancellationReason, paymentMode, paymentSplits, billTotal, foodMade),
         (o) => o.status === newStatus);
       if (!data) throw new Error('Order not updated');
       applyOrder(data.order);
@@ -816,9 +816,9 @@ export default function OrdersPage() {
       {cancelTarget && (
         <CancelReasonModal
           order={cancelTarget}
-          onConfirm={async (reason) => {
+          onConfirm={async (reason, foodMade) => {
             try {
-              await handleStatusUpdate(cancelTarget.id, 'cancelled', null, reason);
+              await handleStatusUpdate(cancelTarget.id, 'cancelled', null, reason, null, null, null, foodMade);
               setCancelTarget(null);
             } catch { /* not cancelled — the sheet stays open */ }
           }}
@@ -2104,10 +2104,14 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
 // ─── Cancel Reason Modal ───────────────────────────────────────
 function CancelReasonModal({ order, onConfirm, onClose }) {
   const [reason, setReason] = useState('');
+  // Once the café has accepted, the kitchen may have cooked it: ask, so raw
+  // stock is only put back for food that was never made
+  const ask = order.status !== 'pending';
+  const [foodMade, setFoodMade] = useState(undefined);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/50">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="Cancel order" className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <div>
             <h3 className="font-bold text-gray-900">Cancel Order</h3>
@@ -2141,10 +2145,23 @@ function CancelReasonModal({ order, onConfirm, onClose }) {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
+          {ask && (
+            <div>
+              <p className="text-sm text-gray-800 font-semibold mb-2">Was the food already made?</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Was the food already made?">
+                {[[true, 'Yes, made'], [false, 'No, not made']].map(([v, label]) => (
+                  <button key={label} type="button" onClick={() => setFoodMade(v)} aria-pressed={foodMade === v}
+                    className={`py-2.5 rounded-xl border text-sm font-semibold ${foodMade === v ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-300'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="flex gap-2 pt-1">
             <button
-              onClick={() => onConfirm(reason.trim())}
-              disabled={!reason.trim()}
+              onClick={() => onConfirm(reason.trim(), ask ? foodMade : null)}
+              disabled={!reason.trim() || (ask && foodMade === undefined)}
               className="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 disabled:opacity-40 text-white text-sm font-bold transition-colors"
             >
               Cancel Order

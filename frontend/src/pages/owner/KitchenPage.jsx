@@ -705,10 +705,12 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
 }
 
 
-function CancelItemModal({ cancelModal, cancelReason, setCancelReason, cancelling, onSubmit, onClose, TB }) {
+function CancelItemModal({ cancelModal, setCancelModal, cancelReason, setCancelReason, cancelling, onSubmit, onClose, TB }) {
+  const made = cancelModal.foodMade;
+  const pick = (v) => setCancelModal((m) => ({ ...m, foodMade: v }));
   return (
     <div className="fixed inset-0 bg-black/80 flex items-end sm:items-center justify-center z-50 px-4 pb-4 sm:pb-0">
-      <div className="bg-gray-900 rounded-2xl p-6 w-full max-w-sm border border-gray-700 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="Cancel Item" className="bg-gray-900 rounded-2xl p-6 w-full max-w-sm border border-gray-700 shadow-2xl">
         <h3 className="font-bold text-white text-lg mb-1">Cancel Item</h3>
         <p className="text-gray-400 text-sm mb-4">
           Mark <strong className="text-white">"{cancelModal.itemName}"</strong> as unavailable? The customer will be notified.
@@ -717,9 +719,18 @@ function CancelItemModal({ cancelModal, cancelReason, setCancelReason, cancellin
           placeholder="Reason (e.g. Out of stock, Sold out today…)"
           className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-3 text-sm text-white placeholder-gray-500 resize-none focus:outline-none focus:border-red-500 mb-4"
           rows={3} autoFocus />
+        <p className="text-sm font-semibold text-white mb-2">Was the food already made?</p>
+        <div className="grid grid-cols-2 gap-2 mb-4" role="group" aria-label="Was the food already made?">
+          {[[true, 'Yes, made'], [false, 'No, not made']].map(([v, label]) => (
+            <button key={label} type="button" onClick={() => pick(v)} aria-pressed={made === v}
+              className={`${TB} min-h-[44px] rounded-xl border text-sm font-semibold ${made === v ? 'bg-white text-gray-900 border-white' : 'border-gray-700 text-gray-300'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="flex gap-3">
           <button onClick={onClose} className={`${TB} flex-1 min-h-[48px] py-3 rounded-xl border border-gray-700 text-gray-300 text-sm font-semibold`}>Keep Item</button>
-          <button onClick={onSubmit} disabled={!cancelReason.trim() || cancelling}
+          <button onClick={onSubmit} disabled={!cancelReason.trim() || made === undefined || cancelling}
             className={`${TB} flex-1 min-h-[48px] py-3 rounded-xl bg-red-600 disabled:opacity-50 text-white text-sm font-bold`}>
             {cancelling ? 'Cancelling…' : 'Cancel Item'}
           </button>
@@ -1150,7 +1161,7 @@ export default function KitchenPage() {
     if (!cancelReason.trim() || !cancelModal) return;
     setCancelling(true);
     try {
-      const { data } = await cancelOrderItem(cancelModal.orderId, cancelModal.itemId, cancelReason.trim());
+      const { data } = await cancelOrderItem(cancelModal.orderId, cancelModal.itemId, cancelReason.trim(), cancelModal.foodMade);
       setOrders((prev) => {
         if (!KITCHEN_STATUSES.includes(data.order.status)) return prev.filter((o) => o.id !== cancelModal.orderId);
         return prev.map((o) => (o.id === cancelModal.orderId ? data.order : o));
@@ -1499,7 +1510,7 @@ export default function KitchenPage() {
           {renderCardFeed(stationOrders)}
         </div>
 
-        {cancelModal && <CancelItemModal cancelModal={cancelModal} cancelReason={cancelReason} setCancelReason={setCancelReason} cancelling={cancelling} onSubmit={handleCancelItemSubmit} onClose={() => { setCancelModal(null); setCancelReason(''); }} TB={TB} />}
+        {cancelModal && <CancelItemModal cancelModal={cancelModal} setCancelModal={setCancelModal} cancelReason={cancelReason} setCancelReason={setCancelReason} cancelling={cancelling} onSubmit={handleCancelItemSubmit} onClose={() => { setCancelModal(null); setCancelReason(''); }} TB={TB} />}
         {rejectModal && <RejectOrderModal rejectModal={rejectModal} rejectReason={rejectReason} setRejectReason={setRejectReason} rejecting={rejecting} onSubmit={handleRejectOrder} onClose={() => { setRejectModal(null); setRejectReason(''); }} TB={TB} />}
         {rejectItemModal && <RejectItemModal itemName={rejectItemModal.itemName} rejectReason={rejectItemReason} setRejectReason={setRejectItemReason} rejecting={rejectingItem} onSubmit={handleRejectItemSubmit} onClose={() => { setRejectItemModal(null); setRejectItemReason(''); }} TB={TB} />}
       </div>
@@ -1706,7 +1717,7 @@ export default function KitchenPage() {
         )
       )}
 
-      {cancelModal && <CancelItemModal cancelModal={cancelModal} cancelReason={cancelReason} setCancelReason={setCancelReason} cancelling={cancelling} onSubmit={handleCancelItemSubmit} onClose={() => { setCancelModal(null); setCancelReason(''); }} TB={TB} />}
+      {cancelModal && <CancelItemModal cancelModal={cancelModal} setCancelModal={setCancelModal} cancelReason={cancelReason} setCancelReason={setCancelReason} cancelling={cancelling} onSubmit={handleCancelItemSubmit} onClose={() => { setCancelModal(null); setCancelReason(''); }} TB={TB} />}
       {rejectModal && <RejectOrderModal rejectModal={rejectModal} rejectReason={rejectReason} setRejectReason={setRejectReason} rejecting={rejecting} onSubmit={handleRejectOrder} onClose={() => { setRejectModal(null); setRejectReason(''); }} TB={TB} />}
       {rejectItemModal && <RejectItemModal itemName={rejectItemModal.itemName} rejectReason={rejectItemReason} setRejectReason={setRejectItemReason} rejecting={rejectingItem} onSubmit={handleRejectItemSubmit} onClose={() => { setRejectItemModal(null); setRejectItemReason(''); }} TB={TB} />}
     </div>

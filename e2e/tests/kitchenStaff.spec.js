@@ -23,8 +23,11 @@ test('kitchen account: only the kitchen, no whole-order cancel, dish cancel with
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(36); // finger-sized on a tablet
   await x.click();
   await page.getByRole('textbox').last().fill('Machine down');
+  await expect(page.getByRole('button', { name: 'Cancel Item' })).toBeDisabled();   // must answer first
+  await page.getByRole('button', { name: 'No, not made' }).click();
   await page.getByRole('button', { name: 'Cancel Item' }).click();
-  await expect.poll(async () => (await q(`SELECT item_status FROM order_items WHERE order_id = $1 AND item_name = 'Cold Coffee'`, [order.id]))[0].item_status).toBe('cancelled');
+  await expect.poll(async () => (await q(`SELECT item_status, cancel_food_made FROM order_items WHERE order_id = $1 AND item_name = 'Cold Coffee'`, [order.id]))[0])
+    .toEqual({ item_status: 'cancelled', cancel_food_made: false });
 });
 
 test('a rush shows one "new orders" note, not a stack over the toolbar; tablet sidebar stays slim', async ({ page }, info) => {
