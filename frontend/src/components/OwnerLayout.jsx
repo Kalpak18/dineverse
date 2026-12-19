@@ -7,6 +7,7 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import toast from 'react-hot-toast';
 import NotificationCenter from './NotificationCenter';
 import NavIcon from './NavIcon';
+import DineLogo from './DineLogo';
 import { Check, Settings } from 'lucide-react';
 
 // All nav items — filtered by role below
@@ -282,9 +283,11 @@ function OwnerLayoutInner() {
       >
         {/* Brand + profile header */}
         <div className={`pt-4 pb-3 border-b border-gray-100 flex-shrink-0 ${collapsed ? 'px-2' : 'px-4 space-y-3'}`}>
+          {!collapsed && <div data-testid="dashboard-brand"><DineLogo size="sm" /></div>}
           {collapsed ? (
             /* Collapsed: show avatar/icon only + open/close dot */
             <div className="flex flex-col items-center gap-2">
+              <div data-testid="dashboard-brand" title="DineVerse"><DineLogo size="sm" icon /></div>
               {isStaff ? (
                 <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-600">
                   <NavIcon name={effectiveRole === 'kitchen' ? 'chef' : effectiveRole === 'cashier' ? 'cashier' : 'manager'} className="w-5 h-5" />
@@ -632,11 +635,9 @@ function OwnerLayoutInner() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <div className="flex items-center gap-2">
-            {cafe?.logo_url
-              ? <img src={cafe.logo_url} alt={cafe.name} className="w-6 h-6 rounded object-cover" />
-              : null
-            }
+          <div className="flex items-center gap-2 min-w-0">
+            <img src="/icons/header_logo_round_192x192.png" alt="DineVerse" data-testid="topbar-brand"
+              className="w-7 h-7 rounded-full flex-shrink-0" />
             <span className="font-semibold text-gray-800 text-sm">
               {isStaff ? (staffInfo?.name || 'Staff') : cafe?.name}
             </span>
