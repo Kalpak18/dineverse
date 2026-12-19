@@ -342,6 +342,16 @@ export const exportOrdersCSV = (params) => api.get('/analytics/export', { params
 export const getGstReport    = (params) => api.get('/reports/gst', { params });
 export const exportGstCsv    = (params) => api.get('/reports/gst/invoices.csv', { params, responseType: 'blob' });
 export const exportTallyXml  = (body) => api.post('/reports/gst/tally', body, { responseType: 'blob' });
+// ─── Raw-material stock ─────────────────────────────────────────
+export const getStock          = () => api.get('/stock');
+export const createIngredient  = (body) => api.post('/stock/ingredients', body);
+export const updateIngredient  = (id, body) => api.patch(`/stock/ingredients/${id}`, body);
+export const deleteIngredient  = (id) => api.delete(`/stock/ingredients/${id}`);
+export const addStockMove      = (id, body) => api.post(`/stock/ingredients/${id}/moves`, body);
+export const getStockMoves     = (id) => api.get(`/stock/ingredients/${id}/moves`);
+export const getRecipes        = () => api.get('/stock/recipes');
+export const saveRecipe        = (body) => api.put('/stock/recipes', body);
+export const getStockReport    = (params) => api.get('/stock/report', { params });
 
 // ─── Stock / Inventory (Owner) ────────────────────────────────
 export const updateStock   = (id, data) => api.patch(`/menu/items/${id}/stock`, data);

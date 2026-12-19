@@ -1,12 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getInventory, updateStock } from '../../services/api';
+import { getInventory, updateStock, getStock, getRecipes } from '../../services/api';
+import { getApiError } from '../../utils/apiError';
+import Materials from '../../components/stock/Materials';
+import Recipes from '../../components/stock/Recipes';
+import StockReport from '../../components/stock/StockReport';
 import PageHint from '../../components/PageHint';
 import toast from 'react-hot-toast';
 import { AlertTriangle, Ban, EyeOff, Package, PackagePlus, Search } from 'lucide-react';
 
 const DEFAULT_LOW = 5;
 
-export default function InventoryPage() {
+function DishCounts() {
   const [items, setItems]       = useState([]);
   const [loading, setLoading]   = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -94,10 +98,10 @@ export default function InventoryPage() {
   );
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHint
         storageKey="dv_hint_inventory"
-        title="Inventory — track stock so items auto-hide when sold out"
+        title="Dish counts — for ready-made items you count by the piece"
         items={[
           { icon: Package, text: 'Enable stock tracking per item in Menu → Edit item → Stock tracking toggle' },
           { icon: EyeOff, text: 'When quantity hits 0, the item is hidden from your menu automatically and you get a notification' },
@@ -109,7 +113,7 @@ export default function InventoryPage() {
 
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Inventory</h1>
+          <h2 className="text-lg font-bold text-gray-900">Dish counts</h2>
           <p className="text-sm text-gray-500 mt-0.5">{items.filter((i) => i.track_stock).length} items tracked</p>
         </div>
       </div>
@@ -279,6 +283,63 @@ export default function InventoryPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const TABS = [
+  ['materials', 'Raw materials'],
+  ['recipes', 'Recipes'],
+  ['report', 'Stock report'],
+  ['dishes', 'Dish counts'],
+];
+const TAB_KEY = 'dv_inventory_tab';
+
+export default function InventoryPage() {
+  const [tab, setTabState] = useState(() => {
+    const t = localStorage.getItem(TAB_KEY);
+    return TABS.some(([k]) => k === t) ? t : 'materials';
+  });
+  const setTab = (t) => { setTabState(t); localStorage.setItem(TAB_KEY, t); };
+  const [materials, setMaterials] = useState([]);
+  const [recipes, setRecipes] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      const [m, r] = await Promise.all([getStock(), getRecipes()]);
+      setMaterials(m.data.ingredients);
+      setRecipes(r.data);
+    } catch (err) { setError(getApiError(err)); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-4 pb-10">
+      <div>
+        <h1 className="text-xl font-bold text-gray-900">Inventory</h1>
+        <p className="text-sm text-gray-500">Every sale takes its recipe out of your raw-material stock by itself.</p>
+      </div>
+      <div className="flex gap-1 overflow-x-auto -mx-1 px-1 border-b border-gray-200" role="tablist" aria-label="Inventory">
+        {TABS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 -mb-px ${tab === k ? 'border-brand-600 text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {error && tab !== 'dishes' && tab !== 'report' && (
+        <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">{error} <button type="button" className="underline ml-2" onClick={load}>Try again</button></div>
+      )}
+      {tab === 'materials' && <Materials items={materials} setItems={setMaterials} loading={loading} />}
+      {tab === 'recipes' && (
+        <Recipes data={recipes} materials={materials} loading={loading} onChanged={load} onGoMaterials={() => setTab('materials')} />
+      )}
+      {tab === 'report' && <StockReport />}
+      {tab === 'dishes' && <DishCounts />}
     </div>
   );
 }

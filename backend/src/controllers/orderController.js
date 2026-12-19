@@ -8,6 +8,7 @@ const { ok, fail, validationFail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
 const { applyBestOffer, applyCoupon } = require('./offerController');
 const { notify } = require('../services/notificationService');
+const { lowStockAlerts } = require('../services/stock');
 const { sendToOwners } = require('./pushController');
 const { generateOrderToken, hasOrderToken, sentOrderTokens, safeEqual } = require('../utils/orderToken');
 const { refundPrepaidOrder, refundOrderItem } = require('../services/refundService');
@@ -889,6 +890,9 @@ exports.createOrder = asyncHandler(async (req, res) => {
     // holding this one meanwhile starves the pool during a rush
     client.release();
     released = true;
+
+    // Raw materials that just dropped to their alert level
+    lowStockAlerts(req.io, cafeId, cafeEmail, order.id);
 
     // Audit: initial order placement
     db.query(
