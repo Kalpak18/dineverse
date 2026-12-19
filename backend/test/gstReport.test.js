@@ -94,3 +94,27 @@ test('every Tally voucher balances, with fees, tips and paise', () => {
   }
   assert.equal(stateCode('29AAAAA0000A1Z5', 'Goa'), '29'); // GSTIN wins
 });
+
+test('each café numbers its own bills 1, 2, 3 with no gaps, even when cafés take turns', async () => {
+  const a = await createCafe(srv.db);
+  const b = await createCafe(srv.db);
+  const ta = (await login(srv.base, a.email)).token;
+  const tb = (await login(srv.base, b.email)).token;
+  const ia = await createMenuItem(srv.db, a.id, 'Poha', 40);
+  const ib = await createMenuItem(srv.db, b.id, 'Upma', 40);
+  const place = async (token, item) => {
+    const r = await api(srv.base, 'POST', '/orders/staff', { token, body: { order_type: 'takeaway', items: [{ menu_item_id: item.id, quantity: 1 }] } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.order.id;
+  };
+  for (let i = 0; i < 3; i++) { await place(ta, ia); await place(tb, ib); }
+  // A demo order doesn't take a bill number
+  await srv.db.query(
+    `INSERT INTO orders (cafe_id, total_amount, final_amount, source, order_type, customer_name)
+     VALUES ($1, 40, 40, 'demo', 'takeaway', 'Demo')`, [a.id]);
+  await place(ta, ia);
+  const nums = async (c) => (await srv.db.query(
+    `SELECT order_number FROM orders WHERE cafe_id = $1 AND source IS DISTINCT FROM 'demo' ORDER BY created_at`, [c.id])).rows.map((r) => r.order_number);
+  assert.deepEqual(await nums(a), [1, 2, 3, 4]);
+  assert.deepEqual(await nums(b), [1, 2, 3]);
+});
