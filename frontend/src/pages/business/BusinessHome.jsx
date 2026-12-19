@@ -220,7 +220,7 @@ export default function BusinessHome() {
           operatingSystem: 'Web, Android',
           description: SEO_DESC,
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR',
-            description: 'Free for the first 3 months. Then 2% of food sales for cafés up to 8 tables (max ₹1,499 a month), 3% for 9–20 tables (max ₹2,999), 4% for 21+ tables (max ₹4,999).' },
+            description: 'Free for the first 3 months. Then 2% of food sales for cafés up to 8 tables, 3% for 9–20 tables, 4% for 21+ tables.' },
           publisher: { '@type': 'Organization', name: 'DineVerse', url: 'https://www.dine-verse.com/' },
         })}</script>
       </Helmet>
@@ -517,18 +517,18 @@ export default function BusinessHome() {
           <div className="text-center mb-10">
             <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Pricing</p>
             <h2 className="text-3xl font-extrabold text-gray-900 mt-2">Simple, fair and written down</h2>
-            <p className="text-gray-500 mt-2">Free for your first 3 months. After that you pay a small share of your food sales, sized to your place, with a monthly cap.</p>
+            <p className="text-gray-500 mt-2">Free for your first 3 months. After that you pay a small share of your food sales, sized to your place. No fixed monthly fee: a slow month costs you less.</p>
           </div>
           <div className="grid md:grid-cols-3 gap-4" data-testid="pricing-tiers">
             {[
-              { name: 'Café', tables: 'Up to 8 tables', pct: '2%', cap: '₹1,499' },
-              { name: 'Restaurant', tables: '9 to 20 tables', pct: '3%', cap: '₹2,999' },
-              { name: 'Large restaurant', tables: '21 or more tables', pct: '4%', cap: '₹4,999' },
+              { name: 'Café', tables: 'Up to 8 tables', pct: '2%' },
+              { name: 'Restaurant', tables: '9 to 20 tables', pct: '3%' },
+              { name: 'Large restaurant', tables: '21 or more tables', pct: '4%' },
             ].map((t) => (
               <div key={t.name} className="rounded-2xl bg-white border border-gray-200 p-6">
                 <p className="text-sm font-semibold text-gray-500">{t.name}</p>
                 <p className="text-4xl font-extrabold text-gray-900 mt-2">{t.pct}<span className="text-base font-semibold text-gray-500"> of food sales</span></p>
-                <p className="text-sm text-gray-600 mt-1">{t.tables} · never more than {t.cap} a month</p>
+                <p className="text-sm text-gray-600 mt-1">{t.tables} · worked out once a month</p>
                 <ul className="mt-4 space-y-2 text-sm text-gray-700">
                   {['First 3 months free', 'Every feature included', 'No setup or card fee'].map((x) => (
                     <li key={x} className="flex items-center gap-2"><CheckIcon />{x}</li>

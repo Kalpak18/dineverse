@@ -82,7 +82,7 @@ function PlatformChargeCard({ pc }) {
             <p className="text-lg font-bold text-gray-900 mt-0.5">₹{fmt(pc.this_month.amount)} this month so far</p>
           )}
           <p className="text-sm text-gray-600 mt-0.5">
-            {pc.tier.label} ({pc.tables} table{pc.tables === 1 ? '' : 's'}): {pc.tier.pct}% of food sales, max ₹{fmtInt(pc.tier.cap)} a month
+            {pc.tier.label} ({pc.tables} table{pc.tables === 1 ? '' : 's'}): {pc.tier.pct}% of food sales{pc.tier.cap > 0 ? `, max ₹${fmtInt(pc.tier.cap)} a month` : ''}
             {pc.in_free_period ? ', from the day after.' : `. Sales so far ₹${fmt(pc.this_month.sales)}.`}
           </p>
         </div>
@@ -97,7 +97,7 @@ function PlatformChargeCard({ pc }) {
         <summary className="cursor-pointer font-semibold text-gray-800">How it works</summary>
         <ul className="mt-2 space-y-1 list-disc pl-5">
           <li>Food sales = paid bills before tax. Not counted: the customer's app fee, delivery fee and tips, and the money you gave away in your own offers.</li>
-          <li>Size goes by your active tables: {pc.tiers.map((t, i) => `${t.max_tables == null ? `${(pc.tiers[i - 1]?.max_tables || 0) + 1}+ tables` : `up to ${t.max_tables} tables`} ${t.pct}% (max ₹${fmtInt(t.cap)})`).join(' · ')}.</li>
+          <li>Size goes by your active tables: {pc.tiers.map((t, i) => `${t.max_tables == null ? `${(pc.tiers[i - 1]?.max_tables || 0) + 1}+ tables` : `up to ${t.max_tables} tables`} ${t.pct}%${t.cap > 0 ? ` (max ₹${fmtInt(t.cap)})` : ''}`).join(' · ')}.</li>
           <li>Worked out once a month and settled with your DineVerse balance: if DineVerse holds money for you, it is taken from that; otherwise you pay it by UPI.</li>
         </ul>
       </details>

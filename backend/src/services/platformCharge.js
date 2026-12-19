@@ -1,7 +1,8 @@
 // Platform charge for cafés (published on business.dine-verse.com):
 //   • free for the first 3 months after joining
-//   • then a share of food sales by size (number of tables), with a monthly cap:
-//       up to 8 tables 2% (max ₹1,499) · 9–20 tables 3% (max ₹2,999) · 21+ 4% (max ₹4,999)
+//   • then a share of food sales by size (number of tables), no monthly cap:
+//       up to 8 tables 2% · 9–20 tables 3% · 21+ tables 4%
+//     (cap 0 = no cap; admin can still set one per tier in platform_settings)
 //   • "food sales" = paid bills before tax, without the customer's app fee,
 //     delivery fee and tips; DineVerse rewards count (the café is paid for them),
 //     the café's own offers don't (the café never received that money)
@@ -12,9 +13,9 @@ const { getSetting } = require('../utils/platformSettings');
 const DEFAULTS = {
   free_months: 3,
   tiers: [
-    { label: 'Café', max_tables: 8, pct: 2, cap: 1499 },
-    { label: 'Restaurant', max_tables: 20, pct: 3, cap: 2999 },
-    { label: 'Large restaurant', max_tables: null, pct: 4, cap: 4999 },
+    { label: 'Café', max_tables: 8, pct: 2, cap: 0 },
+    { label: 'Restaurant', max_tables: 20, pct: 3, cap: 0 },
+    { label: 'Large restaurant', max_tables: null, pct: 4, cap: 0 },
   ],
 };
 const TZ = 'Asia/Kolkata';
@@ -38,7 +39,7 @@ function tierFor(cfg, tables) {
   return cfg.tiers.find((t) => t.max_tables == null || tables <= t.max_tables) || cfg.tiers[cfg.tiers.length - 1];
 }
 
-// Charge from sales and size, capped
+// Charge from sales and size (capped only if a cap is set)
 function chargeFor(tier, sales) {
   const raw = r2(Math.max(0, sales) * tier.pct / 100);
   return tier.cap > 0 ? Math.min(raw, tier.cap) : raw;
@@ -173,7 +174,7 @@ async function freeEndingReminders(io = null, today = null) {
     [cfg.free_months, today]);
   for (const c of rows) {
     const t = tierFor(cfg, c.tables);
-    const rule = `${t.pct}% of food sales (${t.label}, ${c.tables} table${c.tables === 1 ? '' : 's'}), never more than ₹${t.cap.toLocaleString('en-IN')} a month`;
+    const rule = `${t.pct}% of food sales (${t.label}, ${c.tables} table${c.tables === 1 ? '' : 's'})${t.cap > 0 ? `, never more than ₹${t.cap.toLocaleString('en-IN')} a month` : ''}`;
     const until = ymd(c.free_until);
     await notify(io, c.id, c.email, Number(c.days_left) === 7
       ? { type: 'free_period_ending', title: 'Your free months end in 7 days',
