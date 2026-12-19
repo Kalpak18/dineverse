@@ -186,6 +186,32 @@ test('browse first: the menu opens with nothing typed; the cart asks for name, n
   expect(o.customer_name).toBe('Sam');
   expect(o.customer_phone.replace(/\D/g, '')).toMatch(/9876543210$/);
   expect(o.table_number).toMatch(/2$/);
+
+  // A second round remembers the table: no asking again
+  await page.goto(`/cafe/${c.slug}/menu`);
+  await page.getByRole('textbox', { name: /Search dishes/ }).fill('Cold Coffee');
+  await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
+  await page.getByRole('button', { name: /View Cart/ }).click();
+  await expect(page.getByText('Table not chosen yet')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Place Order/ }).click();
+  await expect(page.getByRole('heading', { name: 'Where are you sitting?' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Yes, Place Order' }).click();
+  await page.waitForURL(/\/confirmation/);
+  await expect.poll(async () => (await q('SELECT table_number FROM orders WHERE cafe_id = $1 ORDER BY created_at', [c.cafe.id])).map((r) => r.table_number.replace(/\D/g, '')))
+    .toEqual(['2', '2']);
+});
+
+test('after closing the waitlist pop-up the café page still shows the place in line', async ({ page }) => {
+  const c = await seedCafe();
+  await page.goto(`/cafe/${c.slug}`);
+  await page.getByRole('button', { name: /Join Waitlist/i }).click();
+  await page.locator('#ce-field-1126').fill('Riya');
+  await page.getByRole('button', { name: /Join/ }).last().click();
+  await expect(page.getByText(/You are #1 in line/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByTestId('my-waitlist')).toContainText('You are #1 in line');
+  await page.reload();
+  await expect(page.getByTestId('my-waitlist')).toContainText('You are #1 in line');
 });
 
 test('a wrong number on the entry screen is still pointed out', async ({ page }) => {

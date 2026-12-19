@@ -7,7 +7,7 @@ import SOCKET_URL from '../../utils/socketUrl';
 import { ownerSocketAuth } from '../../utils/socketAuth';
 import { useAuth } from '../../context/AuthContext';
 import { tableName } from '../../utils/tableName';
-import { Bell, Check, CircleCheck, Clock, StickyNote, Trash2, Users, X } from 'lucide-react';
+import { Bell, Check, CircleCheck, Clock, Phone, StickyNote, Trash2, Users, X } from 'lucide-react';
 
 
 const STATUS_LABELS = {
@@ -72,7 +72,7 @@ export default function WaitlistPage() {
     try {
       await updateWaitlistEntry(id, { notify: true });
       setEntries((prev) => prev.map((e) => e.id === id ? { ...e, notified_at: new Date().toISOString() } : e));
-      toast.success('Customer notified via SMS');
+      toast.success("Alert shown on the customer's phone if their DineVerse page is open. Call them if they don't come.", { duration: 6000 });
     } catch (err) { toast.error(`Couldn't notify: ${getApiError(err)}`); }
   };
 
@@ -197,7 +197,7 @@ export default function WaitlistPage() {
                       <button onClick={() => { setSeating(null); setTableInput(''); }} className="text-gray-400 hover:text-gray-600 px-2 py-1.5" aria-label="Cancel"><X className="w-4 h-4" /></button>
                     </div>
                   ) : (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => { setSeating({ id: entry.id }); setTableInput(''); }}
                         className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-semibold bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg transition-colors"
@@ -206,11 +206,19 @@ export default function WaitlistPage() {
                       </button>
                       <button
                         onClick={() => handleNotify(entry.id)}
-                        title={entry.notified_at ? `Last notified ${timeAgo(entry.notified_at)}` : 'Send SMS alert to customer'}
+                        title={entry.notified_at ? `Last notified ${timeAgo(entry.notified_at)}` : "Show a 'table ready' alert on the customer's page (no SMS)"}
                         className="text-xs font-medium text-amber-600 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap inline-flex items-center gap-1"
                       >
                         <Bell className="w-3.5 h-3.5" />Notify
                       </button>
+                      {entry.customer_phone && (
+                        <a
+                          href={`tel:${entry.customer_phone}`}
+                          className="text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap inline-flex items-center gap-1"
+                        >
+                          <Phone className="w-3.5 h-3.5" />Call
+                        </a>
+                      )}
                       <button
                         onClick={() => handleAction(entry.id, 'no_show')}
                         className="text-xs font-medium text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors"

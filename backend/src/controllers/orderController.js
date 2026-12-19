@@ -2774,6 +2774,65 @@ exports.rejectItem = asyncHandler(async (req, res) => {
   ok(res, { order: fullOrder });
 });
 
+// Columns copied when a line is split (not the id or the computed subtotal)
+let itemCopyCols = null;
+async function orderItemCopyColumns(client) {
+  if (itemCopyCols) return itemCopyCols;
+  const { rows } = await client.query(
+    `SELECT column_name FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'order_items'
+        AND column_name <> 'id' AND is_generated = 'NEVER' ORDER BY ordinal_position`);
+  itemCopyCols = rows.map((r) => r.column_name);
+  return itemCopyCols;
+}
+
+// Cancels `qty` of a line that has more: a new cancelled line takes that
+// many (and its share of the stock already taken), the original keeps the
+// rest. Stock comes back for the cancelled part unless the food was made
+// (same rule as a whole-line cancel). Returns the new line's id.
+async function cancelPartOfLine(orderId, itemId, qty, reason, foodMade, orderStatus) {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [it] } = await client.query(
+      `SELECT quantity, item_status FROM order_items
+        WHERE id = $1 AND order_id = $2 AND item_status <> 'cancelled' FOR UPDATE`, [itemId, orderId]);
+    if (!it || qty >= it.quantity) { await client.query('ROLLBACK'); return null; }
+    const cols = await orderItemCopyColumns(client);
+    const set = { quantity: '$3::smallint', item_status: "'cancelled'", cancellation_reason: '$4',
+      cancelled_at: 'NOW()', cancel_food_made: '$5::boolean' };
+    const pick = cols.map((c) => set[c] || `"${c}"`);
+    const { rows: [n] } = await client.query(
+      `INSERT INTO order_items (${cols.map((c) => `"${c}"`).join(', ')})
+       SELECT ${pick.join(', ')} FROM order_items WHERE id = $1 AND order_id = $2
+       RETURNING id`, [itemId, orderId, qty, reason, foodMade]);
+    await client.query('UPDATE order_items SET quantity = quantity - $2 WHERE id = $1', [itemId, qty]);
+    // Move the cancelled share of what this line took out of stock onto the
+    // new line (ingredient totals don't change)
+    await client.query(
+      `WITH out_now AS (
+         SELECT cafe_id, ingredient_id, -SUM(change) AS qty FROM stock_moves
+          WHERE order_item_id = $1 AND reason IN ('sale', 'return')
+          GROUP BY cafe_id, ingredient_id HAVING SUM(change) < 0
+       )
+       INSERT INTO stock_moves (cafe_id, ingredient_id, change, reason, order_id, order_item_id)
+       SELECT cafe_id, ingredient_id, ROUND(qty * $3::numeric / $4::numeric, 3), 'return', $5::uuid, $1::uuid FROM out_now
+       UNION ALL
+       SELECT cafe_id, ingredient_id, -ROUND(qty * $3::numeric / $4::numeric, 3), 'sale', $5::uuid, $2::uuid FROM out_now`,
+      [itemId, n.id, qty, it.quantity, orderId]);
+    const cooked = foodMade === true || (foodMade == null && (
+      ['preparing', 'ready', 'served'].includes(it.item_status) || ['preparing', 'ready', 'served', 'paid'].includes(orderStatus)));
+    if (!cooked) await client.query('SELECT dv_stock_give_back($1, $2)', [orderId, n.id]);
+    await client.query('COMMIT');
+    return n.id;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // ─── Kitchen: cancel an item after acceptance (item unavailable) ─
 exports.cancelItem = asyncHandler(async (req, res) => {
   const { id, itemId } = req.params;
@@ -2789,17 +2848,34 @@ exports.cancelItem = asyncHandler(async (req, res) => {
   if (orderCheck.rows.length === 0) return fail(res, 'Order not found', 404);
   if (['paid', 'cancelled'].includes(orderCheck.rows[0].status)) return fail(res, 'Order is already completed');
 
-  const itemResult = await db.query(
-    `UPDATE order_items
-     SET item_status = 'cancelled', cancellation_reason = $1, cancelled_at = NOW(), cancel_food_made = $4
-     WHERE id = $2 AND order_id = $3 AND item_status != 'cancelled'
-     RETURNING id, item_name`,
-    [reason.trim(), itemId, id, typeof req.body.food_made === 'boolean' ? req.body.food_made : null]
-  );
-  if (itemResult.rows.length === 0) return fail(res, 'Item not found or already cancelled', 404);
+  const foodMade = typeof req.body.food_made === 'boolean' ? req.body.food_made : null;
+  const qty = req.body.quantity == null ? null : parseInt(req.body.quantity, 10);
+  if (qty != null && !(qty >= 1)) return fail(res, 'quantity must be 1 or more', 400);
+
+  // Only some of a line (one of two chais): split it, so the kept part stays
+  // on the bill and the cancelled part is struck out on its own line
+  let cancelledId = itemId;
+  let itemResult;
+  const { rows: [line] } = await db.query(
+    `SELECT quantity FROM order_items WHERE id = $1 AND order_id = $2 AND item_status != 'cancelled'`, [itemId, id]);
+  if (!line) return fail(res, 'Item not found or already cancelled', 404);
+  if (qty != null && qty < line.quantity) {
+    cancelledId = await cancelPartOfLine(id, itemId, qty, reason.trim(), foodMade, orderCheck.rows[0].status);
+    if (!cancelledId) return fail(res, 'Item not found or already cancelled', 404);
+    itemResult = await db.query('SELECT id, item_name FROM order_items WHERE id = $1', [cancelledId]);
+  } else {
+    itemResult = await db.query(
+      `UPDATE order_items
+       SET item_status = 'cancelled', cancellation_reason = $1, cancelled_at = NOW(), cancel_food_made = $4
+       WHERE id = $2 AND order_id = $3 AND item_status != 'cancelled'
+       RETURNING id, item_name`,
+      [reason.trim(), itemId, id, foodMade]
+    );
+    if (itemResult.rows.length === 0) return fail(res, 'Item not found or already cancelled', 404);
+  }
 
   // Whole order void if nothing is left; refunds for prepaid orders
-  await settleItemRemoval(id, itemId, reason.trim());
+  await settleItemRemoval(id, cancelledId, reason.trim());
 
   const fullOrder = await getOrderWithItems(id, cafeId);
   if (req.io) {
@@ -2807,7 +2883,7 @@ exports.cancelItem = asyncHandler(async (req, res) => {
     req.io.to(`order:${id}`).emit('order_updated', fullOrder);
     req.io.to(`order:${id}`).emit('item_cancelled', {
       orderId: id,
-      itemId,
+      itemId: cancelledId,
       itemName: itemResult.rows[0].item_name,
       reason: reason.trim(),
     });
@@ -2961,10 +3037,11 @@ async function moveOrdersToTable(client, cafeId, orderIds, table) {
   return r.rows.map((x) => x.id);
 }
 
-function emitTableChange(req, cafeId, ids, tableLabel) {
+// Sends the new table id too: the live Tables view places orders by table_id
+function emitTableChange(req, cafeId, ids, table) {
   if (!req.io) return;
   for (const id of ids) {
-    const payload = { id, table_number: tableLabel, table_verified: true };
+    const payload = { id, table_number: table.label, table_id: table.id, table_verified: true };
     req.io.to(`cafe:${cafeId}`).emit('order_updated', payload);
     req.io.to(`order:${id}`).emit('order_updated', payload);
   }
@@ -2999,7 +3076,7 @@ exports.setOrderTable = asyncHandler(async (req, res) => {
 
   const moved = await moveOrdersToTable(db, req.cafeId, orderIds, table);
   if (!moved.length) return fail(res, 'Only open dine-in orders can be moved', 400);
-  emitTableChange(req, req.cafeId, moved, table.label);
+  emitTableChange(req, req.cafeId, moved, table);
   logger.info('Staff %s set table %s for orders %s', req.staffId || req.cafeId, table.label, moved.join(','));
   ok(res, { table_number: table.label, order_ids: moved });
 });
@@ -3028,7 +3105,7 @@ exports.customerMoveTable = asyncHandler(async (req, res) => {
   if (!mine.rows.length) return fail(res, 'No open orders to move', 404);
 
   const moved = await moveOrdersToTable(db, cafeId, mine.rows.map((r) => r.id), table);
-  emitTableChange(req, cafeId, moved, table.label);
+  emitTableChange(req, cafeId, moved, table);
   logger.info('Customer moved orders %s to %s', moved.join(','), table.label);
   ok(res, { table_number: table.label, order_ids: moved }, `Moved to ${table.label}`);
 });

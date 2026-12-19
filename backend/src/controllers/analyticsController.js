@@ -3,6 +3,14 @@ const { ok } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
 const { localDate } = require('../utils/localDate');
 
+// Same rules as the GST report, so both pages show the same sales:
+// a sale counts once it is paid (closed, or paid up front while cooking),
+// days are India days, and demo orders never count.
+const DAY  = (o = '') => `(${o}created_at AT TIME ZONE 'Asia/Kolkata')::date`;
+const REAL = (o = '') => `${o}source IS DISTINCT FROM 'demo'`;
+const PAID = (o = '') => `(${o}status <> 'cancelled' AND (${o}status = 'paid' OR ${o}payment_verified
+  OR (${o}amount_paid > 0 AND ${o}amount_paid >= COALESCE(${o}final_amount, ${o}total_amount) - 0.004)))`;
+
 exports.getAnalytics = asyncHandler(async (req, res) => {
   const { period = 'daily', from, to } = req.query;
 
@@ -27,22 +35,23 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
     }
   }
 
-  const [summaryRes, expensesRes, topItemsRes, dailyRes, orderTypeRes, categoryRes,
-         tableTurnRes, peakHoursRes, repeatRes] = await Promise.all([
+  // Must stay in the same order as the queries below
+  const [summaryRes, expensesRes, topItemsRes, dailyRes, orderTypeRes,
+         tableTurnRes, peakHoursRes, repeatRes, categoryRes] = await Promise.all([
     // Order counts — total_orders = ALL orders received (including cancelled)
     // paid_orders = only paid (matches History tab count)
     db.query(
       `SELECT
          COUNT(*)                                          AS total_orders,
          COUNT(*) FILTER (WHERE status = 'cancelled')     AS cancelled_orders,
-         COUNT(*) FILTER (WHERE status = 'paid')          AS paid_orders,
-         COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE status = 'paid'), 0) AS total_revenue,
-         COALESCE(SUM(COALESCE(platform_fee,0))           FILTER (WHERE status = 'paid'), 0) AS total_platform_fees,
-         COALESCE(SUM(COALESCE(platform_discount_amount,0)) FILTER (WHERE status = 'paid'), 0) AS total_platform_credits,
-         COALESCE(SUM(tip_amount)                         FILTER (WHERE status = 'paid'), 0) AS total_tips,
-         COALESCE(SUM(delivery_fee)                       FILTER (WHERE status = 'paid'), 0) AS total_delivery_fees
+         COUNT(*) FILTER (WHERE ${PAID()})          AS paid_orders,
+         COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE ${PAID()}), 0) AS total_revenue,
+         COALESCE(SUM(COALESCE(platform_fee,0))           FILTER (WHERE ${PAID()}), 0) AS total_platform_fees,
+         COALESCE(SUM(COALESCE(platform_discount_amount,0)) FILTER (WHERE ${PAID()}), 0) AS total_platform_credits,
+         COALESCE(SUM(tip_amount)                         FILTER (WHERE ${PAID()}), 0) AS total_tips,
+         COALESCE(SUM(delivery_fee)                       FILTER (WHERE ${PAID()}), 0) AS total_delivery_fees
        FROM orders
-       WHERE cafe_id = $1 AND DATE(created_at) BETWEEN $2 AND $3`,
+       WHERE cafe_id = $1 AND ${REAL()} AND ${DAY()} BETWEEN $2 AND $3`,
       [req.cafeId, startDate, endDate]
     ),
 
@@ -62,11 +71,11 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
     db.query(
       `SELECT oi.item_name,
               SUM(oi.quantity) AS total_qty,
-              COALESCE(SUM(oi.subtotal) FILTER (WHERE o.status = 'paid'), 0) AS total_revenue
+              COALESCE(SUM(oi.subtotal) FILTER (WHERE ${PAID('o.')}), 0) AS total_revenue
        FROM order_items oi
        JOIN orders o ON oi.order_id = o.id
-       WHERE o.cafe_id = $1
-         AND DATE(o.created_at) BETWEEN $2 AND $3
+       WHERE o.cafe_id = $1 AND ${REAL('o.')}
+         AND ${DAY('o.')} BETWEEN $2 AND $3
          AND o.status != 'cancelled'
        GROUP BY oi.item_name
        ORDER BY total_qty DESC
@@ -76,12 +85,12 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
 
     // Daily breakdown for chart
     db.query(
-      `SELECT DATE(created_at) AS date,
+      `SELECT ${DAY()} AS date,
               COUNT(*) FILTER (WHERE status != 'cancelled') AS orders,
-              COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE status = 'paid'), 0) AS revenue
+              COALESCE(SUM(final_amount - COALESCE(platform_fee,0) + COALESCE(platform_discount_amount,0)) FILTER (WHERE ${PAID()}), 0) AS revenue
        FROM orders
-       WHERE cafe_id = $1 AND DATE(created_at) BETWEEN $2 AND $3
-       GROUP BY DATE(created_at)
+       WHERE cafe_id = $1 AND ${REAL()} AND ${DAY()} BETWEEN $2 AND $3
+       GROUP BY ${DAY()}
        ORDER BY date ASC`,
       [req.cafeId, startDate, endDate]
     ),
@@ -90,8 +99,8 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
     db.query(
       `SELECT order_type, COUNT(*) AS count
        FROM orders
-       WHERE cafe_id = $1
-         AND DATE(created_at) BETWEEN $2 AND $3
+       WHERE cafe_id = $1 AND ${REAL()}
+         AND ${DAY()} BETWEEN $2 AND $3
          AND status != 'cancelled'
        GROUP BY order_type`,
       [req.cafeId, startDate, endDate]
@@ -107,10 +116,10 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
          SELECT o.id AS order_id, MIN(e.created_at) AS end_time
          FROM orders o
          JOIN order_events e ON e.order_id = o.id AND e.to_status = 'served'
-         WHERE o.cafe_id = $1
+         WHERE o.cafe_id = $1 AND ${REAL('o.')}
            AND o.order_type = 'dine-in'
            AND o.status IN ('served', 'paid')
-           AND DATE(o.created_at) BETWEEN $2 AND $3
+           AND ${DAY('o.')} BETWEEN $2 AND $3
          GROUP BY o.id
 
          UNION ALL
@@ -118,10 +127,10 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
          -- Fallback: no 'served' event but order is paid — use updated_at as proxy
          SELECT o.id AS order_id, o.updated_at AS end_time
          FROM orders o
-         WHERE o.cafe_id = $1
+         WHERE o.cafe_id = $1 AND ${REAL('o.')}
            AND o.order_type = 'dine-in'
            AND o.status = 'paid'
-           AND DATE(o.created_at) BETWEEN $2 AND $3
+           AND ${DAY('o.')} BETWEEN $2 AND $3
            AND NOT EXISTS (
              SELECT 1 FROM order_events e2
              WHERE e2.order_id = o.id AND e2.to_status = 'served'
@@ -139,8 +148,8 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
       `SELECT EXTRACT(HOUR FROM created_at AT TIME ZONE 'Asia/Kolkata')::int AS hour,
               COUNT(*) AS order_count
        FROM orders
-       WHERE cafe_id = $1 AND status != 'cancelled'
-         AND DATE(created_at) BETWEEN $2 AND $3
+       WHERE cafe_id = $1 AND ${REAL()} AND status != 'cancelled'
+         AND ${DAY()} BETWEEN $2 AND $3
        GROUP BY hour
        ORDER BY hour ASC`,
       [req.cafeId, startDate, endDate]
@@ -154,13 +163,13 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
       `WITH period_phones AS (
          SELECT DISTINCT customer_phone
          FROM orders
-         WHERE cafe_id = $1 AND status = 'paid' AND customer_phone IS NOT NULL
-           AND DATE(created_at) BETWEEN $2 AND $3
+         WHERE cafe_id = $1 AND ${REAL()} AND ${PAID()} AND customer_phone IS NOT NULL
+           AND ${DAY()} BETWEEN $2 AND $3
        ),
        all_time_counts AS (
          SELECT customer_phone, COUNT(*) AS total_orders
          FROM orders
-         WHERE cafe_id = $1 AND status = 'paid' AND customer_phone IS NOT NULL
+         WHERE cafe_id = $1 AND ${REAL()} AND ${PAID()} AND customer_phone IS NOT NULL
          GROUP BY customer_phone
        )
        SELECT COUNT(*)                                        AS total_customers,
@@ -174,13 +183,13 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
     db.query(
       `SELECT COALESCE(c.name, 'Uncategorized') AS category,
               SUM(oi.quantity) AS total_qty,
-              COALESCE(SUM(oi.subtotal) FILTER (WHERE o.status = 'paid'), 0) AS revenue
+              COALESCE(SUM(oi.subtotal) FILTER (WHERE ${PAID('o.')}), 0) AS revenue
        FROM order_items oi
        JOIN orders o ON oi.order_id = o.id
        LEFT JOIN menu_items mi ON oi.menu_item_id = mi.id
        LEFT JOIN categories c ON mi.category_id = c.id
-       WHERE o.cafe_id = $1
-         AND DATE(o.created_at) BETWEEN $2 AND $3
+       WHERE o.cafe_id = $1 AND ${REAL('o.')}
+         AND ${DAY('o.')} BETWEEN $2 AND $3
          AND o.status != 'cancelled'
        GROUP BY COALESCE(c.name, 'Uncategorized')
        ORDER BY revenue DESC`,
@@ -253,7 +262,7 @@ exports.exportOrdersCSV = asyncHandler(async (req, res) => {
        TO_CHAR(o.created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI') AS created_at
      FROM orders o
      WHERE o.cafe_id = $1
-       AND DATE(o.created_at) BETWEEN $2 AND $3
+       AND ${DAY('o.')} BETWEEN $2 AND $3
      ORDER BY o.created_at DESC`,
     [req.cafeId, startDate, endDate]
   );

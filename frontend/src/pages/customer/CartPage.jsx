@@ -612,14 +612,13 @@ export default function CartPage() {
           upsertOrder(slug, data.order);
           if (data.party_secret) saveParty(slug, data.party_secret);
           clearCart();
-          // Reset table_number + area_id for next order so customer doesn't accidentally
-          // place at the wrong table; keep customer_name/phone for convenience.
+          // The table is kept for the next round while they are still
+          // sitting there. Once every order is paid the cart asks for the
+          // table again (needsTableConfirm), so a later visit can't reuse it.
           try {
             const sk = `session_${slug}`;
             const cur = JSON.parse(localStorage.getItem(sk) || '{}');
-            // A scanned (QR-verified) table is kept for the next round at the
-            // same table; a typed one is cleared as before.
-            const keepTable = !!cur.table_token;
+            const keepTable = !!cur.table_token || cur.order_type === 'dine-in';
             localStorage.setItem(sk, JSON.stringify({
               ...cur,
               table_number: keepTable ? cur.table_number : '',

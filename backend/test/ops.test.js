@@ -141,3 +141,19 @@ test('demo works when every dish comes in sizes (Half/Full)', async () => {
   assert.ok(rows.length >= 1);
   assert.ok(rows.every((r) => ['Half', 'Full'].includes(r.variant_name)));
 });
+
+test('demo orders get their own tokens (901, 902…) and leave real ones alone', async () => {
+  const c = await createCafe(srv.db);
+  const tok = (await login(srv.base, c.email)).token;
+  const dish = await createMenuItem(srv.db, c.id, 'Vada Pav', 30);
+  const t = await api(srv.base, 'POST', '/orders/demo/tick', { token: tok });
+  assert.equal(t.status, 201, JSON.stringify(t.body));
+  await srv.db.query('UPDATE cafes SET demo_last_at = NULL WHERE id = $1', [c.id]);
+  await api(srv.base, 'POST', '/orders/demo/tick', { token: tok });
+  const { rows: demo } = await srv.db.query(
+    `SELECT daily_order_number AS n FROM orders WHERE cafe_id = $1 AND source = 'demo' ORDER BY n`, [c.id]);
+  assert.deepEqual(demo.map((r) => r.n), [901, 902]);
+  const real = await placeOrder(srv.base, c.slug, dish.id);
+  const { rows: [o] } = await srv.db.query('SELECT daily_order_number AS n FROM orders WHERE id = $1', [real.id]);
+  assert.equal(o.n, 1);                                            // first real order of the day is still #1
+});

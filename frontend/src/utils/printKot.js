@@ -1,6 +1,7 @@
 import { compLabel, dietaryFlags } from './kitchenFlags';
 import { tableName } from './tableName';
 import { printDocument } from './printWindow';
+import { fmtToken } from './formatters';
 
 /**
  * printKot — prints a Kitchen Order Ticket for a single item.
@@ -139,6 +140,9 @@ export function printFullKot(kot, cafeName, order = null) {
   const note = order?.notes || '';
   const items = Array.isArray(kot.items) ? kot.items : [];
   const isTakeaway = !kot.table_number;
+  // The order's token, so the kitchen and counter call out the same number
+  const tokenNum = order?.daily_order_number ?? kot.daily_order_number;
+  const token = tokenNum != null ? `Order ${fmtToken(tokenNum, order?.order_type || kot.order_type)}` : '';
   const now = new Date();
   const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
   const dateStr = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
@@ -178,6 +182,7 @@ export function printFullKot(kot, cafeName, order = null) {
   <div class="cafe-sub">Kitchen Order Ticket</div>
   <div class="kot-title">KOT — SLIP #${kot.slip_number}</div>
   <div class="order-id">${isTakeaway ? 'TAKEAWAY' : escHtml(tableName(kot.table_number).toUpperCase())}</div>
+  ${token ? `<div class="order-type" data-kot-token>${escHtml(token)}</div>` : ''}
   ${kot.customer_name ? `<div class="order-type">${escHtml(kot.customer_name)}</div>` : ''}
   <div class="info-row"><span>${dateStr}</span><span>${timeStr}</span></div>
   ${flags.length ? `<div class="flags">${escHtml(flags.join(' · '))}</div>` : ''}
@@ -192,6 +197,7 @@ export function printFullKot(kot, cafeName, order = null) {
     { text: cafeName || 'Kitchen', align: 'center', bold: true },
     { text: `KOT - SLIP #${kot.slip_number}`, align: 'center', bold: true },
     { text: isTakeaway ? 'TAKEAWAY' : tableName(kot.table_number).toUpperCase(), align: 'center', bold: true, big: true },
+    token && { text: token, align: 'center', bold: true },
     kot.customer_name && { text: kot.customer_name, align: 'center' },
     { left: dateStr, right: timeStr },
     flags.length > 0 && { text: `!! ${flags.join(' / ')} !!`, align: 'center', bold: true },

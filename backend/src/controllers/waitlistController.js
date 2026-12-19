@@ -65,8 +65,11 @@ exports.getWaitlistPosition = asyncHandler(async (req, res) => {
   // Count how many 'waiting' entries were created before this one (they are ahead in line)
   const posRes = await db.query(
     `SELECT COUNT(*) AS count FROM waitlist
-     WHERE cafe_id = $1 AND status = 'waiting' AND created_at <= $2`,
-    [cafeId, entry.created_at]
+     WHERE cafe_id = $1 AND status = 'waiting'
+       AND created_at <= (SELECT created_at FROM waitlist WHERE id = $2)`,
+    // Compared in the database: a JS Date drops the microseconds, which left
+    // the customer out of their own count ("#0 in line")
+    [cafeId, entry.id]
   );
   const position = parseInt(posRes.rows[0].count);
 

@@ -106,6 +106,24 @@ test('staff answer "Was the food already made?" decides it', async () => {
   assert.equal(await stockOf(milk.id), before - 200);
 });
 
+test('cancelling one of two chais keeps the other on the bill and returns only its stock', async () => {
+  const before = await stockOf(milk.id);
+  const o = await staffOrder([{ menu_item_id: chai.id, variant_id: full.id, quantity: 2 }, { menu_item_id: sandwich.id, quantity: 1 }]);
+  assert.equal(await stockOf(milk.id), before - 200);
+  const { rows: [line] } = await srv.db.query('SELECT id FROM order_items WHERE order_id = $1 AND menu_item_id = $2', [o.id, chai.id]);
+  const r = await call('PATCH', `/orders/${o.id}/items/${line.id}/cancel`, { reason: 'only wanted one', food_made: false, quantity: 1 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const chais = r.body.order.items.filter((i) => i.menu_item_id === chai.id);
+  assert.deepEqual(chais.map((i) => [i.quantity, i.item_status === 'cancelled']).sort(), [[1, false], [1, true]]);
+  assert.equal(Number(r.body.order.total_amount), 30 + 120);       // one chai + sandwich
+  assert.equal(await stockOf(milk.id), before - 100);              // the uncooked chai came back
+  // Too many / the whole line still works as before
+  assert.equal((await call('PATCH', `/orders/${o.id}/items/${line.id}/cancel`, { reason: 'x', quantity: 0 })).status, 400);
+  const full1 = await call('PATCH', `/orders/${o.id}/items/${line.id}/cancel`, { reason: 'none now', food_made: true, quantity: 1 });
+  assert.equal(full1.status, 200, JSON.stringify(full1.body));
+  assert.equal(await stockOf(milk.id), before - 100);              // made: stays used
+});
+
 test('purchases, waste and counts; the report adds up; waiters are kept out', async () => {
   let r = await call('POST', `/stock/ingredients/${milk.id}/moves`, { kind: 'purchase', quantity: 2000, cost: 130 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -124,7 +142,7 @@ test('purchases, waste and counts; the report adds up; waiters are kept out', as
   assert.equal(m.spent, 130);
   assert.equal(m.wasted, 250);
   assert.equal(m.count_diff, -50);
-  assert.equal(m.cancelled_cooked, 300);                           // cancelled after cooking: 1 + the 2 made
+  assert.equal(m.cancelled_cooked, 400);                           // cancelled after cooking: 1 + the 2 made + 1 of a pair
   assert.equal(Math.round((m.opening + m.bought - m.used - m.cancelled_cooked - m.wasted + m.count_diff) * 1000) / 1000, m.closing);
   assert.equal(m.closing, await stockOf(milk.id));
 

@@ -168,6 +168,37 @@ test('split bill: shares must add up, then the table is paid with the split reco
   expect(splits).toEqual([{ amount: 100, mode: 'cash' }, { amount: 240, mode: 'upi' }]);
 });
 
+test('split bill on a table with two rounds pays both, and the shares add up across them', async ({ page }) => {
+  const c = await seedCafe();
+  const { token } = await login(c.cafe.email);
+  const a = (await placeOrder(c.slug, [c.item['Paneer Tikka'].id], { table_token: c.tables['1'].qr_token })).order;
+  const b = (await placeOrder(c.slug, [c.item['Cold Coffee'].id], { table_token: c.tables['1'].qr_token })).order;
+  await advance(token, a.id, 'served');
+  await advance(token, b.id, 'served');
+
+  await signIn(page, c.cafe.email);
+  await page.goto('/owner/orders');
+  await page.getByRole('button', { name: /^Bills/ }).click();
+  await page.getByRole('button', { name: 'Collect Payment' }).click();
+  await page.getByRole('button', { name: 'Split bill' }).click();
+  await page.getByRole('spinbutton', { name: 'Share 1 amount' }).fill('100');
+  await page.getByRole('spinbutton', { name: 'Share 2 amount' }).fill('240');
+  await page.getByRole('combobox', { name: 'Share 2 payment mode' }).selectOption('upi');
+  await page.getByRole('button', { name: 'Mark Paid' }).click();
+
+  await expect.poll(async () => (await q(`SELECT COUNT(*)::int AS n FROM orders WHERE id = ANY($1) AND status = 'paid'`, [[a.id, b.id]]))[0].n).toBe(2);
+  await expect(page.getByTestId('pay-error')).toHaveCount(0);
+  // Each order's own shares add up to what it owed; together: ₹100 cash + ₹240 UPI
+  const rows = await q('SELECT final_amount, payment_mode, payment_splits FROM orders WHERE id = ANY($1)', [[a.id, b.id]]);
+  const byMode = {};
+  for (const r of rows) {
+    const parts = r.payment_mode === 'split' ? r.payment_splits : [{ mode: r.payment_mode, amount: Number(r.final_amount) }];
+    expect(parts.reduce((s, p) => s + Number(p.amount), 0)).toBeCloseTo(Number(r.final_amount), 2);
+    for (const p of parts) byMode[p.mode] = (byMode[p.mode] || 0) + Number(p.amount);
+  }
+  expect(byMode).toEqual({ cash: 100, upi: 240 });
+});
+
 test('staff move an order to another table', async ({ page }) => {
   const c = await seedCafe();
   const o = (await placeOrder(c.slug, twoItems(c), { table_token: c.tables['1'].qr_token })).order;

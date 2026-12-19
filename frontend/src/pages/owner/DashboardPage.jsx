@@ -102,6 +102,8 @@ export default function DashboardPage() {
     <>
       <div className="space-y-6 max-w-4xl">
 
+        <SetupGaps cafe={cafe} />
+
         {/* Platform announcement */}
         {announcement && dismissedAnnouncement !== announcement.text && (
           <div className={`rounded-xl px-4 py-3 flex items-start gap-3 text-sm border ${
@@ -543,6 +545,39 @@ function DashboardSkeleton() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// Things a real café must fill in before bills are right: GSTIN (else every
+// bill shows 0% GST) and UPI ID (else customers can't scan to pay). A café
+// that isn't GST-registered can hide the GSTIN line for good.
+function SetupGaps({ cafe }) {
+  const key = `dv_no_gst_${cafe?.id}`;
+  const [noGst, setNoGst] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  if (!cafe) return null;
+  const gaps = [];
+  if (!cafe.gst_number && !noGst) gaps.push('gst');
+  if (!cafe.upi_id) gaps.push('upi');
+  if (!gaps.length) return null;
+  return (
+    <div className="rounded-xl px-4 py-3 border bg-amber-50 border-amber-200 text-amber-900 text-sm space-y-2" data-testid="setup-gaps">
+      <p className="font-semibold flex items-center gap-2"><AlertTriangle className="w-4 h-4" />Finish your setup</p>
+      {gaps.includes('gst') && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex-1 min-w-[12rem]">No GSTIN saved, so your bills show no GST. If you are GST-registered, add it.</span>
+          <Link to="/owner/profile" className="font-semibold underline">Add GSTIN</Link>
+          <button type="button" className="text-amber-700 underline" onClick={() => { try { localStorage.setItem(key, '1'); } catch { /* private mode */ } setNoGst(true); }}>
+            Not registered
+          </button>
+        </div>
+      )}
+      {gaps.includes('upi') && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex-1 min-w-[12rem]">No UPI ID saved, so customers can't scan to pay you.</span>
+          <Link to="/owner/profile" className="font-semibold underline">Add UPI ID</Link>
+        </div>
+      )}
     </div>
   );
 }

@@ -139,13 +139,44 @@ function billFromOrders(list) {
 async function payBillOrders(bill, onPayment, cashReceived, paymentMode = null, splits = null) {
   const toPay = bill.orders.filter((o) => !paidInFull(o) && o.status !== 'cancelled');
   if (!toPay.length) throw new Error('Nothing on this bill is left to pay');
-  // Cash received + split shares are recorded once, on the first order,
-  // against the whole bill (so change is worked out on the bill total)
+  if (paymentMode === 'split' && splits?.length) {
+    // Each round gets its own part of the split shares, so every order is
+    // recorded with amounts that add up to what it owes
+    const parts = splitAcrossOrders(toPay, splits);
+    const results = await Promise.allSettled(toPay.map((o, i) => {
+      const p = parts[i];
+      return p.length > 1 ? onPayment(o.id, 'split', null, p) : onPayment(o.id, p[0]?.mode || 'cash', null, null);
+    }));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed) throw new Error(`${failed} of ${toPay.length} orders on this bill were not marked paid. Check the bill and collect again.`);
+    return;
+  }
+  // Cash received is recorded once, on the first order, against the whole
+  // bill (so change is worked out on the bill total)
   const [first, ...rest] = toPay;
-  await onPayment(first.id, paymentMode, cashReceived, splits, bill.total);
+  await onPayment(first.id, paymentMode, cashReceived, null, bill.total);
   const results = await Promise.allSettled(rest.map((o) => onPayment(o.id, paymentMode, null, null)));
   const failed = results.filter((r) => r.status === 'rejected').length;
-  if (failed) throw new Error(`${failed} of ${toPay.length} orders on this bill were not marked paid — check the bill and collect again`);
+  if (failed) throw new Error(`${failed} of ${toPay.length} orders on this bill were not marked paid. Check the bill and collect again.`);
+}
+// Shares one bill's split payment (e.g. ₹300 cash + ₹200 UPI) across its
+// orders, filling each order's balance in turn. The last order takes any
+// rounding left over. Returns one list of { amount, mode } per order.
+function splitAcrossOrders(orders, splits) {
+  const left = splits.map((s) => ({ mode: s.mode, amount: Math.round(Number(s.amount) * 100) }));
+  return orders.map((o, i) => {
+    const last = i === orders.length - 1;
+    let need = Math.round((owed(o) - (parseFloat(o.amount_paid) || 0)) * 100);
+    const got = {};
+    for (const s of left) {
+      if (!last && need <= 0) break;
+      const take = last ? s.amount : Math.min(s.amount, need);
+      if (take <= 0) continue;
+      s.amount -= take; need -= take;
+      got[s.mode] = (got[s.mode] || 0) + take;
+    }
+    return Object.entries(got).map(([mode, paise]) => ({ mode, amount: paise / 100 }));
+  });
 }
 // An advance paid online goes back through Razorpay by itself — only cash is handed back
 const onlineAdvance = (o) => (o.advance_mode === 'online' && o.advance_status === 'paid' ? parseFloat(o.advance_amount) || 0 : 0);
@@ -1725,6 +1756,7 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
   // step: 'collect' → select payment & mark paid  |  'receipt' → print / done
   const [step, setStep]           = useState(initialStep);
   const [confirming, setConfirming] = useState(false);
+  const [payError, setPayError] = useState('');
   const [cashInput, setCashInput] = useState('');
   const [paymentMode, setPaymentMode] = useState('cash');
   // saved values carried into receipt step (pre-seeded when viewing history)
@@ -1764,14 +1796,18 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
     const cashVal = !splitOn && isCash && cashInput ? parseFloat(cashInput) : null;
     const splits = splitOn ? shares.map((x) => ({ amount: parseFloat(x.amount), mode: x.mode })) : null;
     setConfirming(true);
+    setPayError('');
     try {
       await onConfirm(cashVal, splitOn ? 'split' : paymentMode, splits);
       setPaidMode(splitOn ? 'split' : paymentMode);
       setPaidCash(cashVal);
       setPaidSplits(splits);
       setStep('receipt');
-    } catch {
-      // Not saved (the reason was already shown) — stay here to retry
+    } catch (err) {
+      // Not saved: stay here, and say so on the sheet itself so nobody
+      // walks away thinking the bill is settled
+      setPayError(err?.message && err.message !== 'Order not updated'
+        ? err.message : 'Payment was not saved. Check the bill and try again.');
     } finally {
       setConfirming(false);
     }
@@ -2097,6 +2133,11 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
         {!splitOn && isCash && cashInput && (
           <p className={`text-center text-sm font-bold rounded-lg px-3 py-1.5 ${isValid ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`} data-testid="change-pinned">
             {isValid ? `Return ${c(change)} to the customer` : `Short by ${c(grandTotal - cash)}`}
+          </p>
+        )}
+        {payError && (
+          <p role="alert" data-testid="pay-error" className="text-center text-sm font-bold rounded-lg px-3 py-2 bg-red-50 text-red-700 border border-red-200">
+            {payError}
           </p>
         )}
         {bill.canCollect !== false && <button

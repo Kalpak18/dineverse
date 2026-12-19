@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Bell } from 'lucide-react';
+import { Check, Bell, Minus, Plus } from 'lucide-react';
 import { getKitchenOrders, getOrderById, updateOrderStatus, updateItemStatus, acceptOrder, rejectOrder, acceptItem, rejectItem, cancelOrderItem, setItemPrepTime } from '../../services/api';
 import { itemRemainingMins, orderEtaMins, orderHasPrepTime, fmtMins } from '../../utils/prepTime';
 import { useAuth } from '../../context/AuthContext';
@@ -654,7 +654,7 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
                   <div className="flex items-center gap-0.5">
                     {!isCancelled && ['pending', 'preparing'].includes(ist) && (
                       <button
-                        onClick={(e) => { e.stopPropagation(); onCancelItem(order.id, item.id, item.item_name); }}
+                        onClick={(e) => { e.stopPropagation(); onCancelItem(order.id, item.id, item.item_name, item.quantity); }}
                         className="w-9 h-9 -my-1 rounded-lg bg-gray-900/70 text-red-300 hover:bg-red-900 flex items-center justify-center"
                         title="Cancel item" aria-label={`Cancel ${item.item_name}`}
                       ><Icon name="x" className="w-3.5 h-3.5" strokeWidth={2.6} /></button>
@@ -715,6 +715,20 @@ function CancelItemModal({ cancelModal, setCancelModal, cancelReason, setCancelR
         <p className="text-gray-400 text-sm mb-4">
           Mark <strong className="text-white">"{cancelModal.itemName}"</strong> as unavailable? The customer will be notified.
         </p>
+        {cancelModal.lineQty > 1 && (
+          <div className="flex items-center justify-between mb-4" data-testid="cancel-qty">
+            <p className="text-sm font-semibold text-white">How many to cancel?</p>
+            <div className="flex items-center gap-2">
+              <button type="button" aria-label="Fewer" disabled={cancelModal.cancelQty <= 1}
+                onClick={() => setCancelModal((m) => ({ ...m, cancelQty: Math.max(1, m.cancelQty - 1) }))}
+                className={`${TB} w-11 h-11 rounded-xl border border-gray-700 text-white disabled:opacity-40 inline-flex items-center justify-center`}><Minus className="w-4 h-4" /></button>
+              <span className="w-14 text-center text-white font-bold tabular-nums" aria-live="polite">{cancelModal.cancelQty} of {cancelModal.lineQty}</span>
+              <button type="button" aria-label="More" disabled={cancelModal.cancelQty >= cancelModal.lineQty}
+                onClick={() => setCancelModal((m) => ({ ...m, cancelQty: Math.min(m.lineQty, m.cancelQty + 1) }))}
+                className={`${TB} w-11 h-11 rounded-xl border border-gray-700 text-white disabled:opacity-40 inline-flex items-center justify-center`}><Plus className="w-4 h-4" /></button>
+            </div>
+          </div>
+        )}
         <textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}
           placeholder="Reason (e.g. Out of stock, Sold out today…)"
           className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-3 text-sm text-white placeholder-gray-500 resize-none focus:outline-none focus:border-red-500 mb-4"
@@ -1161,12 +1175,13 @@ export default function KitchenPage() {
     if (!cancelReason.trim() || !cancelModal) return;
     setCancelling(true);
     try {
-      const { data } = await cancelOrderItem(cancelModal.orderId, cancelModal.itemId, cancelReason.trim(), cancelModal.foodMade);
+      const { data } = await cancelOrderItem(cancelModal.orderId, cancelModal.itemId, cancelReason.trim(), cancelModal.foodMade,
+        cancelModal.cancelQty < cancelModal.lineQty ? cancelModal.cancelQty : undefined);
       setOrders((prev) => {
         if (!KITCHEN_STATUSES.includes(data.order.status)) return prev.filter((o) => o.id !== cancelModal.orderId);
         return prev.map((o) => (o.id === cancelModal.orderId ? data.order : o));
       });
-      toast.success(`"${cancelModal.itemName}" cancelled — customer notified`);
+      toast.success(`${cancelModal.cancelQty < cancelModal.lineQty ? `${cancelModal.cancelQty} × ` : ''}"${cancelModal.itemName}" cancelled. Customer notified.`);
       setCancelModal(null);
       setCancelReason('');
     } catch (err) {
@@ -1414,7 +1429,7 @@ export default function KitchenPage() {
                   onAcceptItem={handleAcceptItem}
                   onRejectItem={(oid, iid, name) => { setRejectItemModal({ orderId: oid, itemId: iid, itemName: name }); setRejectItemReason(''); }}
                   onServeSelected={handleServeSelected}
-                  onCancelItem={(oid, iid, name) => { setCancelModal({ orderId: oid, itemId: iid, itemName: name }); setCancelReason(''); }}
+                  onCancelItem={(oid, iid, name, qty) => { setCancelModal({ orderId: oid, itemId: iid, itemName: name, lineQty: qty || 1, cancelQty: qty || 1 }); setCancelReason(''); }}
                   onToggleItem={toggleItemSelection}
                   prepInput={prepInput} onSetPrepTime={handleSetPrepTime} />,
         }));

@@ -73,6 +73,14 @@ export default function StockReport() {
               </div>
             ))}
           </div>
+          {t.dishes > 0 && (
+            <p className="text-sm text-gray-600" data-testid="recipe-coverage">
+              {t.dishes_with_recipe} of {t.dishes} dishes have a recipe.
+              {t.dishes_with_recipe < t.dishes
+                ? ' Food cost is worked out only on those dishes. Add recipes to the rest for a full picture.'
+                : ' Food cost covers your whole menu.'}
+            </p>
+          )}
           {t.count_cost !== 0 && (
             <p className="text-sm text-gray-600">
               Stock counts found {t.count_cost < 0 ? 'less' : 'more'} than expected: {money(Math.abs(t.count_cost))}.

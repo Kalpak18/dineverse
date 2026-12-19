@@ -1147,9 +1147,9 @@ export default function OrderConfirmation() {
               {/* Items */}
               <div className="border-t border-dashed border-gray-200 pt-3 space-y-1.5">
                 {(receiptOrder.items || []).map((item, i) => (
-                  <div key={i} className="flex justify-between text-sm">
-                    <span className="text-gray-700">{itemLabel(item)} × {item.quantity}</span>
-                    <span className="font-medium text-gray-900">{c(item.subtotal)}</span>
+                  <div key={i} className={`flex justify-between text-sm ${item.item_status === 'cancelled' ? 'line-through text-gray-400' : ''}`} data-cancelled={item.item_status === 'cancelled' || undefined}>
+                    <span className={item.item_status === 'cancelled' ? '' : 'text-gray-700'}>{itemLabel(item)} × {item.quantity}{item.item_status === 'cancelled' && <span className="no-underline ml-1 text-xs text-red-500">(cancelled)</span>}</span>
+                    <span className={item.item_status === 'cancelled' ? '' : 'font-medium text-gray-900'}>{c(item.subtotal)}</span>
                   </div>
                 ))}
               </div>
@@ -1247,8 +1247,8 @@ export default function OrderConfirmation() {
                     Order {fmtToken(order.daily_order_number, order.order_type)} · {fmtTime(order.created_at)}
                   </p>
                   {(order.items || []).map((item, j) => (
-                    <div key={j} className="flex justify-between text-sm text-gray-700 py-0.5">
-                      <span>{itemLabel(item)} × {item.quantity}</span>
+                    <div key={j} className={`flex justify-between text-sm py-0.5 ${item.item_status === 'cancelled' ? 'line-through text-gray-400' : 'text-gray-700'}`} data-cancelled={item.item_status === 'cancelled' || undefined}>
+                      <span>{itemLabel(item)} × {item.quantity}{item.item_status === 'cancelled' && <span className="ml-1 text-xs text-red-500">(cancelled)</span>}</span>
                       <span>{c(item.subtotal)}</span>
                     </div>
                   ))}

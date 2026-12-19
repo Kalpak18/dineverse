@@ -113,7 +113,28 @@ async function stockReport(cafeId, from, to) {
     spent: sum('spent'), used_cost: sum('used_cost'), waste_cost: sum('waste_cost'),
     count_cost: sum('count_cost'), closing_value: sum('closing_value'), net_sales: r2(sales.net),
   };
-  totals.food_cost_pct = totals.net_sales > 0 ? r2((totals.used_cost / totals.net_sales) * 100) : null;
+  // Food cost only means something for dishes that have a recipe: compare
+  // the stock they used with their own sales, and say how many are covered
+  const { rows: [cover] } = await db.query(
+    `SELECT COUNT(*)::int AS dishes,
+            COUNT(*) FILTER (WHERE EXISTS (
+              SELECT 1 FROM recipe_lines r
+               LEFT JOIN item_variants v ON v.id = r.variant_id
+               WHERE r.cafe_id = mi.cafe_id AND (r.menu_item_id = mi.id OR v.item_id = mi.id)))::int AS with_recipe
+       FROM menu_items mi WHERE mi.cafe_id = $1`, [cafeId]);
+  const { rows: [rs] } = await db.query(
+    `SELECT COALESCE(SUM(oi.subtotal), 0)::float AS sales
+       FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.cafe_id = $1 AND o.status = 'paid' AND o.source IS DISTINCT FROM 'demo'
+        AND COALESCE(oi.item_status, '') <> 'cancelled'
+        AND o.created_at >= ${start} AND o.created_at < ${end}
+        AND EXISTS (SELECT 1 FROM recipe_lines r LEFT JOIN item_variants v ON v.id = r.variant_id
+                     WHERE r.cafe_id = o.cafe_id AND (r.menu_item_id = oi.menu_item_id OR v.item_id = oi.menu_item_id))`,
+    [cafeId, from, to]);
+  totals.recipe_sales = r2(rs.sales);
+  totals.dishes = cover.dishes;
+  totals.dishes_with_recipe = cover.with_recipe;
+  totals.food_cost_pct = totals.recipe_sales > 0 ? r2((totals.used_cost / totals.recipe_sales) * 100) : null;
   return { from, to, items, totals };
 }
 

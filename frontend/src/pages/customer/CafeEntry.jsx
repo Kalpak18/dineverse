@@ -173,6 +173,9 @@ export default function CafeEntry() {
   const [showReserve, setShowReserve]   = useState(false);
   const [showWaitlist, setShowWaitlist] = useState(false);
   const [myBookings, setMyBookings] = useState([]);
+  // This device's waitlist spots, shown on the page after the pop-up closes
+  const [myWaitlist, setMyWaitlist] = useState([]);
+  const refreshWaitlist = () => setMyWaitlist(loadWaitlist(slug).filter((w) => w.status === 'waiting' || w.status === 'seated'));
   const socketRef = useRef(null);
 
   const tableFromUrl = searchParams.get('table') || '';
@@ -288,6 +291,14 @@ export default function CafeEntry() {
       .finally(() => setLoading(false));
 
     setMyBookings(loadReservations(slug));
+    refreshWaitlist();
+    // Positions move while the page was closed: ask the server once
+    loadWaitlist(slug).filter((w) => w.status === 'waiting').forEach((w) => {
+      getWaitlistPosition(slug, w.id).then(({ data }) => {
+        upsertWaitlist(slug, { id: w.id, ...(data.position != null ? { position: data.position } : {}), ...(data.status ? { status: data.status } : {}) });
+        refreshWaitlist();
+      }).catch(() => {});
+    });
 
     // Connect socket to track reservation status updates
     const socket = io(SOCKET_URL, {
@@ -335,6 +346,7 @@ export default function CafeEntry() {
       const { entry, table_number } = data;
       if (entry && entry.id) {
         upsertWaitlist(slug, { ...entry, status: 'seated', notified_at: new Date().toISOString() });
+        refreshWaitlist();
         toast.success(`Your table is ready! ${table_number ? `Seat: ${table_number}` : ''}`, { duration: 8000 });
         pushNotification(slug, {
           title: 'Your Table is Ready!',
@@ -351,6 +363,7 @@ export default function CafeEntry() {
       } else if (action === 'updated' && entry) {
         upsertWaitlist(slug, entry);
       }
+      refreshWaitlist();
     });
 
     // Server broadcasts each remaining customer's new position after a queue change
@@ -361,6 +374,7 @@ export default function CafeEntry() {
         // Update the position field of the relevant entry(ies)
         const updated = stored.map((w) => w.status === 'waiting' ? { ...w, position } : w);
         updated.forEach((w) => upsertWaitlist(slug, w));
+        refreshWaitlist();
       }
     });
 
@@ -368,6 +382,7 @@ export default function CafeEntry() {
     socket.on('waitlist_cancelled', ({ entry }) => {
       if (entry?.id) {
         upsertWaitlist(slug, { ...entry, status: 'cancelled' });
+        refreshWaitlist();
         toast.error('Your waitlist spot was cancelled by the café.', { duration: 6000 });
         pushNotification(slug, {
           title: 'Waitlist Cancelled',
@@ -723,6 +738,35 @@ export default function CafeEntry() {
           <Clock className="w-4 h-4" />{t('entry.joinWaitlist')}
         </button>
 
+        {/* My waitlist spot — stays visible after the pop-up is closed */}
+        {myWaitlist.length > 0 && (
+          <div className="mt-4 space-y-2" data-testid="my-waitlist">
+            {myWaitlist.map((w) => (
+              <div key={w.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${w.status === 'seated' ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-white'}`}>
+                {w.status === 'seated'
+                  ? <UtensilsCrossed className="w-5 h-5 text-green-600 flex-shrink-0" />
+                  : <Clock className="w-5 h-5 text-brand-600 flex-shrink-0" />}
+                <div className="flex-1 min-w-0 text-sm">
+                  {w.status === 'seated' ? (
+                    <p className="font-semibold text-green-800">Your table is ready{w.table_number ? `: ${w.table_number}` : ''}</p>
+                  ) : (
+                    <p className="font-semibold text-gray-900">You are #{w.position ?? '?'} in line</p>
+                  )}
+                  <p className="text-xs text-gray-500">Waitlist · party of {w.party_size}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Hide"
+                  onClick={() => { removeWaitlist(slug, w.id); refreshWaitlist(); }}
+                  className="text-gray-400 hover:text-gray-600 w-9 h-9 flex items-center justify-center flex-shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* My Bookings — live status tracker */}
         {myBookings.length > 0 && (
           <div className="mt-4 space-y-2">
@@ -818,7 +862,16 @@ export default function CafeEntry() {
       )}
 
       {showWaitlist && (
-        <WaitlistModal slug={slug} cafeName={cafe.name} onClose={() => setShowWaitlist(false)} />
+        <WaitlistModal
+          slug={slug}
+          cafeName={cafe.name}
+          onJoined={(entry) => {
+            upsertWaitlist(slug, { ...entry, status: entry.status || 'waiting' });
+            socketRef.current?.emit('track_waitlist', entry.id);
+            refreshWaitlist();
+          }}
+          onClose={() => { setShowWaitlist(false); refreshWaitlist(); }}
+        />
       )}
 
       {showReserve && (
@@ -1048,7 +1101,7 @@ function ReservationModal({ slug, cafeName, onClose, onBooked }) {
 }
 
 // ─── Waitlist Join Modal ──────────────────────────────────────
-function WaitlistModal({ slug, cafeName, onClose }) {
+function WaitlistModal({ slug, cafeName, onJoined, onClose }) {
   const [form, setForm] = useState({ customer_name: getCustomer()?.name || '', customer_phone: getCustomer()?.phone || '', party_size: 2, notes: '' });
   const [saving, setSaving] = useState(false);
   const [joined, setJoined] = useState(null); // { id, position, ... }
@@ -1135,6 +1188,7 @@ function WaitlistModal({ slug, cafeName, onClose }) {
         notes:          form.notes.trim() || undefined,
       });
       setJoined(data.entry);
+      onJoined?.(data.entry);
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Could not join waitlist');
     } finally {

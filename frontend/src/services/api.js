@@ -319,7 +319,7 @@ export const rejectOrder = (id, reason) => api.post(`/orders/${id}/reject`, { re
 export const acceptItem    = (id, itemId)         => api.post(`/orders/${id}/items/${itemId}/accept`);
 export const rejectItem    = (id, itemId, reason) => api.post(`/orders/${id}/items/${itemId}/reject`, { reason });
 // foodMade: staff's answer to "Was the food already made?" (raw stock goes back if not)
-export const cancelOrderItem = (id, itemId, reason, foodMade) => api.patch(`/orders/${id}/items/${itemId}/cancel`, { reason, ...(typeof foodMade === 'boolean' && { food_made: foodMade }) });
+export const cancelOrderItem = (id, itemId, reason, foodMade, quantity) => api.patch(`/orders/${id}/items/${itemId}/cancel`, { reason, ...(typeof foodMade === 'boolean' && { food_made: foodMade }), ...(quantity && { quantity }) });
 export const reorderOrderItems = (id, items)      => api.patch(`/orders/${id}/items/reorder`, { items });
 export const generateOrderKot  = (id)             => api.post(`/orders/${id}/kot`);
 export const getKotHistory     = (id)             => api.get(`/orders/${id}/kot/history`);
