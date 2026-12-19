@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Banknote, X, Armchair } from 'lucide-react';
+import { Plus, Banknote, X, Armchair, CloudOff } from 'lucide-react';
 import { getCafeTables } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { fmtCurrency } from '../utils/formatters';
 import { tableName } from '../utils/tableName';
+import { readCopy, saveCopy } from '../utils/offlineBilling';
 
 // Counter floor, table first (the way most cafés bill dine-in):
 // tap a free table → new order for it; tap a busy table → its bill with
@@ -24,8 +25,10 @@ export default function TableFloor({ orders, paidInFull, owed, onStart, onAddIte
   const [, tick] = useState(0);
 
   useEffect(() => {
-    getCafeTables(cafe.slug).then(({ data }) => setAreas(data.areas || [])).catch(() => toast.error('Could not load tables'));
-  }, [cafe.slug]);
+    // Offline, the last copy keeps the floor usable
+    getCafeTables(cafe.slug).then(({ data }) => { setAreas(data.areas || []); saveCopy(cafe.id, 'tables', data.areas || []); })
+      .catch(() => { const copy = readCopy(cafe.id, 'tables'); if (copy) setAreas(copy); else toast.error('Could not load tables'); });
+  }, [cafe.slug, cafe.id]);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
 
   // Each table's open orders (by table id; older orders only carry the label)
@@ -85,12 +88,16 @@ export default function TableFloor({ orders, paidInFull, owed, onStart, onAddIte
               <button key={t.id} type="button"
                 onClick={() => (t.state === 'free' ? onStart(t) : setOpenId(t.id))}
                 aria-label={`${t.name} — ${t.state === 'free' ? 'free' : t.unpaid.length ? `${c(t.due)} due` : LABEL[t.state].toLowerCase()}`}
+                title={t.list.some((o) => o._offline || o._offlinePaid) ? 'Saved on this device — not synced yet' : undefined}
                 className={`relative min-h-[88px] rounded-2xl border-2 p-2.5 text-left touch-manipulation transition-transform active:scale-[0.97] ${STYLE[t.state]}`}>
                 <p className="font-bold text-base leading-tight truncate">{t.name}</p>
                 <p className="text-[11px] font-semibold mt-0.5 opacity-80">{LABEL[t.state]}{t.since ? ` · ${mins(t.since)}m` : ''}</p>
                 {t.unpaid.length > 0 && <p className="text-sm font-bold tabular-nums mt-1">{c(t.due)}</p>}
                 {t.state === 'free' && <Plus className="w-4 h-4 absolute bottom-2 right-2 text-gray-400" aria-hidden="true" />}
-                {t.unconfirmed.length > 0 && <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-red-500" title="QR order to confirm" />}
+                {t.list.some((o) => o._offline || o._offlinePaid) && (
+                  <CloudOff className="absolute top-2 right-2 w-4 h-4 text-gray-500" aria-label="Not synced yet" />
+                )}
+                {t.unconfirmed.length > 0 && <span className="absolute top-2 right-7 w-2.5 h-2.5 rounded-full bg-red-500" title="QR order to confirm" />}
               </button>
             ))}
           </div>

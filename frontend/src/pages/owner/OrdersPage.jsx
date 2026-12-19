@@ -12,6 +12,8 @@ import { useLatestRequest, isStale } from '../../hooks/useLatestRequest';
 import { useReliableAction, SavingPill, useLiveStatus, OfflineBanner } from '../../hooks/useReliableAction';
 import OrderPad from '../../components/OrderPad';
 import TableFloor from '../../components/TableFloor';
+import OfflineSyncBar from '../../components/OfflineSyncBar';
+import { isNetworkError, isLocalId, localOrders, pending, readCopy, saveCopy, saveOfflinePayment, requestSync, offlineKot } from '../../utils/offlineBilling';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import DeliveryMap from '../../components/DeliveryMap';
 import PageHint from '../../components/PageHint';
@@ -177,18 +179,31 @@ export default function OrdersPage() {
   const inFlightRef = useRef(new Set());
 
   const latest = useLatestRequest();
+  // Orders and payments made on this device with no internet sit on top of
+  // the server's list until they sync (a paid copy replaces the server's)
+  const withLocal = useCallback((list) => {
+    const mine = cafe?.id ? localOrders(cafe.id) : [];
+    if (!mine.length) return list;
+    const byId = new Map(mine.map((o) => [o.id, o]));
+    return [...mine.filter((o) => isLocalId(o.id)), ...list.map((o) => (byId.has(o.id) ? { ...o, ...byId.get(o.id) } : o))];
+  }, [cafe?.id]);
   const loadOrders = useCallback(async () => {
     try {
       // Every order not yet paid/cancelled (plus today's finished ones) — a
       // "latest 200" feed let unpaid orders drop off on a busy day
       const { data } = await latest(getOrders({ scope: 'open' }));
-      setOrders(data.orders || []);
+      setOrders(withLocal(data.orders || []));
+      saveCopy(cafe?.id, 'orders', data.orders || []);
     } catch (err) {
-      if (!isStale(err)) toast.error('Could not load orders — check your connection and refresh.');
+      if (isStale(err)) return;
+      // No internet: open on the last copy so the counter can keep billing
+      const copy = isNetworkError(err) ? readCopy(cafe?.id, 'orders') : null;
+      if (copy) setOrders(withLocal(copy));
+      else toast.error('Could not load orders — check your connection and refresh.');
     } finally {
       setLoading(false);
     }
-  }, [latest]);
+  }, [latest, withLocal, cafe?.id]);
 
   useEffect(() => { loadOrders(); }, [loadOrders]);
 
@@ -241,6 +256,39 @@ export default function OrdersPage() {
   );
   useEffect(() => { padRef.current = pad; }, [pad]);
   const { showOffline } = useLiveStatus(connected, loadOrders);
+  const ordersRef = useRef(orders);
+  useEffect(() => { ordersRef.current = orders; }, [orders]);
+
+  // Offline billing: send what this device kept while offline, oldest first,
+  // every 10 s and whenever the connection comes back
+  const [waiting, setWaiting] = useState(() => (cafe?.id ? pending(cafe.id).length : 0));
+  const [syncStuck, setSyncStuck] = useState(false); // last try couldn't reach the server
+  useEffect(() => {
+    if (!cafe?.id) return undefined;
+    const update = () => setWaiting(pending(cafe.id).length);
+    window.addEventListener('dv:offline-changed', update);
+    return () => window.removeEventListener('dv:offline-changed', update);
+  }, [cafe?.id]);
+  // The sync itself runs on every business screen (OwnerLayout); here the
+  // synced orders replace this device's copies on screen
+  useEffect(() => {
+    const onSynced = (e) => {
+      const { order, localId } = e.detail || {};
+      if (!order?.id) return;
+      placedAtRef.current = Date.now(); // our own orders coming back: no "new order" note
+      setOrders((prev) => [order, ...prev.filter((o) => o.id !== localId && o.id !== order.id)]);
+    };
+    const onResult = (e) => {
+      const { sent, left } = e.detail || {};
+      setSyncStuck(left > 0 && !sent);
+      if (sent && !left) loadOrders();
+    };
+    window.addEventListener('dv:offline-synced', onSynced);
+    window.addEventListener('dv:offline-sync-result', onResult);
+    return () => { window.removeEventListener('dv:offline-synced', onSynced); window.removeEventListener('dv:offline-sync-result', onResult); };
+  }, [loadOrders]);
+  const runSync = requestSync;
+  useEffect(() => { if (connected) requestSync(); }, [connected]);
 
   // Opens BillingModal — builds bill object at click-time so the modal opens
   // immediately (no dependency on a separate orders.find() pass that could fail
@@ -303,10 +351,24 @@ export default function OrdersPage() {
 
   // Takes payment for an order at any stage (closes it if already Ready/Served).
   // Throws if it didn't save, so the billing sheet stays open.
+  // No internet: the payment is kept on this device and sent when it's back.
+  // A dine-in table settled offline has paid and left — it closes on sync.
+  const payOffline = (orderId, paymentMode, cashReceived, splits, billTotal) => {
+    const order = ordersRef.current.find((o) => o.id === orderId);
+    if (!order) throw new Error('Order not found on this device');
+    const saved = saveOfflinePayment({ cafeId: cafe.id, order, mode: paymentMode || 'cash', cashReceived, splits, billTotal,
+      close: order.order_type === 'dine-in' });
+    applyOrder(saved);
+    return { order: saved };
+  };
   const handlePayment = async (orderId, paymentMode, cashReceived = null, splits = null, billTotal = null) => {
     if (inFlightRef.current.has(`pay:${orderId}`)) return null;
     inFlightRef.current.add(`pay:${orderId}`);
     try {
+      if (isLocalId(orderId) || pending(cafe.id).length) {
+        // Made offline, or older changes still waiting: keep them in order
+        return payOffline(orderId, paymentMode, cashReceived, splits, billTotal).order;
+      }
       const data = await send(orderId,
         () => recordPayment(orderId, {
           payment_mode: paymentMode || 'cash',
@@ -314,7 +376,8 @@ export default function OrdersPage() {
           payment_splits: splits,
           bill_total: billTotal,
         }),
-        (o) => paidInFull(o));
+        (o) => paidInFull(o),
+        { onNoNetwork: () => payOffline(orderId, paymentMode, cashReceived, splits, billTotal) });
       if (!data) throw new Error('Order not updated');
       applyOrder(data.order);
       return data.order;
@@ -498,7 +561,8 @@ export default function OrdersPage() {
 
   return (
     <div className="max-w-4xl space-y-5 pb-32">
-      <OfflineBanner show={showOffline} onRetry={loadOrders} />
+      <OfflineBanner show={showOffline && !waiting} onRetry={loadOrders} offlineBilling />
+      <OfflineSyncBar cafeId={cafe?.id} waiting={waiting} offline={showOffline || syncStuck || navigator.onLine === false} onRetry={runSync} />
       <SavingPill saving={saving} retrying={retrying} />
       <PageHint
         storageKey="dv_hint_orders"
@@ -737,11 +801,13 @@ export default function OrdersPage() {
           addTo={pad.addTo || null}
           table={pad.table || null}
           onClose={() => setPad(null)}
-          onPlaced={(order, { pay }) => {
+          onPlaced={(order, { pay, offline }) => {
             placedAtRef.current = Date.now();
             setPad(null);
             applyOrder(order);
             if (pay) openOrderBilling(order);
+            // The kitchen screen can't see it until it syncs: print the KOT
+            else if (offline) printFullKot(offlineKot(order), cafe?.name, order);
           }}
         />
       )}

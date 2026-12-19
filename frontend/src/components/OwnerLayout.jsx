@@ -2,12 +2,13 @@ import LoadingSpinner from './LoadingSpinner';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BadgeProvider, useBadges } from '../context/BadgeContext';
-import { getOutlets, switchOutlet, toggleCafeOpen } from '../services/api';
+import { getOutlets, switchOutlet, toggleCafeOpen, getCafeMenu, getCafeTables } from '../services/api';
 import { useState, useEffect, useRef, Suspense } from 'react';
 import toast from 'react-hot-toast';
 import NotificationCenter from './NotificationCenter';
 import NavIcon from './NavIcon';
 import DineLogo from './DineLogo';
+import { startOfflineSync, saveCopy } from '../utils/offlineBilling';
 import { Check, Settings } from 'lucide-react';
 
 // All nav items — filtered by role below
@@ -64,6 +65,22 @@ export default function OwnerLayout() {
 function OwnerLayoutInner() {
   const { badges } = useBadges();
   const { cafe, role, staffRole, staffInfo, logout, updateCafe } = useAuth();
+  // Orders / payments kept on this device while offline go to the server
+  // from whichever screen is open (a waiter may never open Orders)
+  useEffect(() => (cafe?.id ? startOfflineSync(cafe.id, (n) => toast.success(
+    `Back online — ${n} offline change${n === 1 ? '' : 's'} synced`, { id: 'offline-synced', position: 'bottom-center' })) : undefined), [cafe?.id]);
+  // A fresh copy of the menu and tables on this device (every 10 min), so
+  // orders can still be taken on any staff screen if the internet drops
+  useEffect(() => {
+    if (!cafe?.slug) return undefined;
+    const save = () => {
+      getCafeMenu(cafe.slug).then(({ data }) => saveCopy(cafe.id, 'menu', data.menu || [])).catch(() => {});
+      getCafeTables(cafe.slug).then(({ data }) => saveCopy(cafe.id, 'tables', data.areas || [])).catch(() => {});
+    };
+    save();
+    const t = setInterval(save, 10 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [cafe?.slug, cafe?.id]);
   const navigate  = useNavigate();
   const location  = useLocation();
   const [mobileOpen, setMobileOpen]   = useState(false);

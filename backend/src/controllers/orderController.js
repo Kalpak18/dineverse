@@ -501,7 +501,9 @@ exports.createOrder = asyncHandler(async (req, res) => {
       offerFundedBy   = result.fundedBy;
       discountAmount  = result.discountAmount;
       finalAmount     = result.finalAmount;
-    } else {
+    } else if (!staff?.offline) {
+      // Entered on a counter with no internet: the bill was printed there
+      // without the automatic offer, so the order must match that bill
       const result = await applyBestOffer(cafeId, items, total, customer_phone || null, client);
       offerId         = result.offerId;
       platformOfferId = result.platformOfferId;
@@ -948,6 +950,7 @@ exports.prepareStaffOrder = asyncHandler(async (req, res, next) => {
   const { rows: [cafe] } = await db.query('SELECT slug FROM cafes WHERE id = $1', [req.cafeId]);
   if (!cafe) return fail(res, 'Café not found', 404);
   const orderType = ['dine-in', 'takeaway'].includes(req.body.order_type) ? req.body.order_type : 'takeaway';
+  const offline = req.body.offline;   // entered while the counter had no internet
   let table = null;
   if (orderType === 'dine-in') {
     if (!req.body.table_id) return fail(res, 'Choose a table for a dine-in order', 400);
@@ -967,7 +970,7 @@ exports.prepareStaffOrder = asyncHandler(async (req, res, next) => {
     // retried taps reuse it: the server returns the order it already made
     client_order_id: req.body.client_order_id || undefined,
   };
-  req.staffOrder = { table, partyId: null, addedTo: null };
+  req.staffOrder = { table, partyId: null, addedTo: null, offline: offline === true };
   next();
 });
 
@@ -987,6 +990,7 @@ exports.prepareAddItems = asyncHandler(async (req, res, next) => {
   if (!base) return fail(res, 'Order not found', 404);
   if (base.status === 'cancelled') return fail(res, 'This order was cancelled — start a new order instead', 400);
   if (base.order_type === 'delivery') return fail(res, 'For a delivery, place a new delivery order', 400);
+  const offline = req.body.offline === true;
   req.params.slug = base.slug;
   req.body = {
     order_type: base.order_type,
@@ -1004,6 +1008,7 @@ exports.prepareAddItems = asyncHandler(async (req, res, next) => {
       : null,
     partyId: base.party_id,
     addedTo: base.added_to_order_id || base.id,
+    offline,
   };
   next();
 });
@@ -1031,6 +1036,9 @@ exports.recordPayment = asyncHandler(async (req, res) => {
   const r = await applyPayment({
     io: req.io, id, cafeId: req.cafeId, mode: payment_mode, cash, splits,
     billTotal: Number.isFinite(billTotal) && billTotal > 0 ? billTotal : null,
+    // A table settled while the counter was offline: the guests have paid
+    // and left, so the order closes whatever stage it shows
+    close: req.body.close === true,
     actorType: req.role === 'STAFF' ? 'staff' : 'owner', actorId: req.staffId || req.cafeId,
   });
   if (r.error) return fail(res, r.error, r.status);
@@ -1041,7 +1049,7 @@ exports.recordPayment = asyncHandler(async (req, res) => {
 // devices can't both take the same payment), closes it if it was Ready/Served
 // and tells every screen. Shared by Mark Paid and "I've paid by UPI".
 // Returns { order } or { error, status }.
-async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, billTotal = null, actorType, actorId, note = '' }) {
+async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, billTotal = null, close = false, actorType, actorId, note = '' }) {
   const client = await db.pool.connect();
   let released = false;
   try {
@@ -1055,7 +1063,7 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
     if (o.status === 'cancelled') { await client.query('ROLLBACK'); return { error: 'This order was cancelled', status: 400 }; }
     const balance = parseFloat(o.due_total) - parseFloat(o.amount_paid);
     if (o.payment_verified || balance <= 0.004) { await client.query('ROLLBACK'); return { error: 'This order is already paid', status: 409 }; }
-    const closes = ['ready', 'served'].includes(o.status);
+    const closes = close || ['ready', 'served'].includes(o.status);
 
     await client.query(
       `UPDATE orders SET
@@ -1069,10 +1077,10 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
           -- DineVerse's fee: the café collected the money itself (minus any
           -- part Razorpay already took from an online advance)
           ${COMMISSION_SQL},
-          status = CASE WHEN status IN ('ready', 'served') THEN 'paid' ELSE status END,
+          status = CASE WHEN $6 OR status IN ('ready', 'served') THEN 'paid' ELSE status END,
           updated_at = NOW()
         WHERE id = $1`,
-      [id, mode, cash, billTotal, splits]
+      [id, mode, cash, billTotal, splits, closes]
     );
     if (closes) {
       await client.query(

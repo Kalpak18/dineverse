@@ -19,7 +19,9 @@ export function useReliableAction({ applyOrder, refetch, onSuccess, toastStyle }
   const [saving, setSaving] = useState(0);
   const [retrying, setRetrying] = useState(false);
 
-  const send = useCallback(async (orderId, call, isDone) => {
+  // onNoNetwork(): when given, a tap with no connection at all is handed to it
+  // (e.g. saved on the device for offline billing) instead of retried forever
+  const send = useCallback(async (orderId, call, isDone, { onNoNetwork } = {}) => {
     setSaving((n) => n + 1);
     try {
       for (let attempt = 0; ; attempt++) {
@@ -29,6 +31,7 @@ export function useReliableAction({ applyOrder, refetch, onSuccess, toastStyle }
           return data;
         } catch (err) {
           const status = err?.response?.status;
+          if (!err?.response && onNoNetwork && attempt >= 1) return onNoNetwork();
           if (status && status < 500 && status !== 408 && status !== 429) {
             const fresh = await getOrderById(orderId).then((r) => r.data.order).catch(() => null);
             if (fresh) applyOrder?.(fresh);
@@ -92,11 +95,13 @@ export function useLiveStatus(connected, refetch) {
   return { showOffline };
 }
 
-export function OfflineBanner({ show, onRetry }) {
+export function OfflineBanner({ show, onRetry, offlineBilling = false }) {
   if (!show) return null;
   return (
     <div role="alert" className="rounded-xl bg-red-600 text-white px-4 py-2 flex items-center justify-between gap-3 text-sm font-bold">
-      <span className="flex items-start gap-2"><WifiOff className="w-4 h-4 flex-shrink-0 mt-0.5" />Offline — new orders and changes may not show until the connection is back.</span>
+      <span className="flex items-start gap-2"><WifiOff className="w-4 h-4 flex-shrink-0 mt-0.5" />{offlineBilling
+        ? 'Offline — keep billing: new orders and payments are saved on this device and sync when the internet is back.'
+        : 'Offline — new orders and changes may not show until the connection is back.'}</span>
       {onRetry && <button type="button" onClick={onRetry} className="min-h-[40px] px-3 rounded-lg bg-white/20 flex-shrink-0">Retry now</button>}
     </div>
   );

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ShoppingBag, UtensilsCrossed, Search } from 'lucide-react';
+import { ShoppingBag, UtensilsCrossed, Search, WifiOff } from 'lucide-react';
 import { getCafeMenu, getCafeTables, getPublicItemModifiers, createStaffOrder, addItemsToOrder } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { getApiError } from '../utils/apiError';
 import { fmtCurrency, fmtToken } from '../utils/formatters';
 import { tableName } from '../utils/tableName';
+import { isNetworkError, readCopy, saveCopy, saveOfflineOrder } from '../utils/offlineBilling';
 
 // Staff order pad (counter / POS): a new order for a walk-in, a phone order
 // or a table — or more items for an existing order (a new round / KOT).
@@ -41,11 +42,14 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
   const clientOrderId = useRef(`pos-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
   useEffect(() => {
-    getCafeMenu(cafe.slug).then(({ data }) => setMenu(data.menu || [])).catch(() => toast.error('Could not load the menu'));
-  }, [cafe.slug]);
+    // The last copy of the menu keeps the counter billing when the internet is down
+    getCafeMenu(cafe.slug).then(({ data }) => { setMenu(data.menu || []); saveCopy(cafe.id, 'menu', data.menu || []); })
+      .catch(() => { const copy = readCopy(cafe.id, 'menu'); if (copy) setMenu(copy); else toast.error('Could not load the menu'); });
+  }, [cafe.slug, cafe.id]);
   useEffect(() => {
     if (addTo || table || orderType !== 'dine-in' || areas) return;
-    getCafeTables(cafe.slug).then(({ data }) => setAreas(data.areas || [])).catch(() => toast.error('Could not load tables'));
+    getCafeTables(cafe.slug).then(({ data }) => { setAreas(data.areas || []); saveCopy(cafe.id, 'tables', data.areas || []); })
+      .catch(() => { const copy = readCopy(cafe.id, 'tables'); if (copy) setAreas(copy); else toast.error('Could not load tables'); });
   }, [addTo, table, orderType, areas, cafe.slug]);
 
   const items = useMemo(() => {
@@ -113,6 +117,16 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
         return;
       } catch (err) {
         const status = err?.response?.status;
+        // No internet: keep it on this device (it syncs by itself) — the
+        // counter keeps billing instead of waiting on a spinner
+        if (isNetworkError(err) && attempt >= 1) {
+          const tbl = table || (areas || []).flatMap((a) => a.tables || []).find((t) => t.id === tableId) || null;
+          const order = saveOfflineOrder({ cafe, body, lines, parent: addTo, table: tbl });
+          toast(addTo ? 'No internet — round saved on this device, print the KOT' : 'No internet — order saved on this device, print the KOT',
+            { icon: <WifiOff className="w-4 h-4 text-amber-600" /> });
+          onPlaced?.(order, { pay, offline: true });
+          return;
+        }
         if (status || attempt >= 20) {
           toast.error(getApiError(err));
           setPlacing(false);

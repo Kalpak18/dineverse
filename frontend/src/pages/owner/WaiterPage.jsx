@@ -12,6 +12,8 @@ import { TableStatusBadge, TableConfirmButton } from '../../components/TableConf
 import ServiceRequestsPanel from '../../components/ServiceRequestsPanel';
 import { tableName } from '../../utils/tableName';
 import OrderPad from '../../components/OrderPad';
+import { printFullKot } from '../../utils/printKot';
+import { offlineKot } from '../../utils/offlineBilling';
 
 const ACTIVE_STATUSES = ['pending', 'confirmed', 'preparing', 'ready'];
 const OVERDUE_MS = 25 * 60 * 1000;
@@ -44,6 +46,17 @@ export default function WaiterPage() {
   // Order pad: null | { addTo?: order } — the waiter takes an order at the table
   const [pad, setPad] = useState(null);
   const placedAt = useRef(0);
+  // An order kept offline reached the server: show the server's copy instead
+  useEffect(() => {
+    const onSynced = (e) => {
+      const { order, localId } = e.detail || {};
+      if (!localId || !order?.id) return;
+      placedAt.current = Date.now();
+      setOrders((prev) => [...prev.filter((o) => o.id !== localId && o.id !== order.id), order]);
+    };
+    window.addEventListener('dv:offline-synced', onSynced);
+    return () => window.removeEventListener('dv:offline-synced', onSynced);
+  }, []);
   const now = useTimer();
 
   const latest = useLatestRequest();
@@ -440,9 +453,15 @@ export default function WaiterPage() {
           floor
           addTo={pad.addTo || null}
           onClose={() => setPad(null)}
-          onPlaced={(order) => {
+          onPlaced={(order, { offline } = {}) => {
             setPad(null);
             placedAt.current = Date.now();
+            // No internet: the kitchen screen can't see it yet — print / share the KOT
+            if (offline) {
+              printFullKot(offlineKot(order), cafe?.name, order);
+              setOrders((prev) => [...prev, order]);
+              return;
+            }
             if (pad.addTo) return; // the kitchen gets a new KOT; this card already shows the table
             if (order && ACTIVE_STATUSES.includes(order.status))
               setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev : [order, ...prev]));
