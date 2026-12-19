@@ -339,6 +339,9 @@ export const deleteExpense = (id) => api.delete(`/expenses/${id}`);
 // ─── Analytics (Owner) ────────────────────────────────────────
 export const getAnalytics    = (params) => api.get('/analytics', { params });
 export const exportOrdersCSV = (params) => api.get('/analytics/export', { params, responseType: 'blob' });
+export const getGstReport    = (params) => api.get('/reports/gst', { params });
+export const exportGstCsv    = (params) => api.get('/reports/gst/invoices.csv', { params, responseType: 'blob' });
+export const exportTallyXml  = (body) => api.post('/reports/gst/tally', body, { responseType: 'blob' });
 
 // ─── Stock / Inventory (Owner) ────────────────────────────────
 export const updateStock   = (id, data) => api.patch(`/menu/items/${id}/stock`, data);

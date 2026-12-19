@@ -35,6 +35,7 @@ const MenuManagementPage = ownerPage(() => import('../pages/owner/MenuManagement
 const MenuDesignPage     = ownerPage(() => import('../pages/owner/MenuDesignPage'));
 const OrdersPage         = ownerPage(() => import('../pages/owner/OrdersPage'));
 const AnalyticsPage      = ownerPage(() => import('../pages/owner/AnalyticsPage'));
+const GstReportPage      = ownerPage(() => import('../pages/owner/GstReportPage'));
 const BillingPage        = ownerPage(() => import('../pages/owner/BillingPage'));
 const HelpCenterPage     = ownerPage(() => import('../pages/owner/HelpCenterPage'));
 const TablesPage         = ownerPage(() => import('../pages/owner/TablesPage'));
@@ -179,6 +180,7 @@ export default function BusinessApp() {
           <Route path="menu-design"  element={<MenuDesignPage />} />
           <Route path="orders"       element={<OrdersPage />} />
           <Route path="analytics"    element={<AnalyticsPage />} />
+          <Route path="gst"          element={<GstReportPage />} />
           <Route path="billing"      element={<BillingPage />} />
           <Route path="help"         element={<HelpCenterPage />} />
           <Route path="tables"       element={<TablesPage />} />

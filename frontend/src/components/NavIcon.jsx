@@ -78,6 +78,17 @@ export default function NavIcon({ name, className = 'w-[18px] h-[18px] flex-shri
         </svg>
       );
 
+    case 'gst':
+      return (
+        <svg {...p}>
+          <path d="M6 2h9l4 4v16H6z" />
+          <path d="M15 2v4h4" />
+          <line x1="9.5" y1="17" x2="15.5" y2="11" />
+          <circle cx="10" cy="11.5" r="1" />
+          <circle cx="15" cy="16.5" r="1" />
+        </svg>
+      );
+
     case 'analytics':
       return (
         <svg {...p}>
