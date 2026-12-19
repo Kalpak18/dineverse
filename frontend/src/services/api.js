@@ -179,6 +179,8 @@ export const adminGetCafes = (params) => adminApi.get('/admin/cafes', { params }
 export const adminUpdateCafe = (id, data) => adminApi.patch(`/admin/cafes/${id}`, data);
 export const adminGetRevenue = (params) => adminApi.get('/admin/revenue', { params });
 export const adminGetTickets = (params) => adminApi.get('/admin/tickets', { params });
+export const adminGetRiders = (params) => adminApi.get('/admin/riders', { params });
+export const adminReviewRider = (id, data) => adminApi.patch(`/admin/riders/${id}/review`, data);
 export const adminReplyTicket = (id, data) => adminApi.patch(`/admin/tickets/${id}`, data);
 export const adminGetAnalytics    = () => adminApi.get('/admin/analytics');
 export const adminGetCafeStats    = (id) => adminApi.get(`/admin/cafes/${id}/stats`);
@@ -479,8 +481,8 @@ export const riderVerifyOtp   = (email, otp)   => riderApi.post('/rider/auth/ver
 export const riderGetMe       = ()             => riderApi.get('/rider/auth/me');
 export const riderGetJobs     = ()             => riderApi.get('/rider/jobs');
 export const riderGetJob      = (id)           => riderApi.get(`/rider/jobs/${id}`);
-export const riderUpdateJob   = (id, status, failure_reason) =>
-  riderApi.patch(`/rider/jobs/${id}/status`, { status, ...(failure_reason && { failure_reason }) });
+export const riderUpdateJob   = (id, status, failure_reason, extra = {}) =>
+  riderApi.patch(`/rider/jobs/${id}/status`, { status, ...(failure_reason && { failure_reason }), ...extra });
 export const riderPingLocation = (lat, lng)    => riderApi.patch('/rider/location', { lat, lng });
 
 // Self-registration

@@ -26,11 +26,22 @@ export default function OtpInput({ value = '', onChange, onComplete, length = 6,
   };
 
   const handleChange = (i, e) => {
-    const char = e.target.value.replace(/\D/g, '').slice(-1);
+    const typed = e.target.value.replace(/\D/g, '');
+    // Phone autofill / some keyboards put the whole code into one box:
+    // spread it across the boxes from here on
+    if (typed.length > 1) {
+      const fresh = typed.length >= length ? typed.slice(0, length) : typed.replace(digits[i], '') || typed;
+      const start = typed.length >= length ? 0 : i;
+      const next = [...digits];
+      fresh.split('').forEach((d, k) => { if (start + k < length) next[start + k] = d; });
+      emit(next);
+      inputs.current[Math.min(start + fresh.length, length - 1)]?.focus();
+      return;
+    }
     const next = [...digits];
-    next[i] = char;
+    next[i] = typed;
     emit(next);
-    if (char && i < length - 1) {
+    if (typed && i < length - 1) {
       inputs.current[i + 1]?.focus();
     }
   };
@@ -59,14 +70,15 @@ export default function OtpInput({ value = '', onChange, onComplete, length = 6,
   };
 
   return (
-    <div className="flex gap-2 justify-center" onPaste={handlePaste}>
+    <div className="flex gap-2 justify-center">
       {Array.from({ length }).map((_, i) => (
         <input
           key={i}
           ref={(el) => (inputs.current[i] = el)}
           type="text"
           inputMode="numeric"
-          maxLength={1}
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          aria-label={`Digit ${i + 1}`}
           value={digits[i]}
           onChange={(e) => handleChange(i, e)}
           onKeyDown={(e) => handleKeyDown(i, e)}

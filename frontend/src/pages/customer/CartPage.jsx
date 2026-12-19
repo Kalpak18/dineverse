@@ -136,6 +136,31 @@ export default function CartPage() {
   // Until quoted, show the base fee; the per-km part depends on distance
   const deliveryFee = deliveryQuote ? deliveryQuote.delivery_fee : deliveryFeeBase;
 
+  // Price the delivery as soon as the address is typed (after a short
+  // pause), so the fee on screen is the real one before Place Order
+  const addrKey = [deliveryForm.delivery_address, deliveryForm.delivery_address2, deliveryForm.delivery_city, deliveryForm.delivery_zipcode]
+    .map((x) => String(x || '').trim()).join('|');
+  useEffect(() => {
+    if (!isDelivery || deliveryQuote?.source === 'gps') return undefined;
+    if (String(deliveryForm.delivery_address || '').trim().length < 6) return undefined;
+    let stale = false;
+    const t = setTimeout(async () => {
+      try {
+        setQuoting(true);
+        const { data } = await getDeliveryQuote(slug, {
+          delivery_address:  deliveryForm.delivery_address.trim(),
+          delivery_address2: deliveryForm.delivery_address2.trim() || undefined,
+          delivery_city:     deliveryForm.delivery_city.trim() || undefined,
+          delivery_zipcode:  deliveryForm.delivery_zipcode.trim() || undefined,
+        });
+        if (!stale) setDeliveryQuote({ ...data, source: 'address' });
+      } catch { /* shown when they tap Place Order */ }
+      finally { if (!stale) setQuoting(false); }
+    }, 1200);
+    return () => { stale = true; clearTimeout(t); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addrKey, isDelivery, slug]);
+
   const TIP_OPTIONS = [0, 10, 20, 50];
   const [cafeOpen, setCafeOpen] = useState(session?.is_open !== false);
 
@@ -781,7 +806,7 @@ export default function CartPage() {
           className="mx-4 mt-4 w-[calc(100%-2rem)] text-left rounded-xl border border-green-200 bg-green-50 p-3.5 flex items-center gap-3">
           <span className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><Gift className="w-5 h-5" /></span>
           <span className="flex-1 min-w-0">
-            <span className="block font-bold text-green-800 text-sm">{c(growthCfg.ladder.first_amount)} off your first order</span>
+            <span className="block font-bold text-green-800 text-sm">{c(growthCfg.ladder.first_amount)} off your first order{growthCfg.ladder.first_min > 0 && ` of ${c(growthCfg.ladder.first_min)} or more`}</span>
             <span className="block text-xs text-green-700 mt-0.5">
               Then {c(growthCfg.ladder.unlock_amount)} off your 3rd visit and every {growthCfg.ladder.stamp_every}th visit after. Taken off your bill. Free account.
             </span>
@@ -1420,13 +1445,15 @@ export default function CartPage() {
                 </p>
               </div>
 
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
-                <p className="text-xs font-semibold text-amber-800">Ordering more later?</p>
-                <p className="text-xs text-amber-700 leading-relaxed">
-                  You can place another order anytime — it'll reach the kitchen separately and
-                  be included in your table's final bill.
-                </p>
-              </div>
+              {session.order_type === 'dine-in' && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
+                  <p className="text-xs font-semibold text-amber-800">Ordering more later?</p>
+                  <p className="text-xs text-amber-700 leading-relaxed">
+                    You can place another order anytime. It reaches the kitchen separately and
+                    is added to your table's final bill.
+                  </p>
+                </div>
+              )}
 
               {session.cafe_name && (
                 <div className="flex items-center justify-center gap-2 bg-green-50 border border-green-200 rounded-xl px-4 py-2.5">
@@ -1465,6 +1492,12 @@ export default function CartPage() {
                   <div className="flex justify-between text-xs text-gray-400">
                     <span>Delivery fee</span>
                     <span>{c(deliveryFee)}</span>
+                  </div>
+                )}
+                {platformFee > 0 && (
+                  <div className="flex justify-between text-xs text-gray-400" data-testid="confirm-app-fee">
+                    <span>App fee (DineVerse)</span>
+                    <span>{c(platformFee)}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-gray-900 pt-1 border-t border-gray-200">

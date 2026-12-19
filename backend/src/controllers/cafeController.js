@@ -181,7 +181,7 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
 
   // The DineVerse reward on every card while the pool is open
   const s = await growth.settings();
-  const offer = (await growth.offersOn(db, s)) && s.ladder.enabled ? { first_amount: s.ladder.first_amount } : null;
+  const offer = (await growth.offersOn(db, s)) && s.ladder.enabled ? { first_amount: s.ladder.first_amount, first_min: s.ladder.first_min } : null;
   ok(res, { cafes, offer });
 });
 

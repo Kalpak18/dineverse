@@ -116,6 +116,7 @@ exports.verifyOtp = asyncHandler(async (req, res) => {
       cafe_id:   rider.cafe_id,
       cafe_name: rider.cafe_name,
       cafe_slug: rider.cafe_slug,
+      registration_status: rider.registration_status,
     },
   }, 'Logged in');
 });
@@ -123,7 +124,7 @@ exports.verifyOtp = asyncHandler(async (req, res) => {
 // ─── GET /api/rider/auth/me ───────────────────────────────────
 exports.getMe = asyncHandler(async (req, res) => {
   const r = await db.query(
-    `SELECT cr.id, cr.name, cr.phone, cr.email, cr.cafe_id,
+    `SELECT cr.id, cr.name, cr.phone, cr.email, cr.cafe_id, cr.registration_status,
             c.name AS cafe_name, c.slug AS cafe_slug, c.delivery_enabled
      FROM cafe_riders cr
      LEFT JOIN cafes c ON c.id = cr.cafe_id  -- self-registered riders have no café

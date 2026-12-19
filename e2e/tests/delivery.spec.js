@@ -45,6 +45,9 @@ test.describe('customer delivery', () => {
     await expect(page.getByText('₹24.00').first()).toBeVisible();
 
     await page.getByRole('button', { name: /^Place Order/ }).click();
+    // The confirm sheet: no "table" wording on a delivery, and the app fee is listed
+    await expect(page.getByText("your table's final bill")).toHaveCount(0);
+    await expect(page.getByTestId('confirm-app-fee')).toBeVisible();
     await page.getByRole('button', { name: 'Yes, Place Order' }).click();
     await page.waitForURL(/\/confirmation/);
     await expect(page.getByText('Deliver to')).toBeVisible();
@@ -60,6 +63,9 @@ test.describe('customer delivery', () => {
     await advance(ks.token, o.id, 'ready');
     await page.reload();
     await expect(page.getByText('Packed · rider coming')).toBeVisible();
+    // The code the rider needs to finish the delivery
+    const [{ delivery_code: code }] = await q('SELECT delivery_code FROM orders WHERE id = $1', [o.id]);
+    await expect(page.getByTestId('delivery-code')).toContainText(code);
     await expect(page.getByRole('link', { name: /Call/ })).toHaveAttribute('href', /tel:/);
     await expect(page.getByText(/to the rider on delivery/)).toBeVisible();
 

@@ -8,7 +8,7 @@ import {
 } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { getApiError } from '../../utils/apiError';
-import { fmtCurrency } from '../../utils/formatters';
+import { fmtCurrency, fmtToken } from '../../utils/formatters';
 import DeliveryMap from '../../components/DeliveryMap';
 import { playNotificationSound } from '../../hooks/useSocketIO';
 import { ClipboardList, Package, CheckCircle2, XCircle, Check, ChefHat, Navigation, Phone, Home, StickyNote, Banknote, AlertTriangle, Search, ShoppingBag, Wallet, User, MapPin, Motorbike } from 'lucide-react';
@@ -51,7 +51,10 @@ export default function RiderJobsPage() {
   const [failModal, setFailModal] = useState(null);
   const [failReason, setFailReason] = useState('Customer unreachable');
   const [togglingOnline, setTogglingOnline] = useState(false);
-  const [cashFor, setCashFor] = useState(null); // COD job waiting for "cash collected"
+  // "Mark Delivered": the customer's 4-digit code, and how they paid if money is due
+  const [deliverFor, setDeliverFor] = useState(null);
+  const [code, setCode] = useState('');
+  const [payMode, setPayMode] = useState(null);
   // Café riders get jobs from their café; online / nearby is for independent riders
   const independent = !rider?.cafe_id;
   const knownIds = useRef(null);
@@ -75,7 +78,7 @@ export default function RiderJobsPage() {
         if (fresh.length) {
           playNotificationSound();
           navigator.vibrate?.([250, 100, 250]);
-          toast(fresh.length > 1 ? `${fresh.length} new deliveries` : `New delivery — Order #${fresh[0].order_number}`,
+          toast(fresh.length > 1 ? `${fresh.length} new deliveries` : `New delivery: order ${fmtToken(fresh[0].order_number, 'delivery')}`,
             { id: 'rider-new-job', duration: 5000 });
         }
       }
@@ -172,15 +175,16 @@ export default function RiderJobsPage() {
     parseFloat(job.amount_paid || 0) < parseFloat(job.final_amount || 0) - 0.004;
   const kitchenReady = (job) => ['ready', 'served', 'paid'].includes(job.order_status);
 
-  const advance = async (job, { cashOk = false } = {}) => {
+  const advance = async (job, { confirmed = false } = {}) => {
     const target = NEXT_STATUS[job.delivery_status];
     if (!target) return;
-    // Cash on delivery: confirm the money is in hand before closing the order
-    if (target.next === 'delivered' && owesCash(job) && !cashOk) { setCashFor(job); return; }
+    // Delivered needs the customer's code (and, if money is due, how they paid)
+    if (target.next === 'delivered' && !confirmed) { setDeliverFor(job); setCode(''); setPayMode(null); return; }
     setUpdating(job.id);
     try {
-      await riderUpdateJob(job.id, target.next);
-      setCashFor(null);
+      await riderUpdateJob(job.id, target.next, undefined,
+        target.next === 'delivered' ? { delivery_code: code.trim(), ...(owesCash(job) && payMode && { payment_mode: payMode }) } : {});
+      setDeliverFor(null);
       toast.success({ picked_up: 'Picked up', out_for_delivery: 'On the way', delivered: 'Delivered — thank you!' }[target.next]);
       loadJobs();
     } catch (err) { toast.error(getApiError(err)); }
@@ -204,7 +208,7 @@ export default function RiderJobsPage() {
     setAccepting(order.id);
     try {
       await riderAcceptNearbyOrder(order.id);
-      toast.success(`Accepted order #${order.order_number} from ${order.cafe_name}`);
+      toast.success(`Accepted order ${fmtToken(order.order_number, 'delivery')} from ${order.cafe_name}`);
       setNearby((prev) => prev.filter((o) => o.id !== order.id));
       setTab('active');
       loadJobs();
@@ -237,7 +241,7 @@ export default function RiderJobsPage() {
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
               {/* Online toggle */}
-              {independent && <button onClick={handleToggleOnline} disabled={togglingOnline}
+              {independent && <button onClick={handleToggleOnline} disabled={togglingOnline || (profile?.registration_status && profile.registration_status !== 'active')}
                 className={`min-h-[40px] px-3 rounded-xl text-xs font-bold transition-colors disabled:opacity-60 ${
                   profile?.is_online ? 'bg-gray-200 text-gray-700' : 'bg-green-500 text-white'
                 }`}>
@@ -275,6 +279,22 @@ export default function RiderJobsPage() {
           </div>
         </div>
       </header>
+
+      {/* ── Waiting for the ID check ── */}
+      {independent && profile && profile.registration_status && profile.registration_status !== 'active' && (
+        <div className="max-w-lg mx-auto px-4 pt-3">
+          <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 flex items-start gap-3" data-testid="rider-pending">
+            <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-amber-900">
+              {profile.registration_status === 'suspended' ? (
+                <><p className="font-bold">Your account is paused</p><p>Contact DineVerse support to start taking orders again.</p></>
+              ) : (
+                <><p className="font-bold">We are checking your ID</p><p>You can go online and take orders once DineVerse approves your account, usually within a day.</p></>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── GPS banner ── */}
       {tab === 'active' && (
@@ -334,7 +354,7 @@ export default function RiderJobsPage() {
                     {/* Header */}
                     <div className="px-4 py-3 flex items-center justify-between border-b border-gray-100">
                       <div>
-                        <p className="font-black text-gray-900">Order #{job.order_number}</p>
+                        <p className="font-black text-gray-900">Order {fmtToken(job.order_number, 'delivery')}</p>
                         <p className="text-xs text-gray-400">{new Date(job.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
                       </div>
                       <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-bold ${badge.color}`}><BadgeIcon className="w-3.5 h-3.5" />{badge.label}</span>
@@ -419,7 +439,7 @@ export default function RiderJobsPage() {
                         <span className="text-sm font-black text-gray-900">{fmt(job.final_amount)}</span>
                       </div>
                       {owesCash(job) && (
-                        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-2 py-1 font-bold mt-2 flex items-center gap-1.5"><Banknote className="w-4 h-4 flex-shrink-0" />Collect cash: {fmt(job.final_amount)}</p>
+                        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-2 py-1 font-bold mt-2 flex items-center gap-1.5"><Banknote className="w-4 h-4 flex-shrink-0" />Collect payment (cash or UPI): {fmt(job.final_amount)}</p>
                       )}
                     </div>
 
@@ -503,14 +523,14 @@ export default function RiderJobsPage() {
                   </div>
 
                   <div className="px-4 py-3 space-y-2 border-b border-gray-100">
-                    {/* Customer */}
+                    {/* Area only: the customer's name and address show after accepting */}
                     <div>
                       <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Deliver to</p>
-                      <p className="text-sm font-semibold text-gray-800">{order.customer_name}</p>
-                      {order.delivery_address && <p className="text-xs text-gray-500">{order.delivery_address}{order.delivery_city ? `, ${order.delivery_city}` : ''}</p>}
-                      {order.delivery_instructions && (
-                        <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-2 py-1 mt-1 flex items-start gap-1.5"><StickyNote className="w-3.5 h-3.5 flex-shrink-0 mt-px" />{order.delivery_instructions}</p>
-                      )}
+                      <p className="text-sm font-semibold text-gray-800">
+                        {[order.delivery_city, order.delivery_zipcode].filter(Boolean).join(' ') || 'Nearby'}
+                        {order.trip_km != null && <span className="text-gray-500 font-normal"> · {order.trip_km} km from the café</span>}
+                      </p>
+                      <p className="text-xs text-gray-400">Name and address show once you accept.</p>
                     </div>
 
                     {/* Order info row */}
@@ -526,8 +546,8 @@ export default function RiderJobsPage() {
                           <Motorbike className="w-3.5 h-3.5" /><span>+{fmt(order.delivery_fee)}</span>
                         </div>
                       )}
-                      {order.payment_mode === 'cash' && (
-                        <span className="text-xs text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-full">COD</span>
+                      {!order.payment_verified && order.payment_mode !== 'online' && (
+                        <span className="text-xs text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-full">Pay on delivery</span>
                       )}
                     </div>
                   </div>
@@ -561,7 +581,7 @@ export default function RiderJobsPage() {
           <div className="w-full max-w-lg mx-auto bg-white rounded-t-3xl p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4" />
             <h3 className="font-bold text-gray-900 mb-0.5">Mark delivery failed</h3>
-            <p className="text-xs text-gray-500 mb-4">Order #{failModal.order_number} · {failModal.customer_name}</p>
+            <p className="text-xs text-gray-500 mb-4">Order {fmtToken(failModal.order_number, 'delivery')} · {failModal.customer_name}</p>
             <label className="block text-xs font-bold text-gray-600 mb-1.5 uppercase tracking-wide">Reason</label>
             <input type="text" value={failReason} onChange={(e) => setFailReason(e.target.value)}
               className="w-full border border-gray-200 rounded-xl px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-300 mb-4"
@@ -585,25 +605,46 @@ export default function RiderJobsPage() {
         </div>
       )}
 
-      {/* ── Cash on delivery: confirm before closing ── */}
-      {cashFor && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end" onClick={() => setCashFor(null)}>
-          <div role="dialog" aria-modal="true" aria-label="Collect cash" className="w-full max-w-lg mx-auto bg-white rounded-t-3xl p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4" />
-            <p className="text-sm text-gray-500">Order #{cashFor.order_number} · {cashFor.customer_name}</p>
-            <p className="text-lg font-bold text-gray-900 mt-1">Collect cash from the customer</p>
-            <p className="text-4xl font-black text-gray-900 my-3">{fmt(cashFor.final_amount)}</p>
-            <p className="text-xs text-gray-500 mb-4">Hand this cash in at the café. It is recorded as paid in cash when you confirm.</p>
-            <div className="flex gap-2">
-              <button onClick={() => setCashFor(null)} className="flex-1 min-h-[52px] rounded-2xl border border-gray-200 text-gray-700 font-semibold">Not yet</button>
-              <button onClick={() => advance(cashFor, { cashOk: true })} disabled={updating === cashFor.id}
-                className="flex-[2] min-h-[52px] rounded-2xl bg-green-600 text-white font-bold disabled:opacity-60">
-                {updating === cashFor.id ? 'Saving…' : 'Cash collected — Delivered'}
-              </button>
+      {/* ── Mark delivered: customer's code + how they paid ── */}
+      {deliverFor && (() => {
+        const due = owesCash(deliverFor);
+        const ready = /^\d{4}$/.test(code.trim()) && (!due || payMode);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-end" onClick={() => setDeliverFor(null)}>
+            <div role="dialog" aria-modal="true" aria-label="Mark delivered" className="w-full max-w-lg mx-auto bg-white rounded-t-3xl p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4" />
+              <p className="text-sm text-gray-500">Order {fmtToken(deliverFor.order_number, 'delivery')} · {deliverFor.customer_name}</p>
+              <label htmlFor="delivery-code" className="block text-lg font-bold text-gray-900 mt-1">Delivery code</label>
+              <p className="text-xs text-gray-500 mb-2">Ask the customer for the 4-digit code on their order screen.</p>
+              <input id="delivery-code" inputMode="numeric" autoComplete="one-time-code" maxLength={4} autoFocus
+                value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                className="w-full text-center text-3xl font-black tracking-[0.5em] border-2 border-gray-200 rounded-2xl py-3 focus:outline-none focus:border-orange-500" />
+              {due && (
+                <div className="mt-4">
+                  <p className="text-sm font-bold text-gray-900">Collect {fmt(deliverFor.final_amount)}. How did they pay?</p>
+                  <div className="grid grid-cols-2 gap-2 mt-2" role="group" aria-label="How did they pay?">
+                    {[['cash', 'Cash', Banknote], ['upi', 'UPI', Wallet]].map(([v, label, Icon]) => (
+                      <button key={v} type="button" onClick={() => setPayMode(v)} aria-pressed={payMode === v}
+                        className={`min-h-[52px] rounded-2xl border-2 font-bold inline-flex items-center justify-center gap-2 ${payMode === v ? 'border-green-600 bg-green-50 text-green-800' : 'border-gray-200 text-gray-700'}`}>
+                        <Icon className="w-5 h-5" />{label}
+                      </button>
+                    ))}
+                  </div>
+                  {payMode === 'cash' && <p className="text-xs text-gray-500 mt-2">Hand the cash in at the café.</p>}
+                  {payMode === 'upi' && <p className="text-xs text-gray-500 mt-2">Check the payment reached the café's UPI before you leave.</p>}
+                </div>
+              )}
+              <div className="flex gap-2 mt-5">
+                <button onClick={() => setDeliverFor(null)} className="flex-1 min-h-[52px] rounded-2xl border border-gray-200 text-gray-700 font-semibold">Not yet</button>
+                <button onClick={() => advance(deliverFor, { confirmed: true })} disabled={!ready || updating === deliverFor.id}
+                  className="flex-[2] min-h-[52px] rounded-2xl bg-green-600 text-white font-bold disabled:opacity-50">
+                  {updating === deliverFor.id ? 'Saving…' : 'Delivered'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Bottom nav */}
       <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 safe-area-bottom z-10">

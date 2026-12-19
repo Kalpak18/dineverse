@@ -707,7 +707,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
                    tax_amount, tax_rate, notes, created_at,
                    delivery_address, delivery_phone, delivery_fee, delivery_status,
                    reservation_id, platform_fee, platform_fee_rate,
-                   platform_offer_id, platform_discount_amount`,
+                   platform_offer_id, platform_discount_amount, delivery_code`,
         [cafeId, customer_name, customer_phone || null, tableNum, order_type,
          trueTotal, discountAmount, tip, trueFinal,
          taxAmount, rate,
@@ -1746,7 +1746,7 @@ exports.getOrderStatus = asyncHandler(async (req, res) => {
               o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online,
             o.delivery_status, o.delivery_address, o.delivery_lat, o.delivery_lng,
             o.driver_name, o.driver_phone, o.driver_lat, o.driver_lng,
-            o.driver_updated_at, o.delivered_at, o.delivery_failed_reason,
+            o.driver_updated_at, o.delivered_at, o.delivery_failed_reason, o.delivery_code,
             o.customer_token, o.refund_status, o.table_verified, o.payment_verified, o.amount_paid,
             c.latitude AS cafe_lat, c.longitude AS cafe_lng, c.name AS cafe_name
      FROM orders o

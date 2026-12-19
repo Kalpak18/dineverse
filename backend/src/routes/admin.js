@@ -29,6 +29,12 @@ router.get('/public-settings/:key', getPublicSetting);
 router.get('/me',              requireAdmin, getMe);
 router.get('/dashboard',       requireAdmin, getDashboard);
 router.get('/cafes',           requireAdmin, getCafes);
+
+// Riders who signed up themselves: ID check before they take orders
+const adminRiders = require('../controllers/adminRidersController');
+router.get  ('/riders',            requireAdmin, adminRiders.listRiders);
+router.patch('/riders/:id/review', requireAdmin, adminRiders.reviewRider);
+
 router.patch('/cafes/:id',     requireAdmin, updateCafe);
 router.get('/cafes/:id/stats',  requireAdmin, getCafeStats);
 router.post('/cafes/:id/notify', requireAdmin, notifyCafe);

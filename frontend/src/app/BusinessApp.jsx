@@ -64,6 +64,7 @@ const AdminDashboardPage      = lazy(() => import('../pages/admin/AdminDashboard
 const AdminCafesPage          = lazy(() => import('../pages/admin/AdminCafesPage'));
 const AdminRevenuePage        = lazy(() => import('../pages/admin/AdminRevenuePage'));
 const AdminTicketsPage        = lazy(() => import('../pages/admin/AdminTicketsPage'));
+const AdminRidersPage         = lazy(() => import('../pages/admin/AdminRidersPage'));
 const AdminAnalyticsPage      = lazy(() => import('../pages/admin/AdminAnalyticsPage'));
 const AdminSettingsPage       = lazy(() => import('../pages/admin/AdminSettingsPage'));
 const AdminOffersPage         = lazy(() => import('../pages/admin/AdminOffersPage'));
@@ -211,6 +212,7 @@ export default function BusinessApp() {
           <Route path="cafes"       element={<AdminCafesPage />} />
           <Route path="revenue"     element={<AdminRevenuePage />} />
           <Route path="tickets"     element={<AdminTicketsPage />} />
+          <Route path="riders"      element={<AdminRidersPage />} />
           <Route path="analytics"   element={<AdminAnalyticsPage />} />
           <Route path="offers"      element={<AdminOffersPage />} />
           <Route path="accessories" element={<AdminAccessoriesPage />} />

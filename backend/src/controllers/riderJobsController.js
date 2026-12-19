@@ -84,21 +84,24 @@ exports.getJob = asyncHandler(async (req, res) => {
   );
   if (!result.rows.length) return fail(res, 'Job not found', 404);
   // o.* — drop secrets that would let the rider act as the customer
-  const { customer_token, ...job } = result.rows[0];
+  // …and the delivery code, which only the customer has
+  const { customer_token, delivery_code, delivery_token, ...job } = result.rows[0];
   ok(res, { job });
 });
 
 // ─── PATCH /api/rider/jobs/:id/status ─────────────────────────
 exports.updateJobStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { status, failure_reason } = req.body;
+  const { status, failure_reason, delivery_code: code, payment_mode: payMode } = req.body;
 
   if (!Object.keys(TRANSITIONS).includes(status)) {
     return fail(res, 'Invalid delivery status', 400);
   }
 
   const cur = await db.query(
-    `SELECT id, delivery_status, cafe_id, status, payment_verified,
+    `SELECT id, delivery_status, cafe_id, status, payment_verified, delivery_code,
+            COALESCE(delivery_fee, 0) AS delivery_fee, COALESCE(tip_amount, 0) AS tip_amount,
+            (SELECT name FROM cafes WHERE id = orders.cafe_id) AS cafe_name,
             amount_paid >= COALESCE(final_amount, total_amount) - 0.004 AS paid_in_full,
             COALESCE(final_amount, total_amount) AS due
        FROM orders
@@ -118,6 +121,15 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
   // Food leaves the café only once the kitchen has finished it
   if (status === 'picked_up' && !['ready', 'served', 'paid'].includes(o.status)) {
     return fail(res, 'The kitchen is still preparing this order — pick it up when it is ready', 409);
+  }
+
+  // Delivered only with the customer's code: proof the food reached them
+  if (status === 'delivered' && o.delivery_code && String(code || '').trim() !== o.delivery_code) {
+    return fail(res, code ? 'That code is wrong. Ask the customer for the 4-digit code on their order screen.'
+      : 'Ask the customer for the 4-digit delivery code on their order screen', 400);
+  }
+  if (status === 'delivered' && payMode != null && !['cash', 'upi'].includes(payMode)) {
+    return fail(res, 'payment_mode must be cash or upi', 400);
   }
 
   // Stamp delivered_at when terminal
@@ -140,7 +152,8 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
   if (status === 'delivered') {
     const prepaid = o.payment_verified || o.paid_in_full;
     if (!prepaid) {
-      const r = await applyPayment({ io: req.io, id, cafeId: o.cafe_id, mode: 'cash', actorType: 'rider', actorId: req.riderId, note: 'collected on delivery' });
+      const mode = payMode === 'upi' ? 'upi' : 'cash';
+      const r = await applyPayment({ io: req.io, id, cafeId: o.cafe_id, mode, actorType: 'rider', actorId: req.riderId, note: `collected on delivery (${mode})` });
       if (r.error && r.status !== 409) logger.warn('Delivery %s: payment not recorded: %s', id, r.error);
     } else if (['ready', 'served'].includes(o.status)) {
       await db.query(`UPDATE orders SET status = 'paid', updated_at = NOW() WHERE id = $1 AND status IN ('ready', 'served')`, [id]);
@@ -149,6 +162,9 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
       req.io?.to(`cafe:${o.cafe_id}`).emit('order_updated', { id, status: 'paid' });
     }
   }
+
+  // The rider earns the delivery fee and any tip on this order
+  if (status === 'delivered') await recordEarning(req.riderId, id, o);
 
   // Broadcast to customer + cafe rooms
   const cafeId = cur.rows[0].cafe_id;
@@ -159,6 +175,26 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
   logger.info('Rider %s advanced order %s: %s → %s', req.riderId, id, currentStatus, status);
   ok(res, { delivery_status: status });
 });
+
+async function recordEarning(riderId, orderId, o) {
+  const fee = Number(o.delivery_fee) || 0;
+  const tip = Number(o.tip_amount) || 0;
+  const { rowCount } = await db.query(
+    `INSERT INTO rider_earnings (rider_id, order_id, cafe_id, cafe_name, delivery_fee, tip_amount, total_earned)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (rider_id, order_id) DO NOTHING`,
+    [riderId, orderId, o.cafe_id, o.cafe_name, fee, tip, fee + tip]);
+  if (!rowCount) return; // already counted
+  await db.query(
+    `UPDATE cafe_riders SET
+       total_deliveries = total_deliveries + 1,
+       total_earnings   = total_earnings + $2,
+       today_deliveries = CASE WHEN earnings_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date THEN today_deliveries + 1 ELSE 1 END,
+       today_earnings   = CASE WHEN earnings_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date THEN today_earnings + $2 ELSE $2 END,
+       earnings_date    = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+     WHERE id = $1`,
+    [riderId, fee + tip]);
+}
 
 // ─── PATCH /api/rider/location ────────────────────────────────
 // Single GPS endpoint that updates all of rider's active orders at once.

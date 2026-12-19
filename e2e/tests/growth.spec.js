@@ -26,6 +26,7 @@ test('reward ladder on a dine-in order: ₹15 off visit 1, then progress', async
   // The entry screen advertises it to guests
   await page.goto(`/cafe/${c.slug}`);
   await expect(page.getByText('₹15.00 off your first order')).toBeVisible();
+  await expect(page.getByText(/of ₹199\.00 or more/).first()).toBeVisible();   // the minimum is said up front
 
   await toCart(page, c, 'Chicken Biryani', 'Neha');
   await expect(page.getByText('₹15.00 off your first order')).toBeVisible();

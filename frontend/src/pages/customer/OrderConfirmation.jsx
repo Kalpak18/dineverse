@@ -864,6 +864,15 @@ export default function OrderConfirmation() {
               {/* Delivery status bar — only for delivery orders */}
               {order.order_type === 'delivery' && (
                 <>
+                  {order.delivery_code && !['delivered', 'failed'].includes(order.delivery_status) && order.status !== 'cancelled' && (
+                    <div className="mb-3 rounded-2xl border-2 border-dashed border-gray-300 px-4 py-3 flex items-center justify-between gap-3" data-testid="delivery-code">
+                      <div className="text-sm text-gray-700">
+                        <p className="font-semibold text-gray-900">Delivery code</p>
+                        <p className="text-xs text-gray-500">Tell this to the rider when your food arrives.</p>
+                      </div>
+                      <p className="text-3xl font-black tracking-[0.3em] text-gray-900 tabular-nums">{order.delivery_code}</p>
+                    </div>
+                  )}
                   <DeliveryStatusBar
                     deliveryStatus={order.delivery_status}
                     driverName={order.driver_name}

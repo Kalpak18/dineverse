@@ -43,7 +43,8 @@ test('rider: job arrives quickly, waits for the kitchen, cash on delivery closes
 
   const o = await order('Priya');
   await api('POST', `/delivery/orders/${o.id}/assign`, { token: owner.token, body: { rider_id: riderId } });
-  await expect(page.getByText(/New delivery — Order #/)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/New delivery: order D \d+/)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/Order D \d+/).first()).toBeVisible();      // same token style as the café and customer
 
   // Food not ready yet: can't pick up (screen and server agree)
   await expect(page.getByText('Kitchen is still preparing — wait at the café')).toBeVisible();
@@ -66,9 +67,17 @@ test('rider: job arrives quickly, waits for the kitchen, cash on delivery closes
   await expect(page.getByText('On the way').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Mark Delivered' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Collect cash' });
+  const sheet = page.getByRole('dialog', { name: 'Mark delivered' });
   await expect(sheet).toContainText(`₹${Number(o.final_amount).toFixed(2)}`);
-  await sheet.getByRole('button', { name: 'Cash collected — Delivered' }).click();
+  const [{ delivery_code: code }] = await q('SELECT delivery_code FROM orders WHERE id = $1', [o.id]);
+  const done = sheet.getByRole('button', { name: 'Delivered' });
+  await expect(done).toBeDisabled();                            // needs the code and how they paid
+  await sheet.getByLabel('Delivery code').fill(code === '0000' ? '1111' : '0000');
+  await sheet.getByRole('button', { name: 'Cash' }).click();
+  await done.click();
+  await expect(page.getByText(/That code is wrong/)).toBeVisible();
+  await sheet.getByLabel('Delivery code').fill(code);
+  await done.click();
   await expect(page.getByText('No active deliveries')).toBeVisible();
 
   const [row] = await q('SELECT status, delivery_status, payment_mode, amount_paid::float, final_amount::float FROM orders WHERE id = $1', [o.id]);

@@ -400,6 +400,11 @@ if (process.env.SENTRY_DSN) {
 
 // Global error handler — catches anything forwarded via next(err)
 app.use((err, req, res, _next) => {
+  // A malformed id in the address (e.g. /orders/abc) reaches Postgres as a
+  // bad uuid / number: that is "not found", not a server fault
+  if (err && (err.code === '22P02' || err.code === '22003') && !res.headersSent) {
+    return res.status(404).json({ success: false, message: 'Not found', request_id: req.id });
+  }
   logger.error('Unhandled error [%s]: %s', req.id || '-', err.stack || err.message);
   const status = err.status || err.statusCode || 500;
   // Don't leak internal error messages to clients for 5xx

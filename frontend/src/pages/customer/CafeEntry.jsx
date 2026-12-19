@@ -576,7 +576,7 @@ export default function CafeEntry() {
             className="mb-3 flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3">
             <span className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0"><Gift className="w-5 h-5" /></span>
             <span className="flex-1 min-w-0 text-sm text-green-800">
-              <b>{fmtCurrency(cafe.growth.ladder.first_amount, cafe?.currency)} off your first order</b> with a free DineVerse account
+              <b>{fmtCurrency(cafe.growth.ladder.first_amount, cafe?.currency)} off your first order</b>{cafe.growth.ladder.first_min > 0 && <> of {fmtCurrency(cafe.growth.ladder.first_min, cafe?.currency)} or more</>} with a free DineVerse account
               <span className="block text-xs text-green-700">
                 then {fmtCurrency(cafe.growth.ladder.unlock_amount, cafe?.currency)} off your 3rd visit and every {cafe.growth.ladder.stamp_every}th visit, at any DineVerse café
               </span>

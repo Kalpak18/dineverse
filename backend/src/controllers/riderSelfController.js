@@ -25,6 +25,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const logger       = require('../utils/logger');
 const { createOtp, verifyOtp, checkSendCooldown } = require('../utils/otpStore');
 const { sendOtpEmail, sendRiderWelcomeEmail } = require('../services/emailService');
+const { geocodeAddress } = require('../services/geocodingService');
 
 const isValidEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
 const isValidPhone = (p) => /^[6-9]\d{9}$/.test((p || '').replace(/\D/g, ''));
@@ -39,6 +40,17 @@ function haversineKm(lat1, lng1, lat2, lng2) {
     Math.cos((lat2 * Math.PI) / 180) *
     Math.sin(dO / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Self-signup riders take orders only after DineVerse has checked their ID
+async function approvedOrFail(req, res) {
+  const { rows: [r] } = await db.query('SELECT registration_status FROM cafe_riders WHERE id = $1', [req.riderId]);
+  if (!r) { fail(res, 'Rider not found', 404); return false; }
+  if (r.registration_status === 'active') return true;
+  fail(res, r.registration_status === 'suspended'
+    ? 'Your rider account is paused. Contact DineVerse support.'
+    : 'Your ID is being checked. You can take orders once DineVerse approves your account.', 403);
+  return false;
 }
 
 // ─── POST /api/rider/register/send-otp ───────────────────────
@@ -84,12 +96,26 @@ exports.registerSendOtp = asyncHandler(async (req, res) => {
 
 // ─── POST /api/rider/register/verify ─────────────────────────
 exports.registerVerify = asyncHandler(async (req, res) => {
-  const { email, otp, name, phone, vehicle_type, base_lat, base_lng, base_address, service_radius_km } = req.body;
+  const { email, otp, name, phone, vehicle_type, vehicle_number, id_number, base_lat, base_lng, base_address, service_radius_km } = req.body;
 
   if (!email || !isValidEmail(email)) return fail(res, 'Valid email is required');
   if (!otp || !/^\d{6}$/.test(otp))   return fail(res, '6-digit code required');
   if (!name || !name.trim())           return fail(res, 'Name is required');
   if (phone && !isValidPhone(phone))   return fail(res, 'Enter a valid 10-digit Indian mobile number');
+  // An ID to check before the rider can carry anyone's food
+  const idNo = String(id_number || '').trim().toUpperCase();
+  if (idNo.length < 6 || idNo.length > 40) return fail(res, 'Enter your driving licence number (or another ID number)');
+  const vehNo = String(vehicle_number || '').trim().toUpperCase() || null;
+
+  // No GPS or map: a typed area / address is looked up here instead
+  let baseLat = base_lat, baseLng = base_lng;
+  if ((!baseLat || !baseLng) && String(base_address || '').trim().length >= 4) {
+    const g = await geocodeAddress([String(base_address).trim(), 'India']).catch(() => null);
+    if (g?.latitude && g?.longitude) { baseLat = g.latitude; baseLng = g.longitude; }
+  }
+  if (!baseLat || !baseLng) {
+    return fail(res, base_address ? "We couldn't find that place. Add the area, city and pincode." : 'Set your base location', 422);
+  }
 
   const lower = email.trim().toLowerCase();
   const check = await verifyOtp(lower, otp, 'rider_register');
@@ -108,17 +134,19 @@ exports.registerVerify = asyncHandler(async (req, res) => {
          base_lat = $4, base_lng = $5, base_address = $6,
          service_radius_km = $7,
          is_active = TRUE, is_self_registered = TRUE,
-         registration_status = 'active', last_seen_at = NOW()
+         id_number = $9, vehicle_number = COALESCE($10, vehicle_number),
+         registration_status = CASE WHEN registration_status = 'active' THEN 'active' ELSE 'pending' END,
+         last_seen_at = NOW()
        WHERE id = $8
        RETURNING *`,
       [
         name.trim(), phone?.trim() || null,
         vehicle_type || 'bike',
-        base_lat ? parseFloat(base_lat) : null,
-        base_lng ? parseFloat(base_lng) : null,
+        parseFloat(baseLat),
+        parseFloat(baseLng),
         base_address || null,
         Math.min(parseFloat(service_radius_km) || 10, 10),
-        existing.rows[0].id,
+        existing.rows[0].id, idNo, vehNo,
       ]
     );
     rider = r.rows[0];
@@ -127,16 +155,17 @@ exports.registerVerify = asyncHandler(async (req, res) => {
       `INSERT INTO cafe_riders
          (cafe_id, name, phone, email, vehicle_type,
           base_lat, base_lng, base_address, service_radius_km,
-          is_active, is_self_registered, registration_status, last_seen_at)
-       VALUES (NULL, $1, $2, $3, $4, $5, $6, $7, $8, TRUE, TRUE, 'active', NOW())
+          is_active, is_self_registered, registration_status, last_seen_at, id_number, vehicle_number)
+       VALUES (NULL, $1, $2, $3, $4, $5, $6, $7, $8, TRUE, TRUE, 'pending', NOW(), $9, $10)
        RETURNING *`,
       [
         name.trim(), phone?.trim() || null, lower,
         vehicle_type || 'bike',
-        base_lat ? parseFloat(base_lat) : null,
-        base_lng ? parseFloat(base_lng) : null,
+        parseFloat(baseLat),
+        parseFloat(baseLng),
         base_address || null,
         Math.min(parseFloat(service_radius_km) || 10, 10),
+        idNo, vehNo,
       ]
     );
     rider = r.rows[0];
@@ -171,8 +200,10 @@ exports.registerVerify = asyncHandler(async (req, res) => {
       base_lng:     rider.base_lng,
       base_address: rider.base_address,
       service_radius_km: rider.service_radius_km,
+      registration_status: rider.registration_status,
     },
-  }, 'Registration successful! Welcome to DineVerse Rider.');
+  }, rider.registration_status === 'active' ? 'Welcome back to DineVerse Rider.'
+    : 'Signed up. DineVerse will check your ID, usually within a day, before you can take orders.');
 });
 
 // ─── GET /api/rider/profile ───────────────────────────────────
@@ -184,6 +215,7 @@ exports.getProfile = asyncHandler(async (req, res) => {
             cr.is_online, cr.vehicle_type, cr.vehicle_number,
             cr.total_deliveries, cr.total_earnings,
             cr.today_deliveries, cr.today_earnings, cr.earnings_date,
+            (cr.earnings_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date) AS earned_today,
             cr.profile_photo_url, cr.bio, cr.last_seen_at,
             c.name AS cafe_name, c.slug AS cafe_slug
      FROM cafe_riders cr
@@ -194,9 +226,9 @@ exports.getProfile = asyncHandler(async (req, res) => {
   if (!r.rows.length) return fail(res, 'Rider not found', 404);
 
   // Reset today_* if earnings_date is not today
-  const rider = r.rows[0];
-  const today = require('../utils/localDate').localDate();
-  if (rider.earnings_date && rider.earnings_date.toISOString?.().slice(0, 10) !== today) {
+  // (compared in the database: a JS Date of a DATE column is a day early in IST)
+  const { earned_today: earnedToday, ...rider } = r.rows[0];
+  if (!earnedToday) {
     rider.today_deliveries = 0;
     rider.today_earnings   = 0;
   }
@@ -256,6 +288,7 @@ exports.updateBaseLocation = asyncHandler(async (req, res) => {
 exports.toggleAvailability = asyncHandler(async (req, res) => {
   const { is_online } = req.body;
   if (typeof is_online !== 'boolean') return fail(res, 'is_online (boolean) required');
+  if (is_online && !(await approvedOrFail(req, res))) return;
 
   const r = await db.query(
     `UPDATE cafe_riders SET is_online = $1, last_seen_at = NOW()
@@ -269,6 +302,7 @@ exports.toggleAvailability = asyncHandler(async (req, res) => {
 // Returns pending (unassigned) delivery orders from cafés within the rider's radius.
 // Only the rider's own radius (max 10 km) is applied.
 exports.getNearbyOrders = asyncHandler(async (req, res) => {
+  if (!(await approvedOrFail(req, res))) return;
   const rider = await db.query(
     `SELECT base_lat, base_lng, service_radius_km FROM cafe_riders WHERE id = $1`,
     [req.riderId]
@@ -290,10 +324,16 @@ exports.getNearbyOrders = asyncHandler(async (req, res) => {
     `SELECT
        o.id,
        COALESCE(o.daily_order_number, o.order_number) AS order_number,
-       o.customer_name, o.delivery_address, o.delivery_city,
-       o.delivery_lat, o.delivery_lng, o.delivery_fee,
-       o.final_amount, o.payment_mode, o.created_at,
-       o.delivery_instructions,
+       -- No customer name, phone or full address until the rider takes the
+       -- job: the area and the trip length are enough to decide
+       o.delivery_city, o.delivery_zipcode, o.delivery_fee, o.status AS order_status,
+       o.final_amount, o.payment_mode, o.payment_verified, o.created_at,
+       CASE WHEN o.delivery_lat IS NOT NULL THEN ROUND(
+         6371 * 2 * ASIN(SQRT(
+           POWER(SIN((RADIANS(o.delivery_lat::FLOAT) - RADIANS(c.latitude::FLOAT)) / 2), 2) +
+           COS(RADIANS(c.latitude::FLOAT)) * COS(RADIANS(o.delivery_lat::FLOAT)) *
+           POWER(SIN((RADIANS(o.delivery_lng::FLOAT) - RADIANS(c.longitude::FLOAT)) / 2), 2)
+         ))::NUMERIC, 1) END AS trip_km,
        c.id         AS cafe_id,
        c.name       AS cafe_name,
        c.address    AS cafe_address,
@@ -313,7 +353,8 @@ exports.getNearbyOrders = asyncHandler(async (req, res) => {
      WHERE o.order_type    = 'delivery'
        AND o.delivery_status = 'pending'
        AND o.rider_id IS NULL
-       AND o.status    NOT IN ('cancelled', 'paid')
+       -- only once the café has accepted the order
+       AND o.status IN ('confirmed', 'preparing', 'ready')
        AND c.delivery_enabled = TRUE
        AND c.latitude  IS NOT NULL
        AND c.latitude::FLOAT  BETWEEN $3 AND $4
@@ -339,6 +380,7 @@ exports.getNearbyOrders = asyncHandler(async (req, res) => {
 // ─── POST /api/rider/nearby-orders/:id/accept ────────────────
 exports.acceptNearbyOrder = asyncHandler(async (req, res) => {
   const { id } = req.params;
+  if (!(await approvedOrFail(req, res))) return;
 
   // Fetch rider info
   const riderRes = await db.query(
@@ -351,7 +393,7 @@ exports.acceptNearbyOrder = asyncHandler(async (req, res) => {
 
   // Fetch order and validate it's still claimable
   const orderRes = await db.query(
-    `SELECT o.id, o.cafe_id, o.delivery_status, o.rider_id, o.delivery_lat, o.delivery_lng,
+    `SELECT o.id, o.cafe_id, o.delivery_status, o.rider_id, o.delivery_lat, o.delivery_lng, o.status,
             c.latitude AS cafe_lat, c.longitude AS cafe_lng,
             c.delivery_enabled
      FROM orders o
@@ -364,6 +406,7 @@ exports.acceptNearbyOrder = asyncHandler(async (req, res) => {
   if (!order.delivery_enabled)        return fail(res, 'Café delivery is not enabled', 403);
   if (order.rider_id)                 return fail(res, 'Order already claimed by another rider', 409);
   if (order.delivery_status !== 'pending') return fail(res, 'Order is no longer available', 409);
+  if (!['confirmed', 'preparing', 'ready'].includes(order.status)) return fail(res, 'The café has not accepted this order yet', 409);
 
   // Validate rider is within radius of café
   if (rider.base_lat && rider.base_lng && order.cafe_lat && order.cafe_lng) {
@@ -387,6 +430,7 @@ exports.acceptNearbyOrder = asyncHandler(async (req, res) => {
        delivery_partner = 'self',
        updated_at      = NOW()
      WHERE id = $4 AND rider_id IS NULL AND delivery_status = 'pending'
+       AND status IN ('confirmed', 'preparing', 'ready')
      RETURNING id, cafe_id`,
     [rider.id, rider.name, rider.phone || '', id]
   );

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { riderRegisterSendOtp, riderRegisterVerify } from '../../services/api';
@@ -26,7 +26,7 @@ export default function RiderRegisterPage() {
 
   // Step 1 — personal details
   const [form, setForm] = useState({
-    name: '', email: '', phone: '', vehicle_type: 'bike',
+    name: '', email: '', phone: '', vehicle_type: 'bike', id_number: '', vehicle_number: '',
   });
   // Step 2 — OTP
   const [otp, setOtp] = useState('');
@@ -34,6 +34,15 @@ export default function RiderRegisterPage() {
   const [location, setLocation] = useState({ lat: null, lng: null, address: '' });
   const [radius, setRadius]     = useState(7);
   const [locating, setLocating] = useState(false);
+  // The map may never load (blocked, slow data): after a few seconds say so;
+  // a typed area works without it
+  const [mapSlow, setMapSlow] = useState(false);
+  useEffect(() => {
+    if (step !== 'location' || mapsReady) return undefined;
+    const t = setTimeout(() => setMapSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [step, mapsReady]);
+  useEffect(() => { if (step === 'location' && mapsReady) setTimeout(() => initMap(), 50); }, [step, mapsReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mapContainerRef = useRef(null);
   const mapRef          = useRef(null);
@@ -47,6 +56,7 @@ export default function RiderRegisterPage() {
     if (!form.name.trim())  return toast.error('Enter your name');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return toast.error('Enter a valid email');
     if (form.phone && !/^[6-9]\d{9}$/.test(form.phone.replace(/\D/g, ''))) return toast.error('Enter a valid 10-digit mobile number');
+    if (form.id_number.trim().length < 6) return toast.error('Enter your driving licence number (or another ID number)');
     setBusy(true);
     try {
       await riderRegisterSendOtp(form.email.trim());
@@ -126,14 +136,14 @@ export default function RiderRegisterPage() {
           setLocation({ lat, lng, address: '' });
         }
       },
-      () => { setLocating(false); toast.error('Could not access your location'); },
+      () => { setLocating(false); toast.error('Location is off. Type your area below instead.'); },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   };
 
   // ── Step 3: complete registration ─────────────────────────────
   const handleComplete = async () => {
-    if (!location.lat || !location.lng) return toast.error('Pin your base location on the map');
+    if ((!location.lat || !location.lng) && location.address.trim().length < 4) return toast.error('Type your area, or pin it on the map');
     setBusy(true);
     try {
       const { data } = await riderRegisterVerify({
@@ -142,18 +152,21 @@ export default function RiderRegisterPage() {
         name:             form.name.trim(),
         phone:            form.phone.trim() || undefined,
         vehicle_type:     form.vehicle_type,
+        id_number:        form.id_number.trim(),
+        vehicle_number:   form.vehicle_number.trim() || undefined,
         base_lat:         location.lat,
         base_lng:         location.lng,
         base_address:     location.address,
         service_radius_km: radius,
       });
       login(data.token, data.rider);
-      toast.success(`Welcome, ${data.rider.name}!`);
+      toast.success(data.rider.registration_status === 'active' ? `Welcome, ${data.rider.name}!`
+        : 'Signed up. We will check your ID, usually within a day.', { duration: 6000 });
       navigate('/rider/jobs', { replace: true });
     } catch (err) {
       toast.error(getApiError(err));
-      // If OTP expired, go back to OTP step
-      if (err.response?.status === 400) setStep('otp');
+      // A wrong or expired code: back to the code step (a place we couldn't find stays here)
+      if (err.response?.status === 400 && /code|otp/i.test(getApiError(err))) setStep('otp');
     } finally { setBusy(false); }
   };
 
@@ -229,6 +242,21 @@ export default function RiderRegisterPage() {
                   ))}
                 </div>
               </div>
+              <div>
+                <label htmlFor="rider-id-number" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Driving licence number *</label>
+                <input id="rider-id-number" type="text" autoCapitalize="characters" value={form.id_number} onChange={setField('id_number')}
+                  placeholder="MH12 20190012345"
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300" />
+                <p className="text-[11px] text-gray-400 mt-1">On a bicycle? Enter another government ID number. We check it before you can take orders.</p>
+              </div>
+              {form.vehicle_type !== 'bicycle' && (
+                <div>
+                  <label htmlFor="rider-vehicle-number" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Vehicle number</label>
+                  <input id="rider-vehicle-number" type="text" autoCapitalize="characters" value={form.vehicle_number} onChange={setField('vehicle_number')}
+                    placeholder="MH12 AB 1234"
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300" />
+                </div>
+              )}
               <button type="submit" disabled={busy}
                 className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold text-sm transition-colors mt-2">
                 {busy ? 'Sending code…' : 'Continue →'}
@@ -291,17 +319,29 @@ export default function RiderRegisterPage() {
                 {mapsReady
                   ? <div ref={mapContainerRef} style={{ height: '100%', width: '100%' }} />
                   : (
-                    <div className="h-full flex items-center justify-center bg-gray-50">
-                      <div className="text-center">
-                        <div className="w-7 h-7 border-4 border-orange-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                        <p className="text-xs text-gray-400">Loading map…</p>
-                      </div>
+                    <div className="h-full flex items-center justify-center bg-gray-50 px-6">
+                      {mapSlow ? (
+                        <p className="text-xs text-gray-500 text-center" data-testid="map-unavailable">The map is not available right now. Type your area below instead.</p>
+                      ) : (
+                        <div className="text-center">
+                          <div className="w-7 h-7 border-4 border-orange-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                          <p className="text-xs text-gray-400">Loading map…</p>
+                        </div>
+                      )}
                     </div>
                   )
                 }
               </div>
 
-              {location.address && (
+              <div>
+                <label htmlFor="rider-area" className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Or type your area</label>
+                <input id="rider-area" type="text" value={location.lat ? '' : location.address}
+                  onChange={(e) => setLocation({ lat: null, lng: null, address: e.target.value })}
+                  placeholder="e.g. Kothrud, Pune 411038"
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300" />
+              </div>
+
+              {location.lat && location.address && (
                 <div className="flex items-start gap-2 bg-green-50 border border-green-200 rounded-xl px-3 py-2.5">
                   <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-px" />
                   <p className="text-xs text-green-800 font-medium leading-relaxed">{location.address}</p>
@@ -325,7 +365,7 @@ export default function RiderRegisterPage() {
                 </p>
               </div>
 
-              <button onClick={handleComplete} disabled={busy || !location.lat}
+              <button onClick={handleComplete} disabled={busy || (!location.lat && location.address.trim().length < 4)}
                 className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-bold text-sm transition-colors">
                 {busy ? 'Completing registration…' : 'Complete Registration'}
               </button>

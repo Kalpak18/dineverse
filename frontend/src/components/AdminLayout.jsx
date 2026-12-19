@@ -3,11 +3,12 @@ import { useAdminAuth } from '../context/AdminAuthContext';
 import { useState, Suspense } from 'react';
 import LoadingSpinner from './LoadingSpinner';
 import DineLogo from './DineLogo';
-import { LayoutDashboard, Store, Wallet, Ticket, TrendingUp, Printer, Settings, LogOut } from 'lucide-react';
+import { LayoutDashboard, Store, Wallet, Ticket, TrendingUp, Printer, Settings, LogOut, Motorbike } from 'lucide-react';
 
 const navItems = [
   { to: '/admin/dashboard',  label: 'Dashboard',  icon: LayoutDashboard },
   { to: '/admin/cafes',      label: 'Cafes',       icon: Store },
+  { to: '/admin/riders',     label: 'Riders',      icon: Motorbike },
   { to: '/admin/revenue',    label: 'Commission',  icon: Wallet },
   { to: '/admin/tickets',    label: 'Support',     icon: Ticket },
   { to: '/admin/analytics',  label: 'Analytics',   icon: TrendingUp },

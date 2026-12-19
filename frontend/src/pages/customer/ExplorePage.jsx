@@ -81,7 +81,7 @@ function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
         <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
         {offer && !closed && (
           <div data-testid="card-offer" className="absolute left-0 bottom-3 flex items-center gap-1.5 bg-blue-600 text-white text-[11px] font-bold pl-3 pr-2.5 py-1 rounded-r-md shadow">
-            <BadgePercent className="w-3.5 h-3.5" />₹{offer.first_amount} OFF your first order
+            <BadgePercent className="w-3.5 h-3.5" />₹{offer.first_amount} OFF your first order{offer.first_min > 0 ? ` of ₹${offer.first_min}+` : ''}
           </div>
         )}
         {closed && (
