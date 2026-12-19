@@ -1,4 +1,4 @@
-import { dietaryFlags } from './kitchenFlags';
+import { compLabel, dietaryFlags } from './kitchenFlags';
 import { tableName } from './tableName';
 import { printDocument } from './printWindow';
 
@@ -135,6 +135,7 @@ export function printFullKot(kot, cafeName, order = null) {
   // RUSH / allergy / Jain flags and the order note, so the cook can't miss them
   const flags = order ? dietaryFlags(order).map((f) => f.label) : [];
   if (order?.rush_at) flags.unshift('RUSH');
+  if (compLabel(order)) flags.push(compLabel(order));
   const note = order?.notes || '';
   const items = Array.isArray(kot.items) ? kot.items : [];
   const isTakeaway = !kot.table_number;

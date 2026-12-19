@@ -205,6 +205,8 @@ function DaySummarySheet({ cafe, onClose }) {
     ...(s.unpaid > 0 ? [`Not yet paid: ${c(s.unpaid)}`] : []),
     ...(s.discounts > 0 ? [`Discounts: ${c(s.discounts)}`] : []),
     ...(s.tips > 0 ? [`Tips: ${c(s.tips)}`] : []),
+    ...(s.staff_meals > 0 ? [`Staff meals: ${s.staff_meals} (${c(s.staff_meals_value)})`] : []),
+    ...(s.on_house > 0 ? [`On the house: ${s.on_house} (${c(s.on_house_value)})`] : []),
     `Cancelled: ${s.cancelled}${s.cancelled ? ` (${c(s.cancelled_value)})` : ''}`,
     ...(s.cancel_reasons.length ? [`  ${s.cancel_reasons.map((r) => `${r.reason} ×${r.n}`).join(', ')}`] : []),
     ...(s.reprints ? [`Receipt reprints: ${s.reprints}`] : []),
@@ -228,6 +230,8 @@ function DaySummarySheet({ cafe, onClose }) {
               {Object.entries(s.by_mode).map(([k, v]) => <Stat key={k} label={MODE[k] || k} value={c(v)} />)}
               {s.unpaid > 0 && <Stat label="Not yet paid" value={c(s.unpaid)} warn />}
               <Stat label="Discounts" value={c(s.discounts)} />
+              {s.staff_meals > 0 && <Stat label="Staff meals" value={`${s.staff_meals} · ${c(s.staff_meals_value)}`} />}
+              {s.on_house > 0 && <Stat label="On the house" value={`${s.on_house} · ${c(s.on_house_value)}`} />}
               <Stat label="Cancelled" value={`${s.cancelled}${s.cancelled ? ` · ${c(s.cancelled_value)}` : ''}`} warn={s.cancelled > 0} />
               {s.reprints > 0 && <Stat label="Reprints" value={s.reprints} warn />}
             </div>

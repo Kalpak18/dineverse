@@ -123,11 +123,16 @@ exports.getDaySummary = asyncHandler(async (req, res) => {
 
   const [{ rows: [t] }, { rows: modes }, { rows: splits }, { rows: top }, { rows: reasons }] = await Promise.all([
     db.query(
-      `SELECT COUNT(*) FILTER (WHERE status <> 'cancelled')::int AS orders,
+      `SELECT COUNT(*) FILTER (WHERE status <> 'cancelled' AND comp_type IS NULL)::int AS orders,
               COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled,
               COALESCE(SUM(COALESCE(final_amount, total_amount)) FILTER (WHERE status <> 'cancelled'), 0) AS sales,
               COALESCE(SUM(amount_paid) FILTER (WHERE status <> 'cancelled'), 0) AS collected,
-              COALESCE(SUM(discount_amount) FILTER (WHERE status <> 'cancelled'), 0) AS discounts,
+              COALESCE(SUM(discount_amount) FILTER (WHERE status <> 'cancelled' AND comp_type IS NULL), 0) AS discounts,
+              -- Free food: staff meals and on the house, at menu value
+              COUNT(*) FILTER (WHERE status <> 'cancelled' AND comp_type = 'staff' AND added_to_order_id IS NULL)::int AS staff_meals,
+              COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled' AND comp_type = 'staff'), 0) AS staff_meals_value,
+              COUNT(*) FILTER (WHERE status <> 'cancelled' AND comp_type = 'guest' AND added_to_order_id IS NULL)::int AS on_house,
+              COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled' AND comp_type = 'guest'), 0) AS on_house_value,
               COALESCE(SUM(tip_amount) FILTER (WHERE status <> 'cancelled'), 0) AS tips,
               COALESCE(SUM(COALESCE(final_amount, total_amount)) FILTER (WHERE status = 'cancelled'), 0) AS cancelled_value,
               COALESCE(SUM(GREATEST(receipt_prints - 1, 0)), 0)::int AS reprints
@@ -166,6 +171,8 @@ exports.getDaySummary = asyncHandler(async (req, res) => {
       orders: t.orders, cancelled: t.cancelled, cancelled_value: n(t.cancelled_value),
       sales: n(t.sales), collected: n(t.collected), unpaid: n(Math.max(0, t.sales - t.collected)),
       discounts: n(t.discounts), tips: n(t.tips), reprints: t.reprints,
+      staff_meals: t.staff_meals, staff_meals_value: n(t.staff_meals_value),
+      on_house: t.on_house, on_house_value: n(t.on_house_value),
       avg_order: t.orders ? n(t.sales / t.orders) : 0,
       by_mode: by, top_items: top, cancel_reasons: reasons,
     },

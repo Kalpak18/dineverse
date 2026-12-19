@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ShoppingBag, UtensilsCrossed, Search, WifiOff } from 'lucide-react';
+import { Gift, ShoppingBag, UtensilsCrossed, Search, WifiOff } from 'lucide-react';
 import { getCafeMenu, getCafeTables, getPublicItemModifiers, createStaffOrder, addItemsToOrder } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { getApiError } from '../utils/apiError';
@@ -20,8 +20,15 @@ import { isNetworkError, readCopy, saveCopy, saveOfflineOrder } from '../utils/o
 const TYPE_KEY = 'dv_pad_type';
 const lastType = () => { try { return localStorage.getItem(TYPE_KEY) === 'takeaway' ? 'takeaway' : 'dine-in'; } catch { return 'dine-in'; } };
 export default function OrderPad({ addTo = null, onClose, onPlaced, floor = false, table = null }) {
-  const { cafe } = useAuth();
+  const { cafe, role, staffRole } = useAuth();
   const c = (n) => fmtCurrency(n, cafe?.currency);
+  // Free food (staff meal / on the house): owner or manager only, like the server
+  const canComp = role !== 'STAFF' || staffRole === 'manager';
+  const [comp, setComp] = useState(null);        // null | 'staff' | 'guest'
+  const [compNote, setCompNote] = useState('');
+  const freeRound = !!addTo?.comp_type;           // more items on a free order are free too
+  const isFree = !!comp || freeRound;
+  const searchRef = useRef(null);
   const [menu, setMenu] = useState(null);
   const [search, setSearch] = useState('');
   const [catId, setCatId] = useState('all');
@@ -59,26 +66,35 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
       ...(cat.subcategories || []).flatMap((sub) => sub.items.map((i) => ({ ...i, catId: cat.id }))),
     ]).filter((i) => i.is_available);
     const q = search.trim().toLowerCase();
-    return all.filter((i) => (q ? i.name.toLowerCase().includes(q) : catId === 'all' || i.catId === catId));
+    if (!q) return all.filter((i) => catId === 'all' || i.catId === catId);
+    // A short code typed exactly comes first, then codes starting with it, then names
+    const code = q.replace(/^\d+\s*[*x]\s*/, '').replace(/\s*[*x]\s*\d+$/, '');
+    const rank = (i) => {
+      const sc = (i.short_code || '').toLowerCase();
+      if (sc && sc === code) return 0;
+      if (sc && sc.startsWith(code)) return 1;
+      return i.name.toLowerCase().includes(q) ? 2 : 3;
+    };
+    return all.filter((i) => rank(i) < 3).sort((a, b) => rank(a) - rank(b));
   }, [menu, search, catId]);
 
   const qtyOf = (itemId) => lines.filter((l) => l.item.id === itemId).reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((s, l) => s + l.unitPrice * l.qty, 0);
   const count = lines.reduce((n, l) => n + l.qty, 0);
 
-  const addLine = (item, variant = null, mods = []) => {
+  const addLine = (item, variant = null, mods = [], n = 1) => {
     const key = [item.id, variant?.id || '', ...mods.map((m) => m.option_id).sort()].join('|');
     const unitPrice = parseFloat(variant?.price ?? item.price) + mods.reduce((s, m) => s + parseFloat(m.price || 0), 0);
     setLines((prev) => (prev.some((l) => l.key === key)
-      ? prev.map((l) => (l.key === key ? { ...l, qty: Math.min(l.qty + 1, 100) } : l))
-      : [...prev, { key, item, variant, mods, unitPrice, qty: 1 }]));
+      ? prev.map((l) => (l.key === key ? { ...l, qty: Math.min(l.qty + n, 100) } : l))
+      : [...prev, { key, item, variant, mods, unitPrice, qty: Math.min(n, 100) }]));
   };
   const changeQty = (key, delta) => setLines((prev) => prev
     .map((l) => (l.key === key ? { ...l, qty: Math.min(l.qty + delta, 100) } : l))
     .filter((l) => l.qty > 0));
 
-  const tapItem = async (item) => {
-    if (item.has_options === false) return addLine(item);
+  const tapItem = async (item, n = 1) => {
+    if (item.has_options === false) return addLine(item, null, [], n);
     try {
       const { data } = await getPublicItemModifiers(cafe.slug, item.id);
       if (!data.groups?.length && !data.variants?.length) return addLine(item);
@@ -86,6 +102,25 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
     } catch {
       toast.error('Could not load the options for this item');
     }
+  };
+
+  // Enter in the search box: "12" adds dish 12, "3*12" or "12*3" adds three.
+  // Without an exact code, the only dish left in the list is added.
+  const quickAdd = () => {
+    const raw = search.trim().toLowerCase();
+    if (!raw) return;
+    let n = 1;
+    let code = raw;
+    let m = raw.match(/^(\d+)\s*[*x]\s*(\S+)$/);
+    if (m) { n = Number(m[1]); code = m[2]; } else if ((m = raw.match(/^(\S+)\s*[*x]\s*(\d+)$/))) { code = m[1]; n = Number(m[2]); }
+    n = Math.max(1, Math.min(n, 100));
+    const all = items;
+    const hit = all.find((i) => (i.short_code || '').toLowerCase() === code) || (all.length === 1 ? all[0] : null);
+    if (!hit) { toast.error(`No dish with code ${code.toUpperCase()}`); return; }
+    tapItem(hit, n);
+    toast.success(`${n} × ${hit.name}`, { id: 'quick-add', duration: 1200 });
+    setSearch('');
+    searchRef.current?.focus();
   };
 
   const place = async (pay) => {
@@ -106,6 +141,7 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
         table_id: orderType === 'dine-in' ? tableId : undefined,
         customer_name: name.trim() || undefined,
         customer_phone: phone.trim() || undefined,
+        ...(comp && { comp: { type: comp, note: compNote.trim() || undefined } }),
       }),
     };
     // Retried through network blips; the same client_order_id never makes a duplicate
@@ -119,7 +155,7 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
         const status = err?.response?.status;
         // No internet: keep it on this device (it syncs by itself) — the
         // counter keeps billing instead of waiting on a spinner
-        if (isNetworkError(err) && attempt >= 1) {
+        if (isNetworkError(err) && attempt >= 1 && !body.comp) {
           const tbl = table || (areas || []).flatMap((a) => a.tables || []).find((t) => t.id === tableId) || null;
           const order = saveOfflineOrder({ cafe, body, lines, parent: addTo, table: tbl });
           toast(addTo ? 'No internet — round saved on this device, print the KOT' : 'No internet — order saved on this device, print the KOT',
@@ -187,6 +223,21 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
               <input aria-label="Customer name" className="input" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
               <input aria-label="Customer phone" className="input" inputMode="tel" placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
+            {canComp && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Charge">
+                {[[null, 'Charge'], ['staff', 'Staff meal'], ['guest', 'On the house']].map(([v, l]) => (
+                  <button key={l} type="button" onClick={() => setComp(v)} aria-pressed={comp === v}
+                    className={`min-h-[36px] px-3 rounded-full text-xs font-semibold border ${comp === v ? (v ? 'bg-violet-600 text-white border-violet-600' : 'bg-gray-900 text-white border-gray-900') : 'border-gray-300 text-gray-700 bg-white'}`}>
+                    {l}
+                  </button>
+                ))}
+                {comp && (
+                  <input aria-label="Free order note" className="input flex-1 min-w-[10rem] text-sm py-1.5" maxLength={100}
+                    placeholder={comp === 'staff' ? 'Who is eating (optional)' : 'Why it is free (optional)'}
+                    value={compNote} onChange={(e) => setCompNote(e.target.value)} />
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -194,7 +245,10 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
         <div className="px-4 pt-3 space-y-2">
           <div className="relative">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input aria-label="Search menu" className="input w-full pl-9" placeholder="Search dishes…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input ref={searchRef} aria-label="Search menu" className="input w-full pl-9" enterKeyHint="go"
+              placeholder="Search, or code + Enter" value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); quickAdd(); } }} />
           </div>
           {!search && menu && (
             <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
@@ -221,7 +275,10 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
                         <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${item.is_veg ? 'bg-green-600' : 'bg-red-600'}`} aria-hidden="true" />
                         <span className="font-semibold text-sm text-gray-900 leading-snug line-clamp-2 pr-6">{item.name}</span>
                       </span>
-                      <span className="block text-xs text-gray-500 mt-1 pl-3.5">{c(item.price)}{item.has_options ? ' · options' : ''}</span>
+                      <span className="block text-xs text-gray-500 mt-1 pl-3.5">
+                        {item.short_code && <span className="inline-block mr-1.5 px-1 rounded bg-gray-100 text-gray-700 font-mono font-semibold">{item.short_code}</span>}
+                        {c(item.price)}{item.has_options ? ' · options' : ''}
+                      </span>
                       {q > 0 && <span className="absolute top-1.5 right-1.5 min-w-[24px] h-6 px-1.5 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">{q}</span>}
                     </button>
                   </li>
@@ -253,15 +310,21 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
             <input aria-label="Kitchen note" className="input w-full text-sm" placeholder="Note for the kitchen (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
           )}
           <div className="flex items-center justify-between text-sm">
-            <span className="text-gray-600">{count} item{count === 1 ? '' : 's'} · {c(total)}</span>
-            <span className="text-[11px] text-gray-400">Tax &amp; charges are added on the bill</span>
+            {isFree ? (
+              <span className="text-violet-700 font-semibold inline-flex items-center gap-1.5">
+                <Gift className="w-4 h-4" aria-hidden="true" />
+                {(comp || addTo?.comp_type) === 'staff' ? 'Staff meal' : 'On the house'} · no charge
+                <span className="font-normal text-gray-500">(menu value {c(total)})</span>
+              </span>
+            ) : <span className="text-gray-600">{count} item{count === 1 ? '' : 's'} · {c(total)}</span>}
+            {!isFree && <span className="text-[11px] text-gray-400">Tax &amp; charges are added on the bill</span>}
           </div>
-          <div className={`grid gap-2 ${floor ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          <div className={`grid gap-2 ${floor || isFree ? 'grid-cols-1' : 'grid-cols-2'}`}>
             <button type="button" disabled={!lines.length || placing} onClick={() => place(false)}
-              className="min-h-[48px] rounded-xl bg-gray-900 text-white font-bold disabled:opacity-40">
-              {placing ? 'Placing…' : addTo || floor ? 'Send to kitchen' : 'Place order'}
+              className={`min-h-[48px] rounded-xl text-white font-bold disabled:opacity-40 ${isFree ? 'bg-violet-600' : 'bg-gray-900'}`}>
+              {placing ? 'Placing…' : addTo || floor ? 'Send to kitchen' : isFree ? 'Place free order' : 'Place order'}
             </button>
-            {!floor && <button type="button" disabled={!lines.length || placing} onClick={() => place(true)}
+            {!floor && !isFree && <button type="button" disabled={!lines.length || placing} onClick={() => place(true)}
               className="min-h-[48px] rounded-xl bg-green-600 text-white font-bold disabled:opacity-40">
               {addTo ? 'Send & take payment' : 'Place & take payment'}
             </button>}

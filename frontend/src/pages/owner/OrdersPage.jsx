@@ -19,7 +19,7 @@ import DeliveryMap from '../../components/DeliveryMap';
 import PageHint from '../../components/PageHint';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
-import { Search, X, MessageCircle, ClipboardList, CreditCard, Receipt, UtensilsCrossed, Clock, Package, Rocket, CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell, Smartphone, Divide, Truck, StickyNote, Motorbike } from 'lucide-react';
+import { Search, X, MessageCircle, ClipboardList, CreditCard, Receipt, UtensilsCrossed, Clock, Package, Rocket, CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell, Smartphone, Divide, Truck, StickyNote, Motorbike, Gift } from 'lucide-react';
 import { STATUS_CONFIG, getNextStatus, getActionLabel } from '../../constants/statusConfig';
 import { fmtToken, fmtCurrency, fmtTime, fmtDateTime } from '../../utils/formatters';
 import { printBill, printReceiptCounted } from '../../utils/printBill';
@@ -92,7 +92,8 @@ function SearchInput({ value, onChange, placeholder }) {
 // still owed to the customer (an item cancelled after paying, or the order
 // cancelled). final_amount is what the order costs now.
 const owed = (o) => parseFloat(o.final_amount || o.total_amount) || 0;
-const paidInFull = (o) => !!o.payment_verified || ((parseFloat(o.amount_paid) || 0) > 0 && (parseFloat(o.amount_paid) || 0) >= owed(o) - 0.004);
+// Free orders (staff meal / on the house) owe nothing
+const paidInFull = (o) => !!o.payment_verified || !!o.comp_type || ((parseFloat(o.amount_paid) || 0) > 0 && (parseFloat(o.amount_paid) || 0) >= owed(o) - 0.004);
 
 // One bill for several orders (a table's rounds). Subtotal is food pre-tax
 // (total_amount minus tax_amount) so the tax line is never counted twice.
@@ -1254,7 +1255,11 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
 
       {/* Total row */}
       <div className="px-4 py-2.5 border-t border-gray-50 flex items-center justify-between">
-        <span className="font-bold text-gray-900 text-sm">{c(order.final_amount || order.total_amount)}</span>
+        {order.comp_type ? (
+          <span className="font-bold text-violet-700 text-sm inline-flex items-center gap-1" title={order.comp_note || undefined}>
+            <Gift className="w-4 h-4" aria-hidden="true" />{order.comp_type === 'staff' ? 'Staff meal' : 'On the house'} · free
+          </span>
+        ) : <span className="font-bold text-gray-900 text-sm">{c(order.final_amount || order.total_amount)}</span>}
         <span className="text-xs text-gray-400 cursor-pointer hover:text-brand-500" onClick={onOpenDetail}>View details →</span>
       </div>
 
@@ -1269,7 +1274,7 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
           <ClipboardList className="w-3.5 h-3.5" /><span>KOT</span>
         </button>
         {order.status === 'paid' || isPaid ? (
-          <span className="px-2.5 py-1.5 rounded-xl border border-green-200 text-green-600 text-xs font-medium flex-shrink-0 flex items-center gap-1"><Check className="w-3.5 h-3.5" strokeWidth={3} />Paid</span>
+          <span className="px-2.5 py-1.5 rounded-xl border border-green-200 text-green-600 text-xs font-medium flex-shrink-0 flex items-center gap-1"><Check className="w-3.5 h-3.5" strokeWidth={3} />{order.comp_type ? 'Free' : 'Paid'}</span>
         ) : order.status !== 'cancelled' && (
           <button onClick={() => onOpenBilling(order)} className="flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors flex items-center gap-1">
             <Banknote className="w-3.5 h-3.5" /><span>Bill / Pay</span>

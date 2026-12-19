@@ -899,6 +899,7 @@ function ItemEditor({ item, defaults = {}, categories: initialCategories, curren
     stock_quantity: item?.stock_quantity ?? '',
     tags: item?.tags || [],
     translations: item?.translations || {},
+    short_code: item?.short_code || '',
   });
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const [errors, setErrors] = useState({});
@@ -1022,6 +1023,7 @@ function ItemEditor({ item, defaults = {}, categories: initialCategories, curren
     const p = parseFloat(form.price);
     if (form.price === '' || Number.isNaN(p) || p < 0) e.price = 'Add a price';
     if (form.is_veg === null) e.is_veg = 'Choose veg or non-veg';
+    if (form.short_code.trim() && !/^[A-Za-z0-9]{1,10}$/.test(form.short_code.trim())) e.short_code = 'Short code: letters and numbers only, up to 10';
     if (!form.category_id) e.category = 'Pick a category';
     if (form.track_stock && form.stock_quantity !== '' && (Number.isNaN(parseInt(form.stock_quantity, 10)) || parseInt(form.stock_quantity, 10) < 0)) {
       e.stock = 'Stock must be 0 or more';
@@ -1052,6 +1054,7 @@ function ItemEditor({ item, defaults = {}, categories: initialCategories, curren
         price: Math.round(parseFloat(form.price) * 100) / 100,
         category_id: form.category_id || null,
         stock_quantity: form.track_stock && form.stock_quantity !== '' ? parseInt(form.stock_quantity, 10) : null,
+        short_code: form.short_code.trim().toUpperCase(),
       };
       const { data } = item ? await updateMenuItem(item.id, payload) : await createMenuItem(payload);
       const savedItem = data.item;
@@ -1145,6 +1148,14 @@ function ItemEditor({ item, defaults = {}, categories: initialCategories, curren
                 </div>
                 {errText('is_veg')}
               </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="item-code">Short code <span className="font-normal text-gray-400">(optional)</span></label>
+              <input id="item-code" className={`input w-36 font-mono uppercase ${errors.short_code ? 'border-red-400' : ''}`} maxLength={10}
+                placeholder="e.g. 12 or CC" value={form.short_code}
+                onChange={(e) => { set({ short_code: e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() }); if (errors.short_code) setErrors((x) => ({ ...x, short_code: null })); }} />
+              <p className="text-xs text-gray-500 mt-1">Type it in the counter's order pad and press Enter to add this dish.</p>
+              {errText('short_code')}
             </div>
           </div>
         </div>

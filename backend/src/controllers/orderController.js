@@ -513,6 +513,12 @@ exports.createOrder = asyncHandler(async (req, res) => {
       finalAmount     = result.finalAmount;
     }
 
+    // Free order (staff meal / on the house): no offer, everything discounted
+    if (staff?.comp) {
+      offerId = null; platformOfferId = null; offerFundedBy = null;
+      discountAmount = total; finalAmount = 0;
+    }
+
     if (offerId && typeof offerId === 'string' && !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(offerId)) {
       logger.error('Invalid offerId format, ignoring offer:', offerId);
       offerId = null;
@@ -583,6 +589,13 @@ exports.createOrder = asyncHandler(async (req, res) => {
       }
     } else {
       trueFinal = finalAmount + tip + deliveryFee;
+    }
+
+    // Nothing is charged on a free order, so there is no GST on it
+    if (staff?.comp) {
+      taxAmount = 0;
+      trueTotal = total;
+      trueFinal = tip + deliveryFee;
     }
 
     // App fee — a flat ₹ on app delivery/takeaway, shown on the bill.
@@ -684,10 +697,11 @@ exports.createOrder = asyncHandler(async (req, res) => {
             delivery_fee, delivery_status, reservation_id,
             platform_fee, platform_fee_rate, customer_token,
             table_id, table_verified, party_id,
-            status, added_to_order_id, source)
+            status, added_to_order_id, source,
+            comp_type, comp_note, comp_by, payment_mode)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
                  $15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,
-                 $31,$32,$33,$34,$35,$36)
+                 $31,$32,$33,$34,$35,$36,$37,$38,$39,$40)
          RETURNING id, order_number, customer_name, customer_phone, table_number, order_type,
                    status, total_amount, discount_amount, tip_amount, final_amount,
                    tax_amount, tax_rate, notes, created_at,
@@ -714,7 +728,8 @@ exports.createOrder = asyncHandler(async (req, res) => {
          reservation_id ? parseInt(reservation_id) : null,
          platformFee, commissionRate, customerToken,
          tableId, tableVerified, partyId,
-         staff ? 'confirmed' : 'pending', staff?.addedTo || null, staff?.demo ? 'demo' : staff ? 'staff' : 'customer']
+         staff ? 'confirmed' : 'pending', staff?.addedTo || null, staff?.demo ? 'demo' : staff ? 'staff' : 'customer',
+         staff?.comp?.type || null, staff?.comp?.note || null, staff?.comp?.by || null, staff?.comp ? 'comp' : null]
       );
     } catch (insertErr) {
       await client.query('ROLLBACK');
@@ -955,6 +970,7 @@ exports.prepareStaffOrder = asyncHandler(async (req, res, next) => {
   if (!cafe) return fail(res, 'Café not found', 404);
   const orderType = ['dine-in', 'takeaway'].includes(req.body.order_type) ? req.body.order_type : 'takeaway';
   const offline = req.body.offline;   // entered while the counter had no internet
+  const rawComp = req.body.comp;      // { type: 'staff' | 'guest', note? }: a free order
   let table = null;
   if (orderType === 'dine-in') {
     if (!req.body.table_id) return fail(res, 'Choose a table for a dine-in order', 400);
@@ -974,9 +990,29 @@ exports.prepareStaffOrder = asyncHandler(async (req, res, next) => {
     // retried taps reuse it: the server returns the order it already made
     client_order_id: req.body.client_order_id || undefined,
   };
-  req.staffOrder = { table, partyId: null, addedTo: null, offline: offline === true };
+  const comp = await compFrom(req, res, rawComp);
+  if (comp === false) return;
+  req.staffOrder = { table, partyId: null, addedTo: null, offline: offline === true, comp };
   next();
 });
+
+// A free order: staff meal or on the house. Only the owner or a manager.
+// Returns the comp details, null for a normal order, or false (already answered).
+async function compFrom(req, res, raw) {
+  if (raw == null || raw === false) return null;
+  if (!['staff', 'guest'].includes(raw?.type)) { fail(res, 'Free order type must be staff or guest', 400); return false; }
+  if (req.role !== 'OWNER' && req.staffRole !== 'manager') {
+    fail(res, 'Only the owner or a manager can give food free', 403);
+    return false;
+  }
+  let by = 'Owner';
+  if (req.staffId) {
+    const { rows: [s] } = await db.query('SELECT name FROM cafe_staff WHERE id = $1', [req.staffId]);
+    by = s?.name || 'Manager';
+  }
+  const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 100) || null : null;
+  return { type: raw.type, note, by: String(by).slice(0, 100) };
+}
 
 // ─── Staff: add items to an existing order (a new round / KOT) ──
 // POST /orders/:id/add-items  { items, notes? }
@@ -986,7 +1022,7 @@ exports.prepareStaffOrder = asyncHandler(async (req, res, next) => {
 exports.prepareAddItems = asyncHandler(async (req, res, next) => {
   const { rows: [base] } = await db.query(
     `SELECT o.id, o.added_to_order_id, o.order_type, o.status, o.customer_name, o.customer_phone,
-            o.table_number, o.table_id, o.table_verified, o.party_id, c.slug
+            o.table_number, o.table_id, o.table_verified, o.party_id, o.comp_type, o.comp_note, o.comp_by, c.slug
        FROM orders o JOIN cafes c ON c.id = o.cafe_id
       WHERE o.id = $1 AND o.cafe_id = $2`,
     [req.params.id, req.cafeId]
@@ -1013,6 +1049,8 @@ exports.prepareAddItems = asyncHandler(async (req, res, next) => {
     partyId: base.party_id,
     addedTo: base.added_to_order_id || base.id,
     offline,
+    // More items on a staff meal / on-the-house order are free too
+    comp: base.comp_type ? { type: base.comp_type, note: base.comp_note, by: base.comp_by } : null,
   };
   next();
 });
@@ -1276,10 +1314,10 @@ exports.getOrders = asyncHandler(async (req, res) => {
               o.platform_fee, o.platform_fee_rate,
               o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
               o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online, o.platform_discount_amount,
-              o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
+              o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits, o.comp_type, o.comp_note, o.comp_by,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
-              o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints
+              o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints, o.comp_type
        FROM orders o ${whereClause}
        ORDER BY o.created_at DESC
        LIMIT $${idx} OFFSET $${idx + 1}`,
@@ -1325,7 +1363,7 @@ exports.getKitchenOrders = asyncHandler(async (req, res) => {
             o.total_amount, o.final_amount, o.payment_verified,
             o.notes, o.created_at, o.updated_at,
             o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
-            o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints
+            o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints, o.comp_type
      FROM orders o
      WHERE o.cafe_id = $1 AND o.status = ANY($2) AND o.advance_status IS DISTINCT FROM 'due'
      ORDER BY o.created_at ASC
@@ -1415,7 +1453,7 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
             COALESCE(payment_verified, false) AS online_paid,
             -- paid in full already (online, or at the counter earlier):
             -- "complete" is then allowed from any active state
-            (COALESCE(payment_verified, false)
+            (COALESCE(payment_verified, false) OR comp_type IS NOT NULL
               OR (amount_paid > 0 AND amount_paid >= COALESCE(final_amount, total_amount) - 0.004)) AS paid_in_full
      FROM orders WHERE id = $1 AND cafe_id = $2`,
     [id, req.cafeId]
@@ -1939,7 +1977,7 @@ async function getOrderWithItems(orderId, cafeId = null) {
               o.platform_fee, o.platform_fee_rate,
               o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
               o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online,
-              o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits,
+              o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits, o.comp_type, o.comp_note, o.comp_by,
               o.notes, o.created_at, o.updated_at,
               o.delivery_address, o.delivery_address2, o.delivery_city, o.delivery_zipcode,
               o.delivery_phone, o.delivery_instructions, o.delivery_status,

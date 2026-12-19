@@ -110,6 +110,17 @@ exports.getMenuItems = asyncHandler(async (req, res) => {
   ok(res, { items: result.rows });
 });
 
+// Short code the counter types to add a dish: letters/digits, up to 10.
+// '' or null clears it. Returns { value } or { error }.
+function cleanShortCode(v) {
+  if (v === undefined) return { value: undefined };
+  if (v === null || String(v).trim() === '') return { value: null };
+  const code = String(v).trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,10}$/.test(code)) return { error: 'Short code: letters and numbers only, up to 10' };
+  return { value: code };
+}
+const shortCodeTaken = (res) => fail(res, 'Another dish already has that short code', 409);
+
 exports.validateMenuItem = [
   body('name').trim().notEmpty().withMessage('Item name is required'),
   body('price').isFloat({ min: 0 }).withMessage('Price must be a positive number'),
@@ -121,6 +132,8 @@ exports.createMenuItem = asyncHandler(async (req, res) => {
 
   const { name, description, price, category_id, image_url, is_veg, is_available, display_order,
           track_stock, stock_quantity, tags, translations } = req.body;
+  const sc = cleanShortCode(req.body.short_code);
+  if (sc.error) return fail(res, sc.error, 400);
 
   if (category_id) {
     const catCheck = await db.query(
@@ -135,8 +148,8 @@ exports.createMenuItem = asyncHandler(async (req, res) => {
   const result = await db.query(
     `INSERT INTO menu_items
        (cafe_id, category_id, name, description, price, image_url, is_veg, is_available, display_order,
-        track_stock, stock_quantity, tags, translations)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
+        track_stock, stock_quantity, tags, translations, short_code)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14)
      RETURNING *`,
     [
       req.cafeId, category_id || null, name, description || null, price,
@@ -148,8 +161,10 @@ exports.createMenuItem = asyncHandler(async (req, res) => {
       track_stock && stock_quantity != null ? parseInt(stock_quantity) : null,
       tagsArr,
       JSON.stringify(cleanTranslations(translations) || {}),
+      sc.value ?? null,
     ]
-  );
+  ).catch((err) => { if (err.code === '23505') return null; throw err; });
+  if (!result) return shortCodeTaken(res);
   await bustMenuCache(req.cafeId);
   ok(res, { item: result.rows[0] }, 'Menu item created', 201);
 });
@@ -160,6 +175,8 @@ exports.updateMenuItem = asyncHandler(async (req, res) => {
           track_stock, stock_quantity, tags, translations } = req.body;
   const tagsArr = Array.isArray(tags) ? tags : undefined;
   const cleanTr = cleanTranslations(translations);
+  const sc = cleanShortCode(req.body.short_code);
+  if (sc.error) return fail(res, sc.error, 400);
   const result = await db.query(
     `UPDATE menu_items
      SET name           = COALESCE($1,  name),
@@ -173,7 +190,8 @@ exports.updateMenuItem = asyncHandler(async (req, res) => {
          track_stock    = COALESCE($9,  track_stock),
          stock_quantity = COALESCE($10, stock_quantity),
          tags           = COALESCE($11, tags),
-         translations   = COALESCE($14::jsonb, translations)
+         translations   = COALESCE($14::jsonb, translations),
+         short_code     = CASE WHEN $15 THEN $16 ELSE short_code END
      WHERE id = $12 AND cafe_id = $13
      RETURNING *`,
     [name, description, price, category_id, image_url, is_veg, is_available, display_order,
@@ -181,8 +199,10 @@ exports.updateMenuItem = asyncHandler(async (req, res) => {
      stock_quantity != null ? parseInt(stock_quantity) : null,
      tagsArr || null,
      id, req.cafeId,
-     cleanTr === undefined ? null : JSON.stringify(cleanTr)]
-  );
+     cleanTr === undefined ? null : JSON.stringify(cleanTr),
+     sc.value !== undefined, sc.value ?? null]
+  ).catch((err) => { if (err.code === '23505') return null; throw err; });
+  if (!result) return shortCodeTaken(res);
   if (result.rows.length === 0) return fail(res, 'Item not found', 404);
   await bustMenuCache(req.cafeId);
   if (is_available !== undefined) broadcastAvailability(req, result.rows);

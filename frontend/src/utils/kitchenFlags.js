@@ -14,6 +14,9 @@ export function dietaryFlags(order) {
   return RULES.filter((r) => r.re.test(text)).map(({ key, label }) => ({ key, label }));
 }
 
+// Free food, so the kitchen and the till both know it isn't charged
+export const compLabel = (order) => (order?.comp_type === 'staff' ? 'STAFF MEAL' : order?.comp_type === 'guest' ? 'ON THE HOUSE' : null);
+
 // RUSH orders first (earliest flagged first), then oldest first
 export function rushFirst(a, b) {
   const ra = a.rush_at ? new Date(a.rush_at).getTime() : null;

@@ -64,6 +64,7 @@ function addPayments(target, inv) {
     (inv.splits || []).forEach((s) => { target[s.mode] = r2((target[s.mode] || 0) + Number(s.amount)); });
     return;
   }
+  if (!inv.value) return; // free orders (staff meal / on the house) bring in nothing
   target[inv.payment_mode] = r2((target[inv.payment_mode] || 0) + inv.value);
 }
 

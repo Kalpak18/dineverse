@@ -236,7 +236,7 @@ exports.getCafeMenu = asyncHandler(async (req, res) => {
     ),
     db.query(
       `SELECT id, category_id, name, description, price, image_url, is_veg, is_available, display_order,
-              tags, track_stock, stock_quantity, low_stock_threshold, translations,
+              tags, track_stock, stock_quantity, low_stock_threshold, translations, short_code,
               -- Same sources as the add-on lookup: without any, "ADD" adds
               -- instantly instead of waiting on that lookup
               (EXISTS (SELECT 1 FROM item_modifier_groups img JOIN modifier_groups g ON g.id = img.group_id AND g.cafe_id = $1
