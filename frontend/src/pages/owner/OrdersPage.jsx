@@ -1217,7 +1217,9 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
         <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
           {order.order_type === 'takeaway'
             ? <><ShoppingBag className="w-3.5 h-3.5 flex-shrink-0" />Takeaway</>
-            : <><UtensilsCrossed className="w-3.5 h-3.5 flex-shrink-0" />{order.table_number}</>}{' · '}{fmtTime(order.created_at)}
+            : order.order_type === 'delivery'
+              ? <><Motorbike className="w-3.5 h-3.5 flex-shrink-0" />Delivery</>
+              : <><UtensilsCrossed className="w-3.5 h-3.5 flex-shrink-0" />{order.table_number}</>}{' · '}{fmtTime(order.created_at)}
         </p>
         <div className="mt-1.5 empty:hidden"><KitchenBadges order={order} compact hideRush={canRush} /></div>
         <MoneyFlags order={order} currency={cafe?.currency} />
@@ -1852,7 +1854,9 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
           <p className="text-sm text-gray-500 mt-0.5 flex items-center justify-center gap-1">
             {bill.isTakeaway
               ? <><ShoppingBag className="w-4 h-4 flex-shrink-0" />{bill.customerName}</>
-              : <><UtensilsCrossed className="w-4 h-4 flex-shrink-0" />{tableName(bill.table_number)}</>}
+              : bill.table_number === 'Delivery'
+                ? <><Motorbike className="w-4 h-4 flex-shrink-0" />{`Delivery · ${bill.customerName}`}</>
+                : <><UtensilsCrossed className="w-4 h-4 flex-shrink-0" />{tableName(bill.table_number)}</>}
             {' · '}{modeLabel}
           </p>
           {paidMode === 'split' && Array.isArray(paidSplits) && (
@@ -1936,7 +1940,9 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
         <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1">
           {bill.isTakeaway
             ? <><ShoppingBag className="w-4 h-4 flex-shrink-0" />{`${bill.customerName} — ${fmtToken(bill.orderNumber, 'takeaway')}`}</>
-            : <><UtensilsCrossed className="w-4 h-4 flex-shrink-0" />{tableName(bill.table_number)}</>}
+            : bill.table_number === 'Delivery'
+              ? <><Motorbike className="w-4 h-4 flex-shrink-0" />{`Delivery · ${bill.customerName}`}</>
+              : <><UtensilsCrossed className="w-4 h-4 flex-shrink-0" />{tableName(bill.table_number)}</>}
         </p>
       </div>
 
@@ -2470,7 +2476,9 @@ function HistoryView({ orders, dateRange, onDateRangeChange }) {
                 <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
                   {order.order_type === 'takeaway'
                     ? <><ShoppingBag className="w-3.5 h-3.5 flex-shrink-0" />Takeaway</>
-                    : <><UtensilsCrossed className="w-3.5 h-3.5 flex-shrink-0" />{order.table_number}</>}
+                    : order.order_type === 'delivery'
+                      ? <><Motorbike className="w-3.5 h-3.5 flex-shrink-0" />Delivery</>
+                      : <><UtensilsCrossed className="w-3.5 h-3.5 flex-shrink-0" />{order.table_number}</>}
                   {' · '}{fmtDateTime(order.created_at)}
                 </p>
                 <div className="mt-2 space-y-0.5">

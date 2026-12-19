@@ -156,7 +156,8 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
       const r = await applyPayment({ io: req.io, id, cafeId: o.cafe_id, mode, actorType: 'rider', actorId: req.riderId, note: `collected on delivery (${mode})` });
       if (r.error && r.status !== 409) logger.warn('Delivery %s: payment not recorded: %s', id, r.error);
     } else if (['ready', 'served'].includes(o.status)) {
-      await db.query(`UPDATE orders SET status = 'paid', updated_at = NOW() WHERE id = $1 AND status IN ('ready', 'served')`, [id]);
+      const closed = await db.query(`UPDATE orders SET status = 'paid', updated_at = NOW() WHERE id = $1 AND status IN ('ready', 'served')`, [id]);
+      if (closed.rowCount) require('./orderController').onOrderClosed(o.cafe_id, id);
       await db.query(`UPDATE order_items SET item_status = 'served', served_at = COALESCE(served_at, NOW())
                        WHERE order_id = $1 AND item_status NOT IN ('cancelled', 'served')`, [id]);
       req.io?.to(`cafe:${o.cafe_id}`).emit('order_updated', { id, status: 'paid' });

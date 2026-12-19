@@ -1106,7 +1106,8 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
   try {
     await client.query('BEGIN');
     const { rows: [o] } = await client.query(
-      `SELECT status, payment_verified, amount_paid, COALESCE(final_amount, total_amount) AS due_total
+      `SELECT status, payment_verified, amount_paid, COALESCE(final_amount, total_amount) AS due_total,
+              order_type, delivery_status
          FROM orders WHERE id = $1 AND cafe_id = $2 FOR UPDATE`,
       [id, cafeId]
     );
@@ -1114,7 +1115,10 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
     if (o.status === 'cancelled') { await client.query('ROLLBACK'); return { error: 'This order was cancelled', status: 400 }; }
     const balance = parseFloat(o.due_total) - parseFloat(o.amount_paid);
     if (o.payment_verified || balance <= 0.004) { await client.query('ROLLBACK'); return { error: 'This order is already paid', status: 409 }; }
-    const closes = close || ['ready', 'served'].includes(o.status);
+    // A delivery is finished only once it reaches the customer: paying at the
+    // counter before it leaves records the money but keeps the order open
+    const awaitingDelivery = o.order_type === 'delivery' && o.delivery_status !== 'delivered';
+    const closes = close || (['ready', 'served'].includes(o.status) && !awaitingDelivery);
 
     await client.query(
       `UPDATE orders SET
@@ -1128,7 +1132,7 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
           -- DineVerse's fee: the café collected the money itself (minus any
           -- part Razorpay already took from an online advance)
           ${COMMISSION_SQL},
-          status = CASE WHEN $6 OR status IN ('ready', 'served') THEN 'paid' ELSE status END,
+          status = CASE WHEN $6 THEN 'paid' ELSE status END,
           updated_at = NOW()
         WHERE id = $1`,
       [id, mode, cash, billTotal, splits, closes]
@@ -1165,6 +1169,7 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
   }
 }
 exports.applyPayment = applyPayment;
+exports.onOrderClosed = onOrderClosed;
 
 // ─── Takeaway advance ─────────────────────────────────────────
 // The cashier saw the customer's advance arrive in the café's UPI app:

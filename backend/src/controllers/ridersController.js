@@ -159,14 +159,31 @@ exports.updateSelfDeliveryStatus = asyncHandler(async (req, res) => {
 
   const { rows } = await db.query(
     `UPDATE orders SET
-       delivery_status = $1,
-       delivered_at    = CASE WHEN $1 = 'delivered' THEN NOW() ELSE delivered_at END,
+       delivery_status = $1::text,
+       delivered_at    = CASE WHEN $1::text = 'delivered' THEN NOW() ELSE delivered_at END,
        updated_at      = NOW()
      WHERE id = $2 AND cafe_id = $3 AND order_type = 'delivery'
      RETURNING id, delivery_status, driver_name, driver_phone, delivered_at`,
     [status, orderId, req.cafeId]
   );
   if (!rows.length) return fail(res, 'Delivery order not found', 404);
+
+  // Delivered and already paid (at the counter or online): the order is done
+  if (status === 'delivered') {
+    const { rowCount } = await db.query(
+      `UPDATE orders SET status = 'paid', updated_at = NOW()
+        WHERE id = $1 AND cafe_id = $2 AND status IN ('ready', 'served')
+          AND (payment_verified OR (amount_paid > 0 AND amount_paid >= COALESCE(final_amount, total_amount) - 0.004))`,
+      [orderId, req.cafeId]
+    );
+    if (rowCount) {
+      await db.query(
+        `UPDATE order_items SET item_status = 'served', served_at = COALESCE(served_at, NOW())
+          WHERE order_id = $1 AND item_status NOT IN ('cancelled', 'served')`, [orderId]);
+      req.io?.to(`order:${orderId}`).emit('order_updated', { id: orderId, status: 'paid' });
+      require('./orderController').onOrderClosed(req.cafeId, orderId);
+    }
+  }
 
   req.io?.to(`order:${orderId}`).emit('delivery_updated', {
     order_id:        orderId,

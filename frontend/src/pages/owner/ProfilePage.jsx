@@ -743,7 +743,8 @@ export default function ProfilePage() {
                 <p className="text-sm font-medium text-gray-800">Accept delivery orders</p>
                 <p className="text-xs text-gray-400 mt-0.5">Customers can choose Delivery at checkout</p>
               </div>
-              <button type="button" onClick={() => setForm((f) => ({ ...f, delivery_enabled: !f.delivery_enabled }))}
+              <button type="button" role="switch" aria-checked={!!form.delivery_enabled} aria-label="Accept delivery orders"
+                onClick={() => setForm((f) => ({ ...f, delivery_enabled: !f.delivery_enabled }))}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${form.delivery_enabled ? 'bg-brand-500' : 'bg-gray-200'}`}>
                 <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${form.delivery_enabled ? 'translate-x-6' : 'translate-x-1'}`} />
               </button>

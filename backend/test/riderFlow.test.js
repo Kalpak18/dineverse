@@ -106,3 +106,32 @@ test('the customer sees the delivery code; a bad id in the address is "not found
   assert.equal((await api(srv.base, 'GET', `/orders/cafe/${cafe.slug}/orders/not-a-uuid/status`)).status, 404);
   assert.equal((await api(srv.base, 'GET', '/orders/12345', { token: owner })).status, 404);
 });
+
+test('paying for a delivery at the counter keeps it open until it is delivered', async () => {
+  const o = await deliveryOrder();
+  await srv.db.query(`UPDATE orders SET status = 'ready' WHERE id = $1`, [o.id]);
+  const pay = await api(srv.base, 'POST', `/orders/${o.id}/payment`, { token: owner, body: { payment_mode: 'cash', cash_received: 250 } });
+  assert.equal(pay.status, 200, JSON.stringify(pay.body));
+  let { rows: [row] } = await srv.db.query('SELECT status, amount_paid FROM orders WHERE id = $1', [o.id]);
+  assert.equal(row.status, 'ready');                  // money taken, food not yet delivered
+  assert.equal(Number(row.amount_paid), 230);
+
+  // The café delivers it itself: now it closes
+  for (const status of ['assigned', 'picked_up', 'out_for_delivery', 'delivered']) {
+    const r = await api(srv.base, 'PATCH', `/delivery/orders/${o.id}/status`, { token: owner, body: { status } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  }
+  ({ rows: [row] } = await srv.db.query('SELECT status, delivery_status FROM orders WHERE id = $1', [o.id]));
+  assert.equal(row.delivery_status, 'delivered');
+  assert.equal(row.status, 'paid');
+});
+
+test('a dine-in order that is ready still closes when paid', async () => {
+  const { rows: [o] } = await srv.db.query(
+    `INSERT INTO orders (cafe_id, customer_name, order_type, table_number, total_amount, final_amount, status)
+     VALUES ($1, 'Asha', 'dine-in', 'T1', 100, 100, 'ready') RETURNING id`, [cafe.id]);
+  const pay = await api(srv.base, 'POST', `/orders/${o.id}/payment`, { token: owner, body: { payment_mode: 'cash' } });
+  assert.equal(pay.status, 200, JSON.stringify(pay.body));
+  const { rows: [row] } = await srv.db.query('SELECT status FROM orders WHERE id = $1', [o.id]);
+  assert.equal(row.status, 'paid');
+});

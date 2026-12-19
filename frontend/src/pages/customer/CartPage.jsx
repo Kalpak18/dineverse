@@ -198,6 +198,14 @@ export default function CartPage() {
     getCafeBySlug(slug).then(({ data }) => {
       setGrowthCfg(data.cafe?.growth || null);
       setCafePay(data.cafe || null);
+      // Delivery chosen earlier but the café has turned it off since
+      const sk = `session_${slug}`;
+      const cur = JSON.parse(localStorage.getItem(sk) || 'null');
+      if (data.cafe && !data.cafe.delivery_enabled && cur?.order_type === 'delivery') {
+        localStorage.setItem(sk, JSON.stringify({ ...cur, order_type: 'takeaway', table_number: 'Takeaway' }));
+        setSessionTick((n) => n + 1);
+        toast('This café isn\'t delivering right now, so your order is set to takeaway.');
+      }
     }).catch(() => {});
     loadPerks();
   // eslint-disable-next-line react-hooks/exhaustive-deps

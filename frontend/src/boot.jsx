@@ -80,7 +80,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Toaster
                 position="top-center"
                 gutter={8}
-                containerStyle={{ top: 16 }}
+                containerStyle={{ top: 64 }} // below the 56px top bar, so it never covers its buttons (Open/Closed)
                 toastOptions={{
                   duration: 4000,
                   style: {

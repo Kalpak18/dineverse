@@ -79,13 +79,13 @@ exports.receiveWebhook = asyncHandler(async (req, res) => {
   // Build UPDATE
   const updated = await db.query(
     `UPDATE orders
-     SET delivery_status            = $1,
+     SET delivery_status            = $1::text,
          delivery_partner_order_id  = COALESCE($2, delivery_partner_order_id),
          driver_name                = COALESCE($3, driver_name),
          driver_phone               = COALESCE($4, driver_phone),
          driver_lat                 = COALESCE($5, driver_lat),
          driver_lng                 = COALESCE($6, driver_lng),
-         delivered_at               = CASE WHEN $1 = 'delivered' THEN COALESCE($7::timestamptz, NOW()) ELSE delivered_at END,
+         delivered_at               = CASE WHEN $1::text = 'delivered' THEN COALESCE($7::timestamptz, NOW()) ELSE delivered_at END,
          delivery_failed_reason     = COALESCE($8, delivery_failed_reason),
          updated_at                 = NOW()
      WHERE id = $9

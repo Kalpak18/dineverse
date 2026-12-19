@@ -282,6 +282,11 @@ export default function CafeEntry() {
       .then(([cafeRes, tablesRes]) => {
         const cafeData = cafeRes.data.cafe;
         setCafe(cafeData);
+        // Delivery picked on an earlier visit but the café has since turned it
+        // off: fall back to takeaway instead of a choice that can't be ordered
+        if (!cafeData?.delivery_enabled) {
+          setForm((f) => (f.order_type === 'delivery' ? { ...f, order_type: 'takeaway' } : f));
+        }
         setAreas(tablesRes.data.areas || []);
         setHasTables(tablesRes.data.has_tables || false);
         // Record this café in the device's visited history
