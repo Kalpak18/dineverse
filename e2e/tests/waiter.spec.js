@@ -51,6 +51,9 @@ test('phone: a rush is one quiet note, food reaching the pass alerts the waiter,
   await expect(page.getByRole('button', { name: 'Handed over' })).toBeVisible();
   await serveAll.click();
   await expect.poll(async () => (await q('SELECT status FROM orders WHERE id = $1', [ids[2]]))[0].status).toBe('served');
+  // Served tables leave the note; it goes once nothing is left at the pass
+  await expect(page.getByText(/^TK.* is ready to serve$/)).toBeVisible();
+  await expect(page.getByText(/Table 3/)).toHaveCount(0);
 
   // Per-dish serving: one dish at the pass
   const [{ id: coffee }] = await q(`SELECT id FROM order_items WHERE order_id = $1 AND item_name = 'Cold Coffee'`, [ids[3]]);
@@ -116,4 +119,32 @@ test('owner and manager can take an order from the waiter screen too', async ({ 
     await expect(page.getByRole('dialog', { name: 'New order' })).toBeVisible();
     await page.getByRole('dialog', { name: 'New order' }).getByRole('button', { name: 'Close' }).click();
   }
+});
+
+test('waiter accepts a customer\'s waiting order; the customer can no longer cancel it', async ({ page }) => {
+  const c = await seedCafe({ staff: ['waiter'] });
+  const { order } = await placeOrder(c.slug, [c.item['Paneer Tikka'].id], { table_token: c.tables['2'].qr_token });
+  await signIn(page, c.staff.waiter.email);
+  await page.goto('/owner/waiter');
+  await page.getByRole('button', { name: 'Accept order' }).click();
+  await expect.poll(async () => (await q('SELECT status FROM orders WHERE id = $1', [order.id]))[0].status).toBe('confirmed');
+  await expect(page.getByRole('button', { name: 'Accept order' })).toHaveCount(0);
+  const ws = await login(c.staff.waiter.email);
+  expect((await api('PATCH', `/orders/${order.id}/status`, { token: ws.token, body: { status: 'preparing' } })).status).toBe(403);
+});
+
+test('manager: no café settings to edit; tables show New order before anyone accepts', async ({ page }) => {
+  const c = await seedCafe({ staff: ['manager'] });
+  await placeOrder(c.slug, [c.item['Paneer Tikka'].id], { table_token: c.tables['3'].qr_token });
+  await signIn(page, c.staff.manager.email);
+  await page.goto('/owner/dashboard');
+  await expect(page.getByRole('heading').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit Profile' })).toHaveCount(0);
+  await expect(page.getByTestId('setup-gaps')).toHaveCount(0);
+  await page.goto('/owner/profile');
+  await expect(page.getByTestId('profile-readonly')).toBeVisible();
+  await expect(page.getByRole('button', { name: /save/i })).toHaveCount(0);
+  await page.goto('/owner/orders');
+  await page.getByRole('button', { name: /tables/i }).first().click();
+  await expect(page.getByRole('button', { name: /^Table 3 — / })).toContainText('New order');
 });

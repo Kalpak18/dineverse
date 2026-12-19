@@ -20,7 +20,8 @@ const ONBOARDING = [
 ];
 
 export default function DashboardPage() {
-  const { cafe, updateCafe } = useAuth();
+  const { cafe, updateCafe, role } = useAuth();
+  const isOwner = role !== 'STAFF';  // managers see the dashboard but can't change café settings
   const c = (n) => fmtCurrency(n, cafe?.currency);
   const navigate  = useNavigate();
 
@@ -102,7 +103,7 @@ export default function DashboardPage() {
     <>
       <div className="space-y-6 max-w-4xl">
 
-        <SetupGaps cafe={cafe} />
+        {isOwner && <SetupGaps cafe={cafe} />}
 
         {/* Platform announcement */}
         {announcement && dismissedAnnouncement !== announcement.text && (
@@ -127,7 +128,7 @@ export default function DashboardPage() {
 
 
         {/* ── Onboarding checklist (new accounts only, dismissible) ── */}
-        {!onboardingDismissed && stats && (() => {
+        {isOwner && !onboardingDismissed && stats && (() => {
           const steps = ONBOARDING.map((s) => ({ ...s, done: s.check(stats, cafe) }));
           const doneCount = steps.filter((s) => s.done).length;
           const allDone   = doneCount === steps.length;
@@ -209,12 +210,14 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="flex flex-col items-end gap-2 flex-shrink-0">
-            <Link
-              to="/owner/profile"
-              className="whitespace-nowrap text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition-colors"
-            >
-              Edit Profile
-            </Link>
+            {isOwner && (
+              <Link
+                to="/owner/profile"
+                className="whitespace-nowrap text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition-colors"
+              >
+                Edit Profile
+              </Link>
+            )}
             <button
               onClick={handleToggleOpen}
               disabled={togglingOpen}

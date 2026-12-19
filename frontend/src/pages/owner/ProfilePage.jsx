@@ -133,7 +133,9 @@ function buildForm(cafe) {
 }
 
 export default function ProfilePage() {
-  const { cafe, updateCafe, refreshCafe } = useAuth();
+  const { cafe, updateCafe, refreshCafe, role } = useAuth();
+  // Café settings (UPI, GSTIN, bank…) are the owner's: staff can look, not change
+  const isStaff = role === 'STAFF';
   const { themeId, setThemeId } = useTheme();
   const [form, setForm]     = useState(() => buildForm(cafe));
   const [saving, setSaving] = useState(false);
@@ -280,6 +282,11 @@ export default function ProfilePage() {
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold text-gray-900">Café Profile</h1>
+      {isStaff && (
+        <p className="text-sm rounded-xl px-4 py-3 bg-gray-50 border border-gray-200 text-gray-700 flex items-center gap-2" data-testid="profile-readonly">
+          <Lock className="w-4 h-4 flex-shrink-0" />Only the café owner can change these settings. Ask them if something needs updating.
+        </p>
+      )}
 
       {/* Tab bar */}
       <div className="flex gap-1 bg-gray-100 rounded-xl p-1 overflow-x-auto">
@@ -299,6 +306,7 @@ export default function ProfilePage() {
         ))}
       </div>
 
+      <fieldset disabled={isStaff} className={`space-y-4 min-w-0 ${isStaff ? '[&_button]:hidden' : ''}`}>
       {/* ── BRANDING TAB ── */}
       {activeTab === 'branding' && (
         <div className="card space-y-5">
@@ -1178,6 +1186,7 @@ export default function ProfilePage() {
           <DangerZone cafe={cafe} />
         </div>
       )}
+      </fieldset>
     </div>
   );
 }

@@ -1430,6 +1430,11 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   if (status === 'cancelled' && req.role === 'STAFF' && !['manager', 'cashier'].includes(req.staffRole)) {
     return fail(res, 'Ask the counter to cancel the whole order — you can cancel single dishes', 403);
   }
+  // Floor staff accept a customer's order and serve food; cooking steps
+  // belong to the kitchen
+  if (req.role === 'STAFF' && req.staffRole === 'waiter' && !['confirmed', 'served'].includes(status)) {
+    return fail(res, 'Not allowed for your role: the kitchen moves orders through cooking', 403);
+  }
 
   // Acquire a per-order advisory lock so concurrent requests for the same order
   // serialize here instead of both passing the transition check simultaneously.

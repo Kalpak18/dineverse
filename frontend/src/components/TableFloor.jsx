@@ -41,8 +41,10 @@ export default function TableFloor({ orders, paidInFull, owed, onStart, onAddIte
       const unconfirmed = list.filter((o) => o.table_verified === false);
       const unpaid = list.filter((o) => o.table_verified !== false && !paidInFull(o));
       const due = unpaid.reduce((s, o) => s + owed(o), 0);
+      // Not accepted yet is "New order", not "Cooking": nobody has started it
       const state = !list.length ? 'free'
-        : list.some((o) => ['pending', 'confirmed', 'preparing'].includes(o.status)) ? 'cooking'
+        : list.some((o) => o.status === 'pending') ? 'waiting'
+        : list.some((o) => ['confirmed', 'preparing'].includes(o.status)) ? 'cooking'
           : list.some((o) => o.status === 'ready') ? 'ready'
             : unpaid.length ? 'bill' : 'paid';
       const since = list.length ? list.reduce((m, o) => (o.created_at < m ? o.created_at : m), list[0].created_at) : null;
@@ -70,12 +72,13 @@ export default function TableFloor({ orders, paidInFull, owed, onStart, onAddIte
   const open = floor.flatMap((a) => a.tables).find((t) => t.id === openId) || null;
   const STYLE = {
     free:    'bg-white border-gray-200 text-gray-700',
+    waiting: 'bg-rose-50 border-rose-300 text-rose-900',
     cooking: 'bg-amber-50 border-amber-300 text-amber-900',
     ready:   'bg-emerald-50 border-emerald-400 text-emerald-900',
     bill:    'bg-brand-50 border-brand-500 text-brand-900',
     paid:    'bg-sky-50 border-sky-300 text-sky-900',
   };
-  const LABEL = { free: 'Free', cooking: 'Cooking', ready: 'Food ready', bill: 'Bill due', paid: 'Paid' };
+  const LABEL = { free: 'Free', waiting: 'New order', cooking: 'Cooking', ready: 'Food ready', bill: 'Bill due', paid: 'Paid' };
   const multiArea = floor.length > 1;
 
   return (

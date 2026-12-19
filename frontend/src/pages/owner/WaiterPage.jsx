@@ -84,6 +84,18 @@ export default function WaiterPage() {
     burst.current.t = setTimeout(() => { burst.current = { ready: [], fresh: 0, t: null }; }, 6000);
   };
   const readyCount = (o) => (o?.items || []).filter((i) => i.item_status === 'ready').length;
+  // Served: that table leaves the "ready to serve" note (gone when none are left)
+  const clearReady = (order) => {
+    const b = burst.current;
+    const name = placeOf(order);
+    const had = b.ready.includes(name);
+    b.ready = b.ready.filter((n) => n !== name);
+    if (!b.ready.length) { toast.dismiss('waiter-ready'); return; }
+    if (!had) return;
+    toast(b.ready.length > 1 ? `Ready to serve: ${b.ready.join(', ')}` : `${b.ready[0]} is ready to serve`,
+      { id: 'waiter-ready', icon: <ConciergeBell className="w-5 h-5 flex-shrink-0" />, position: 'bottom-center', duration: 6000, style: { background: '#0f766e', color: '#fff', fontWeight: 700 } });
+  };
+
   const alertReady = (order) => {
     const b = burst.current;
     const name = placeOf(order);
@@ -121,8 +133,11 @@ export default function WaiterPage() {
       }
       setOrders((prev) => {
         // Updates without a status (table moves, rider events) only merge
-        if (updated.status && !ACTIVE_STATUSES.includes(updated.status))
+        if (updated.status && !ACTIVE_STATUSES.includes(updated.status)) {
+          const gone = prev.find((o) => o.id === updated.id);
+          if (gone) clearReady(gone);
           return prev.filter((o) => o.id !== updated.id);
+        }
         return prev.map((o) => o.id === updated.id ? { ...o, ...updated } : o);
       });
     },
@@ -138,12 +153,30 @@ export default function WaiterPage() {
     setServing((s) => ({ ...s, [orderId]: true }));
     try {
       await updateOrderStatus(orderId, 'served');
+      const done = ordersRef.current.find((o) => o.id === orderId);
+      if (done) clearReady(done);
       setOrders((prev) => prev.filter((o) => o.id !== orderId));
       toast.success('Order marked as served', { position: 'bottom-center' });
     } catch {
       toast.error('Failed — try again');
     } finally {
       setServing((s) => ({ ...s, [orderId]: false }));
+    }
+  };
+
+  // A customer's order nobody has accepted yet: the waiter can send it to
+  // the kitchen (after that the customer can no longer cancel it)
+  const [accepting, setAccepting] = useState({});
+  const handleAccept = async (orderId) => {
+    setAccepting((s) => ({ ...s, [orderId]: true }));
+    try {
+      const { data } = await updateOrderStatus(orderId, 'confirmed');
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...(data?.order || { status: 'confirmed' }) } : o)));
+      toast.success('Accepted: sent to the kitchen', { position: 'bottom-center' });
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Could not accept, try again');
+    } finally {
+      setAccepting((s) => ({ ...s, [orderId]: false }));
     }
   };
 
@@ -437,6 +470,12 @@ export default function WaiterPage() {
                           </div>
                           {r.notes && (
                             <p className="text-xs text-amber-500 mt-2 bg-amber-950/20 rounded px-2 py-1"><StickyNote className="inline-block w-3.5 h-3.5 mr-1 -mt-0.5 align-middle" />{r.notes}</p>
+                          )}
+                          {r.status === 'pending' && (
+                            <button type="button" onClick={() => handleAccept(r.id)} disabled={!!accepting[r.id]}
+                              className="mt-2 w-full min-h-[44px] rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-bold touch-manipulation disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
+                              <CircleCheck className="w-4 h-4" />{accepting[r.id] ? 'Accepting…' : 'Accept order'}
+                            </button>
                           )}
                         </div>
                       ))}

@@ -128,3 +128,17 @@ test('waiters can take orders but not money', async () => {
   assert.equal(r.status, 201);
   assert.equal((await api(srv.base, 'POST', `/orders/${r.body.order.id}/payment`, { token, body: { payment_mode: 'cash' } })).status, 403);
 });
+
+test('waiters accept a waiting order but leave cooking to the kitchen', async () => {
+  const waiter = await createStaff(srv.db, cafe.id, 'waiter');
+  const { token } = await login(srv.base, waiter.email);
+  const r = await POST('/orders/staff', { order_type: 'takeaway', items: [item(lassi)] });
+  assert.equal(r.status, 201);
+  const id = r.body.order.id;
+  await srv.db.query("UPDATE orders SET status = 'pending' WHERE id = $1", [id]); // as a customer's QR order
+  const set = (status) => api(srv.base, 'PATCH', `/orders/${id}/status`, { token, body: { status } });
+  assert.equal((await set('preparing')).status, 403);
+  assert.equal((await set('confirmed')).status, 200);
+  assert.equal((await row(id)).status, 'confirmed');
+  assert.equal((await set('ready')).status, 403);
+});
