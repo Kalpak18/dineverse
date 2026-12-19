@@ -43,7 +43,7 @@ export default function RiderHome() {
       <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-gray-100 px-4 sm:px-6 py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <span className="flex items-center gap-2 font-extrabold text-gray-900">
-            <img src="/icons/rider-logo.svg" alt="DineVerse Rider" className="w-8 h-8" />
+            <img src="/icons/rider-logo.png" alt="DineVerse Rider" className="w-8 h-8" />
             DineVerse Rider
           </span>
           <Link to="/rider/login" className="px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-800 font-medium hover:bg-gray-50">
@@ -54,7 +54,7 @@ export default function RiderHome() {
 
       <section className="bg-gradient-to-br from-orange-50 via-white to-white">
         <div className="max-w-3xl mx-auto px-5 sm:px-6 pt-12 pb-14 md:py-24 text-center">
-          <img src="/icons/rider-logo.svg" alt="DineVerse Rider" className="w-16 h-16 mx-auto shadow-lg shadow-brand-200 rounded-[22%]" />
+          <img src="/icons/rider-logo.png" alt="DineVerse Rider" className="w-16 h-16 mx-auto shadow-lg shadow-brand-200 rounded-[22%]" />
           <h1 className="mt-6 text-4xl md:text-6xl font-extrabold text-gray-900 leading-tight">
             Deliver food.<br /><span className="text-brand-500">Earn on your schedule.</span>
           </h1>

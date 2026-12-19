@@ -165,7 +165,7 @@ export default function RiderRegisterPage() {
 
         {/* Logo */}
         <div className="text-center mb-8">
-          <img src="/icons/rider-logo.svg" alt="DineVerse Rider" className="w-16 h-16 mx-auto mb-4 shadow-xl rounded-[22%]" />
+          <img src="/icons/rider-logo.png" alt="DineVerse Rider" className="w-16 h-16 mx-auto mb-4 shadow-xl rounded-[22%]" />
           <h1 className="text-2xl font-black text-gray-900">Join DineVerse Rider</h1>
           <p className="text-sm text-gray-500 mt-1">Deliver food. Earn on your schedule.</p>
         </div>

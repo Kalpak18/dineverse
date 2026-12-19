@@ -47,7 +47,7 @@ export default function RiderLoginPage() {
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-50 flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
-          <img src="/icons/rider-logo.svg" alt="DineVerse Rider" className="w-14 h-14 mx-auto mb-3 shadow-lg rounded-[22%]" />
+          <img src="/icons/rider-logo.png" alt="DineVerse Rider" className="w-14 h-14 mx-auto mb-3 shadow-lg rounded-[22%]" />
           <h1 className="text-2xl font-black text-gray-900">DineVerse Rider</h1>
           <p className="text-sm text-gray-500 mt-1">Log in to see your delivery jobs</p>
         </div>
