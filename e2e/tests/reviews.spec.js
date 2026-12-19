@@ -14,7 +14,7 @@ async function ratedCafe(name, stars, comment) {
 
 test('explore: rating pill, filters, and reviews from the card; owner replies', async ({ page, browser }) => {
   test.setTimeout(90000);
-  const tag = `Rv${Date.now() % 100000}`;
+  const tag = `Rv${Date.now() % 100000}${Math.random().toString(36).slice(2, 6)}`;
   const good = await ratedCafe(`${tag} Good`, 5, 'Best paneer in town');
   await ratedCafe(`${tag} Okay`, 3, 'Fine');
   const closed = await seedCafe({ extra: { name: `${tag} Shut` } });
@@ -29,6 +29,7 @@ test('explore: rating pill, filters, and reviews from the card; owner replies', 
   await expect(goodCard.getByTestId('rating-pill')).toHaveText('5.0');
   await expect(goodCard).toContainText('for two');
   await expect(cards.filter({ hasText: `${tag} Shut` })).toContainText('Closed');
+  await expect(cards.last()).toContainText(`${tag} Shut`); // closed places sit below the open ones
   await expect(cards.filter({ hasText: `${tag} Shut` }).getByTestId('rating-pill')).toHaveText('New');
 
   await page.getByTestId('filter-rating4').click();

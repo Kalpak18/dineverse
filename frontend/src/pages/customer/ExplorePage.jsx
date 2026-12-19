@@ -176,7 +176,7 @@ export default function ExplorePage() {
         setFetchError(false);
         if (!q) writeJSON(sessionStorage, LIST_KEY, { cafes: data.cafes, offer: data.offer || null });
       } else {
-        setSuggestions(data.cafes.slice(0, 6));
+        setSuggestions([...data.cafes].sort((a, b) => (a.is_open === false) - (b.is_open === false)).slice(0, 6));
       }
     } catch {
       if (abortRef.current !== token) return;
@@ -300,6 +300,9 @@ export default function ExplorePage() {
   const shown = cafes
     .filter((c) => filters.every((k) => FILTERS.find((f) => f.key === k).test(c)))
     .sort((a, b) => {
+      // Open places first, closed ones below (still shown, greyed)
+      const shut = (a.is_open === false) - (b.is_open === false);
+      if (shut) return shut;
       if (sort === 'rating') {
         const ra = parseInt(a.rating_count) > 0 ? Number(a.avg_rating) : -1;
         const rb = parseInt(b.rating_count) > 0 ? Number(b.avg_rating) : -1;
