@@ -28,7 +28,9 @@ test('cashier shift: pay-first cash counts in the drawer, UPI claim on Bills, cl
   await pad.getByRole('button', { name: 'Place & take payment' }).click();
   await page.getByRole('group', { name: 'Quick cash amounts' }).getByRole('button', { name: '₹500' }).click();
   await expect(page.getByLabel('Cash Received')).toHaveValue('500');
-  await expect(page.getByText('₹260.00')).toBeVisible(); // change
+  // Change to hand back sits right above Mark Paid, on screen without scrolling
+  await expect(page.getByTestId('change-pinned')).toHaveText('Return ₹260.00 to the customer');
+  await expect(page.getByTestId('change-pinned')).toBeInViewport();
   await page.getByRole('button', { name: /Mark Paid/ }).click();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
   await expect(page.getByText(/^New order TK/)).toHaveCount(0); // no echo of the order just placed here

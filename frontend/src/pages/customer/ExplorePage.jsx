@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX, BadgePercent, Clock, Motorbike, ArrowUpDown, X } from 'lucide-react';
+import { MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX, BadgePercent, Clock, Motorbike, ArrowUpDown, X, UtensilsCrossed } from 'lucide-react';
 import { getNearbyCafes } from '../../services/api';
 import RatingPill from '../../components/RatingPill';
 import { getCustomer } from '../../utils/customerAccount';
@@ -67,8 +67,15 @@ function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
             <img src={cafe.logo_url} alt="" loading="lazy" className={`w-20 h-20 rounded-2xl object-cover shadow-md ${closed ? 'grayscale' : ''}`} />
           </div>
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-brand-50 to-orange-100 flex items-center justify-center">
-            <span className="text-5xl font-extrabold text-brand-300">{cafe.name.charAt(0)}</span>
+          // No photo yet: a calm patterned tile with the café's name and food
+          // type, instead of one huge letter
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-6 text-center bg-gradient-to-br from-brand-50 via-orange-50 to-amber-100"
+            style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(234,88,12,0.12) 1px, transparent 0)', backgroundSize: '14px 14px' }}>
+            <span className="w-12 h-12 rounded-2xl bg-white/90 shadow-sm flex items-center justify-center text-brand-500">
+              <UtensilsCrossed className="w-6 h-6" aria-hidden="true" />
+            </span>
+            <span className="text-sm font-bold text-gray-700 line-clamp-2">{cafe.name}</span>
+            {cuisines && <span className="text-[11px] text-gray-500 truncate max-w-full">{cuisines}</span>}
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
@@ -300,7 +307,10 @@ export default function ExplorePage() {
       }
       if (sort === 'price') return (a.cost_for_two || 1e9) - (b.cost_for_two || 1e9);
       return (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9);
-    });
+    })
+    // Location off: distances would be measured from a stand-in spot, not
+    // from the customer, so they aren't shown at all
+    .map((c) => (approxLoc ? { ...c, distance_km: null } : c));
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -341,7 +351,7 @@ export default function ExplorePage() {
             {/* Suggestion dropdown */}
             {hasSuggestions && (
               <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-gray-200 rounded-2xl shadow-xl z-40 overflow-hidden">
-                {suggestions.map((cafe, i) => (
+                {suggestions.map((c) => (approxLoc ? { ...c, distance_km: null } : c)).map((cafe, i) => (
                   <button
                     key={cafe.id}
                     type="button"
@@ -509,7 +519,7 @@ export default function ExplorePage() {
                 <p className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-3">
                   {shown.length} {shown.length === 1 ? 'place' : 'places'}
                   {query.trim() ? <> for “{query.trim()}”</>
-                    : approxLoc || parseFloat(shown[0]?.distance_km) <= 30 ? ' around you' : ' nearest to you'}
+                    : approxLoc ? '' : parseFloat(shown[0]?.distance_km) <= 30 ? ' around you' : ' nearest to you'}
                 </p>
                 {approxLoc && !query.trim() && (
                   <p className="text-xs text-gray-500 -mt-2 mb-3 flex items-center gap-1.5">

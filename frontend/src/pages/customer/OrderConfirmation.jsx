@@ -23,6 +23,15 @@ import {
   Banknote, Coins, Star, ShoppingBag, MessageCircle, Phone, Divide,
 } from 'lucide-react';
 
+// "Chicken Rice (Half) + Extra cheese": the size and add-ons the customer
+// picked, the same as on the bill and the kitchen ticket
+function itemLabel(item) {
+  let mods = item.selected_modifiers;
+  if (typeof mods === 'string') { try { mods = JSON.parse(mods); } catch { mods = null; } }
+  const extras = Array.isArray(mods) ? mods.map((m) => m?.option_name || m?.name).filter(Boolean) : [];
+  return `${item.item_name}${item.variant_name ? ` (${item.variant_name})` : ''}${extras.length ? ` + ${extras.join(', ')}` : ''}`;
+}
+
 const STATUS_LABELS = {
   pending:   { label: 'Order Received', color: 'text-yellow-600 bg-yellow-50', icon: Hourglass },
   confirmed: { label: 'Accepted',       color: 'text-blue-600 bg-blue-50',    icon: CircleCheck },
@@ -64,8 +73,11 @@ function OrderProgress({ order }) {
     <ol className="flex items-start mb-4" aria-label="Order progress">
       {steps.map(([key, label], i) => {
         const r = STEP_RANK[key];
-        const done = doneAll || rank > r;
-        const current = !doneAll && rank === r;
+        // The last step (Served / Picked up / Delivered) is finished the
+        // moment it is reached: a tick, not a pulsing number
+        const last = i === steps.length - 1;
+        const done = doneAll || rank > r || (last && rank >= r);
+        const current = !done && rank === r;
         return (
           <li key={key} className="flex-1 flex flex-col items-center text-center relative" aria-current={current ? 'step' : undefined}>
             {i > 0 && <span className={`absolute top-3 right-1/2 w-full h-0.5 ${done || current ? 'bg-green-500' : 'bg-gray-200'}`} aria-hidden="true" />}
@@ -735,7 +747,7 @@ export default function OrderConfirmation() {
                       <div key={item.id}>
                         <div className="flex justify-between text-sm">
                           <span className={`text-gray-700 ${isCancelled || order.status === 'cancelled' ? 'line-through text-gray-400' : ''}`}>
-                            {item.item_name} × {item.quantity}
+                            {itemLabel(item)} × {item.quantity}
                           </span>
                           <span className={`font-medium ${isCancelled || order.status === 'cancelled' ? 'line-through text-gray-400' : ''}`}>
                             {isCancelled ? <span className="text-red-400 text-xs font-semibold">Unavailable</span> : c(item.subtotal)}
@@ -1136,7 +1148,7 @@ export default function OrderConfirmation() {
               <div className="border-t border-dashed border-gray-200 pt-3 space-y-1.5">
                 {(receiptOrder.items || []).map((item, i) => (
                   <div key={i} className="flex justify-between text-sm">
-                    <span className="text-gray-700">{item.item_name} × {item.quantity}</span>
+                    <span className="text-gray-700">{itemLabel(item)} × {item.quantity}</span>
                     <span className="font-medium text-gray-900">{c(item.subtotal)}</span>
                   </div>
                 ))}
@@ -1236,7 +1248,7 @@ export default function OrderConfirmation() {
                   </p>
                   {(order.items || []).map((item, j) => (
                     <div key={j} className="flex justify-between text-sm text-gray-700 py-0.5">
-                      <span>{item.item_name} × {item.quantity}</span>
+                      <span>{itemLabel(item)} × {item.quantity}</span>
                       <span>{c(item.subtotal)}</span>
                     </div>
                   ))}

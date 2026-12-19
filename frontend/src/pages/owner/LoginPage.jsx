@@ -83,14 +83,12 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-brand-50 to-orange-100 flex items-center justify-center px-4">
-      <a href={appUrl('customer', '/')} className="fixed top-4 left-4 z-50" aria-label="DineVerse home">
-        <img src="/icons/header_logo_round_192x192.png" alt="DineVerse" className="w-9 h-9 rounded-full shadow-sm" />
-      </a>
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="flex justify-center mb-3">
+          {/* One logo (a second one in the corner looked doubled); it links home */}
+          <a href={appUrl('customer', '/')} className="flex justify-center mb-3" aria-label="DineVerse home">
             <DineLogo size="xl" />
-          </div>
+          </a>
           <p className="text-gray-500 text-sm mt-1">Owner & Staff dashboard</p>
         </div>
 

@@ -1208,6 +1208,13 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
             <p className="text-xs text-gray-400 italic">+{order.items.length - 3} more…</p>
           )}
         </div>
+        {/* The customer's note (allergies, "less spicy"): on the card itself,
+            not only inside the detail view */}
+        {order.notes && (
+          <p className="mt-2 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs font-semibold text-amber-900 break-words" data-testid="order-note">
+            <StickyNote className="inline-block w-3.5 h-3.5 mr-1 -mt-0.5 align-middle" aria-hidden="true" />Note: {order.notes}
+          </p>
+        )}
       </div>
 
       {/* Table confirmation — unverified dine-in orders stay off table bills */}
@@ -2083,6 +2090,13 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
         {bill.canCollect === false && (
           <p className="text-xs text-center text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
             Payment can be taken once the order is Ready or Served — you can print a draft bill now.
+          </p>
+        )}
+        {/* Change to hand back, pinned next to the button: the box above
+            scrolls out of view on phones */}
+        {!splitOn && isCash && cashInput && (
+          <p className={`text-center text-sm font-bold rounded-lg px-3 py-1.5 ${isValid ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`} data-testid="change-pinned">
+            {isValid ? `Return ${c(change)} to the customer` : `Short by ${c(grandTotal - cash)}`}
           </p>
         )}
         {bill.canCollect !== false && <button

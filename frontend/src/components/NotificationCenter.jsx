@@ -175,8 +175,17 @@ export default function NotificationCenter({ cafeId }) {
       });
     };
 
+    // Answered elsewhere (a table call handled on any device): drop those
+    // alerts and take the true count from the server
+    const onRead = ({ ids } = {}) => {
+      const gone = new Set(ids || []);
+      setAlerts((prev) => prev.filter((a) => !gone.has(a.dbId)));
+      getNotifications().then(({ data }) => setUnreadCount(data.unread_count || 0)).catch(() => {});
+    };
+
     socket.on('connect',       onConnect);
     socket.on('notification',  onNotification);
+    socket.on('notifications_read', onRead);
     socket.on('new_order',     onNewOrder);
     socket.on('order_updated', onOrderUpdated);
 
@@ -191,6 +200,7 @@ export default function NotificationCenter({ cafeId }) {
     return () => {
       socket.off('connect',       onConnect);
       socket.off('notification',  onNotification);
+      socket.off('notifications_read', onRead);
       socket.off('new_order',     onNewOrder);
       socket.off('order_updated', onOrderUpdated);
       window.removeEventListener('auth:logout', onLogout);

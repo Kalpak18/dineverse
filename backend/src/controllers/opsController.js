@@ -74,24 +74,37 @@ exports.prepareDemoOrder = asyncHandler(async (req, res, next) => {
     [req.cafeId, KITCHEN_STATUSES]
   );
   if (n >= 12) return ok(res, { skipped: 'enough_open' });
-  // Plain dishes only: no stock tracking (a demo must not eat real stock),
-  // no variants or add-ons to choose.
+  // No stock-tracked dishes (a demo must not eat real stock) and none with a
+  // required add-on choice. Dishes sold in sizes (Half/Full) are fine: the
+  // demo picks one of the sizes, so cafés whose whole menu has sizes work.
   const { rows: menu } = await db.query(
-    `SELECT mi.id FROM menu_items mi
+    `SELECT mi.id,
+            (SELECT v.id FROM item_variants v
+              WHERE v.item_id = mi.id AND COALESCE(v.is_available, true)
+              ORDER BY random() LIMIT 1) AS variant_id,
+            EXISTS (SELECT 1 FROM item_variants v WHERE v.item_id = mi.id) AS has_variants
+       FROM menu_items mi
       WHERE mi.cafe_id = $1 AND mi.is_available = true AND NOT COALESCE(mi.track_stock, false)
-        AND NOT EXISTS (SELECT 1 FROM item_variants v WHERE v.item_id = mi.id)
-        AND NOT EXISTS (SELECT 1 FROM item_modifier_groups g WHERE g.item_id = mi.id)
-        AND NOT EXISTS (SELECT 1 FROM category_modifier_groups g WHERE g.category_id = mi.category_id)
-      ORDER BY random() LIMIT 3`,
+        AND NOT EXISTS (SELECT 1 FROM item_modifier_groups ig JOIN modifier_groups g ON g.id = ig.group_id
+                         WHERE ig.item_id = mi.id AND (g.is_required OR COALESCE(g.min_selections, 0) > 0))
+        AND NOT EXISTS (SELECT 1 FROM category_modifier_groups cg JOIN modifier_groups g ON g.id = cg.group_id
+                         WHERE cg.category_id = mi.category_id AND (g.is_required OR COALESCE(g.min_selections, 0) > 0))
+      ORDER BY random() LIMIT 6`,
     [req.cafeId]
   );
-  if (!menu.length) return fail(res, 'Add a few simple menu items (no variants/add-ons) to run the demo', 400);
-  const count = 1 + Math.floor(Math.random() * menu.length);
+  // A dish with sizes but none available right now can't be ordered
+  const usable = menu.filter((m) => !m.has_variants || m.variant_id).slice(0, 3);
+  if (!usable.length) return fail(res, 'Demo needs at least one available dish without a required add-on choice', 400);
+  const count = 1 + Math.floor(Math.random() * usable.length);
   req.params.slug = c.slug;
   req.body = {
     order_type: 'takeaway',
     customer_name: `${pick(DEMO_NAMES)} (demo)`,
-    items: menu.slice(0, count).map((m) => ({ menu_item_id: m.id, quantity: 1 + Math.floor(Math.random() * 2) })),
+    items: usable.slice(0, count).map((m) => ({
+      menu_item_id: m.id,
+      ...(m.variant_id ? { variant_id: m.variant_id } : {}),
+      quantity: 1 + Math.floor(Math.random() * 2),
+    })),
     notes: pick(DEMO_NOTES) || undefined,
   };
   req.staffOrder = { table: null, partyId: null, addedTo: null, demo: true };

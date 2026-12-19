@@ -84,6 +84,8 @@ export default function CartPage() {
 
   // Table / order-type re-confirm state
   const [showTableModal, setShowTableModal] = useState(false);
+  // 'new': after a paid order, where are you now; 'choose': pick / change the table
+  const [tableWhy, setTableWhy] = useState('new');
   const [tableForm, setTableForm] = useState({ order_type: 'dine-in', table_number: '' });
   const [tableAreas, setTableAreas] = useState([]);
   const [tableDropOpen, setTableDropOpen] = useState(false);
@@ -279,6 +281,7 @@ export default function CartPage() {
       table_number: '',
       area_id: '',
     });
+    setTableWhy('new');
     setShowTableModal(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsTableConfirm]);
@@ -485,10 +488,22 @@ export default function CartPage() {
     return false;
   };
 
+  // Customers browse before saying where they sit: a dine-in order without
+  // a scanned table QR asks for the table here, once
+  const askTableIfMissing = () => {
+    if (session?.order_type !== 'dine-in' || session?.table_token || String(session?.table_number || '').trim()) return false;
+    setTableForm({ order_type: 'dine-in', table_number: '', area_id: session?.area_id || '' });
+    setTableWhy('choose');
+    setShowTableModal(true);
+    toast('Which table are you at?', { id: 'need-table' });
+    return true;
+  };
+
   const handlePlaceOrder = async () => {
     if (submittingRef.current) return;
     setOrderError(null);
     if (!checkDetails()) return;
+    if (askTableIfMissing()) { setShowConfirm(false); return; }
     // Remember them for next time (and for the menu header)
     try {
       const sk = `session_${slug}`;
@@ -699,9 +714,8 @@ export default function CartPage() {
         <div className="flex items-center justify-between px-4 py-2 bg-gray-50 border-t border-gray-100">
           <div className="flex items-center gap-1.5 text-xs text-gray-600">
             {session.order_type === 'takeaway' ? <ShoppingBag className="w-3.5 h-3.5" /> : session.order_type === 'delivery' ? <Motorbike className="w-3.5 h-3.5" /> : <UtensilsCrossed className="w-3.5 h-3.5" />}
-            <span className="font-medium">{session.table_number || session.order_type}</span>
-            <span className="text-gray-400">·</span>
-            <span className="text-gray-500">{session.customer_name}</span>
+            <span className="font-medium">{session.table_number || (session.order_type === 'dine-in' ? 'Table not chosen yet' : session.order_type)}</span>
+            {session.customer_name && <><span className="text-gray-400">·</span><span className="text-gray-500">{session.customer_name}</span></>}
           </div>
           <button
             onClick={() => {
@@ -710,6 +724,7 @@ export default function CartPage() {
                 table_number: session?.order_type === 'dine-in' ? (session?.table_number || '') : '',
                 area_id:      session?.area_id || '',
               });
+              setTableWhy('choose');
               setShowTableModal(true);
             }}
             className="text-xs text-brand-600 font-medium hover:underline px-2 py-2 -my-2"
@@ -1233,6 +1248,7 @@ export default function CartPage() {
             onClick={() => {
               // Validate delivery form before opening confirm modal so errors show inline
               if (!checkDetails()) return;
+              if (askTableIfMissing()) return;
               if (isDelivery && !deliveryForm.delivery_address.trim()) {
                 setAddrErr(true);
                 const el = document.getElementById('delivery-address');
@@ -1265,9 +1281,9 @@ export default function CartPage() {
                 <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-3">
                   <UtensilsCrossed className="w-6 h-6" />
                 </div>
-                <h3 className="font-bold text-gray-900 text-lg">New Order?</h3>
+                <h3 className="font-bold text-gray-900 text-lg">{tableWhy === 'choose' ? 'Where are you sitting?' : 'New Order?'}</h3>
                 <p className="text-sm text-gray-500 mt-1">
-                  {isDelivery ? 'Your previous order is done. Check the order type for this new order.' : "Your previous order was paid. Please confirm where you're sitting for this new order."}
+                  {tableWhy === 'choose' ? 'Pick your table so the food comes to the right place.' : isDelivery ? 'Your previous order is done. Check the order type for this new order.' : "Your previous order was paid. Please confirm where you're sitting for this new order."}
                 </p>
               </div>
 

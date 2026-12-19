@@ -83,7 +83,7 @@ function QRModal({ table, slug, onClose, onRotated }) {
 
 export default function TablesPage() {
   const { cafe } = useAuth();
-  const [tab, setTab]             = useState('live'); // 'live' | 'setup'
+  const [tab, setTab]             = useState('setup'); // 'setup' | 'live'
   const [areas, setAreas]         = useState([]);
   const [unassigned, setUnassigned] = useState([]);
   const [loading, setLoading]     = useState(true);
@@ -231,15 +231,15 @@ export default function TablesPage() {
       {/* Page header + tab switcher */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Tables</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Table setup</h1>
           <p className="text-gray-500 text-sm mt-1">
-            Live floor view and table setup.
+            Add tables and print their QR cards. The live floor is in Orders, under Tables.
           </p>
         </div>
         <div className="flex rounded-xl border border-gray-200 overflow-hidden text-sm">
           {[
-            { key: 'live',  label: 'Live View', icon: CircleDot },
             { key: 'setup', label: 'Setup',     icon: Settings },
+            { key: 'live',  label: 'Live View', icon: CircleDot },
           ].map(({ key, label, icon: TabIcon }) => (
             <button
               key={key}

@@ -400,20 +400,15 @@ export default function CafeEntry() {
 
   const validate = () => {
     const e = {};
-    // Name + phone before the menu: the café needs to know whose order it is.
+    // Browse first: name, phone and table are asked for at checkout if they
+    // are still missing. Only something typed wrong is pointed out here.
     // Same phone rule as the cart (10 digits in India, 6–12 elsewhere).
-    if (!form.customer_name.trim()) e.customer_name = t('cart.needName');
     const local = form.customer_phone.replace(/^\+\d+\s/, '').replace(/\D/g, '');
     const isIndia = !/^\+/.test(form.customer_phone) || form.customer_phone.startsWith('+91 ');
-    if (isIndia ? local.length !== 10 : (local.length < 6 || local.length > 12)) e.customer_phone = t('cart.needPhone');
-    if (form.order_type === 'dine-in') {
-      if (!form.table_number.trim()) e.table_number = 'Please enter your table number';
-    }
-    // delivery: address is collected at CartPage — no table needed here
+    if (local && (isIndia ? local.length !== 10 : (local.length < 6 || local.length > 12))) e.customer_phone = t('cart.needPhone');
     setErrors(e);
-    const first = e.customer_name ? 'entry-name' : e.customer_phone ? 'entry-phone' : null;
-    if (first) {
-      const el = document.getElementById(first);
+    if (e.customer_phone) {
+      const el = document.getElementById('entry-phone');
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       el?.focus({ preventScroll: true });
     }
@@ -496,10 +491,11 @@ export default function CafeEntry() {
   const nameStyleCss = parseNameStyle(cafe.name_style);
 
   return (
-    <div className="menu-theme min-h-screen flex items-center justify-center px-4 py-8"
+    <div className="menu-theme relative min-h-screen flex items-center justify-center px-4 pt-16 pb-8 sm:py-8"
       style={{ background: 'linear-gradient(165deg, color-mix(in srgb, var(--m-accent) 12%, var(--m-bg)) 0%, var(--m-bg) 55%)' }}>
       <CafeSeoHead cafe={cafe} slug={slug} />
-      <Link to="/" className="fixed top-4 left-4 z-50">
+      {/* Scrolls with the page (fixed, it sat on top of the café's text) */}
+      <Link to="/" className="absolute top-4 left-4 z-10" aria-label="DineVerse home">
         <img src="/icons/header_logo_round_192x192.png" alt="DineVerse" className="w-9 h-9 rounded-full shadow-sm" />
       </Link>
       <div className="w-full max-w-sm">
@@ -605,17 +601,18 @@ export default function CafeEntry() {
               </div>
             </div>
 
-            {/* Name + phone are required before the menu (prefilled for
-                returning customers and signed-in accounts) */}
+            {/* Name + phone (prefilled for returning customers and signed-in
+                accounts). Optional here: the cart asks for whatever is missing */}
+            <p className="text-xs m-muted -mb-1" data-testid="entry-optional-hint">{t('entry.optionalNow')}</p>
             {/* Name */}
             <div>
               <label className="label" htmlFor="entry-name">
-                {t('entry.name')} <span className="text-red-500">*</span>
+                {t('entry.name')}
               </label>
               <input
                 id="entry-name" autoComplete="name"
                 type="text" placeholder="e.g. Rahul" className={`input ${errors.customer_name ? 'border-red-400' : ''}`}
-                aria-required="true" aria-invalid={!!errors.customer_name}
+                aria-invalid={!!errors.customer_name}
                 value={form.customer_name}
                 onChange={(e) => { setErrors((er) => ({ ...er, customer_name: undefined })); setForm({ ...form, customer_name: e.target.value }); }}
               />
@@ -625,7 +622,7 @@ export default function CafeEntry() {
             {/* Phone */}
             <div>
               <label className="label" htmlFor="entry-phone">
-                {t('entry.phone')} <span className="text-red-500">*</span>
+                {t('entry.phone')}
               </label>
               <PhoneInput
                 id="entry-phone"

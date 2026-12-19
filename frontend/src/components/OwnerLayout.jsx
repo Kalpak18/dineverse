@@ -34,7 +34,7 @@ const ALL_NAV = [
   { to: '/owner/analytics',    label: 'Analytics',    icon: 'analytics',    group: 'grow', roles: ['owner', 'manager'] },
   { to: '/owner/gst',          label: 'GST & Tally',  icon: 'gst',          group: 'grow', roles: ['owner', 'manager'] },
   { to: '/owner/staff',        label: 'Staff',        icon: 'staff',        group: 'settings', roles: ['owner'] },
-  { to: '/owner/tables',       label: 'Tables',       icon: 'tables',       group: 'operate', roles: ['owner', 'manager'] },
+  { to: '/owner/tables',       label: 'Table setup',  icon: 'tables',       group: 'operate', roles: ['owner', 'manager'] },
   { to: '/owner/inventory',    label: 'Inventory',    icon: 'inventory',    group: 'menu', roles: ['owner', 'manager'] },
   { to: '/owner/customers',    label: 'Customers',    icon: 'customers',    group: 'grow', roles: ['owner', 'manager'] },
   { to: '/owner/waitlist',     label: 'Waitlist',     icon: 'waitlist',     group: 'operate', roles: ['owner', 'manager', 'cashier'] },

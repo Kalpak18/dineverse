@@ -1605,6 +1605,36 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
     );
   }
 
+  // Accepting a dine-in order whose table the customer typed (no QR scan)
+  // also confirms that table when it names exactly one of the café's tables
+  // and nobody else is seated there. Saves a separate tap on every order at
+  // cafés that haven't put QR cards on the tables yet.
+  if (fromStatus === 'pending' && status === 'confirmed') {
+    const { rows: [u] } = await client.query(
+      `SELECT order_type, table_number, table_verified FROM orders WHERE id = $1`, [id]);
+    if (u && u.order_type === 'dine-in' && u.table_verified === false && u.table_number) {
+      const { rows: tables } = await client.query(
+        `SELECT t.id, t.label, a.name AS area_name FROM cafe_tables t
+           LEFT JOIN areas a ON a.id = t.area_id
+          WHERE t.cafe_id = $1 AND t.is_active = true`, [req.cafeId]);
+      const want = canonicalTableLabel(u.table_number).toLowerCase();
+      const hits = tables.filter((t) => canonicalTableLabel(t.label, t.area_name).toLowerCase() === want
+        || canonicalTableLabel(t.label).toLowerCase() === want);
+      // Only a free table: if another party is already seated there, a
+      // wrong or prank number could land on their bill, so staff confirm it
+      // by hand as before
+      const busy = hits.length === 1 && (await client.query(
+        `SELECT 1 FROM orders
+          WHERE cafe_id = $1 AND table_id = $2 AND id <> $3 AND table_verified = true
+            AND status NOT IN ('paid', 'cancelled') LIMIT 1`,
+        [req.cafeId, hits[0].id, id])).rows.length > 0;
+      if (hits.length === 1 && !busy) {
+        await moveOrdersToTable(client, req.cafeId, [id],
+          { id: hits[0].id, label: canonicalTableLabel(hits[0].label, hits[0].area_name) });
+      }
+    }
+  }
+
   await client.query('COMMIT');
   // Done with the transaction: hand the connection back before the reads
   // below borrow their own (holding it starves the pool under load)

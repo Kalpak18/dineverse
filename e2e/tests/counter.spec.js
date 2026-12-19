@@ -28,6 +28,9 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/billing');
   await expect(page.getByText('₹8.00 platform fee to remit')).toBeVisible();
+  // Small amounts wait for month-end; paying early is still possible
+  await expect(page.getByTestId('small-balance')).toBeVisible();
+  await page.getByRole('button', { name: 'Pay now anyway' }).click();
   // Phone: tap to open the UPI app. Laptop: a QR to scan with the phone.
   const phone = (page.viewportSize()?.width || 0) < 640;
   const upi = phone

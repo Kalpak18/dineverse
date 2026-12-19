@@ -1,6 +1,6 @@
 // Customer journeys through the real UI, with the owner watching live.
 const { test, expect } = require('../fixtures');
-const { seedCafe, signIn, login, orderViaUi, advance, api, q, watchPage, openMenu } = require('../support');
+const { seedCafe, signIn, login, orderViaUi, advance, api, q, watchPage, openMenu, placeOrder } = require('../support');
 
 test('QR dine-in order reaches the owner live and status flows back to the customer', async ({ page, browser }) => {
   const problems = watchPage(page);
@@ -153,35 +153,48 @@ async function toCart(page, c, items = ['Cold Coffee']) {
   await expect(page.getByRole('button', { name: /^Place Order/ })).toBeVisible();
 }
 
-test('name and number are required before the menu; mistakes show on the field; a pasted +91 number is understood', async ({ page }) => {
+test('browse first: the menu opens with nothing typed; the cart asks for name, number and table', async ({ page }) => {
   const c = await seedCafe();
-  await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
-  const menu = page.getByRole('button', { name: /View Menu/ });
-  const name = page.locator('#entry-name');
-  const phone = page.locator('#entry-phone');
-  await menu.click();
-  await expect(page).not.toHaveURL(/\/menu/);
-  await expect(name).toHaveAttribute('aria-invalid', 'true');
-  await expect(name).toBeFocused();
-  await expect(page.getByText('Please enter your name')).toBeVisible();
-  await name.fill('Sam');
-  await phone.fill('12345678'); // 8 digits: "+91 " must not count towards 10
-  await menu.click();
-  await expect(page).not.toHaveURL(/\/menu/);
-  await expect(page.getByText('Please enter your mobile number')).toBeVisible();
-  await phone.fill('+91 98765 43210');
-  await expect(phone).toHaveValue('9876543210');
-  await menu.click();
+  await page.goto(`/cafe/${c.slug}`);                       // no table QR
+  await expect(page.getByTestId('entry-optional-hint')).toBeVisible();
+  await page.getByRole('button', { name: /View Menu/ }).click();
+  await page.waitForURL(/\/menu/);
+  // No tutorial popping up over the menu
+  await expect(page.getByText('Browse the Menu')).toHaveCount(0);
   await page.getByRole('textbox', { name: /Search dishes/ }).fill('Cold Coffee');
   await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();
-  // Already given: the cart doesn't ask again
-  await expect(page.getByRole('textbox', { name: 'Your name *' })).toHaveCount(0);
+  await expect(page.getByText('Table not chosen yet')).toBeVisible();
+
+  const name = page.locator('#cart-name');
+  const phone = page.locator('#cart-phone');
+  await page.getByRole('button', { name: /^Place Order/ }).click();
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+  await name.fill('Sam');
+  await phone.fill('+91 98765 43210');                      // a pasted +91 number is understood
+  await expect(phone).toHaveValue('9876543210');
+  await page.getByRole('button', { name: /^Place Order/ }).click();
+  // Then the table, once
+  await expect(page.getByRole('heading', { name: 'Where are you sitting?' })).toBeVisible();
+  await page.getByPlaceholder('e.g. 5 or Table 5').fill('2');
+  await page.getByRole('button', { name: '2', exact: true }).click();     // pick it from the list
+  await page.getByRole('button', { name: 'Confirm & Continue' }).click();
   await page.getByRole('button', { name: /^Place Order/ }).click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);
-  const [o] = await q('SELECT customer_phone FROM orders WHERE cafe_id = $1', [c.cafe.id]);
+  const [o] = await q('SELECT customer_name, customer_phone, table_number FROM orders WHERE cafe_id = $1', [c.cafe.id]);
+  expect(o.customer_name).toBe('Sam');
   expect(o.customer_phone.replace(/\D/g, '')).toMatch(/9876543210$/);
+  expect(o.table_number).toMatch(/2$/);
+});
+
+test('a wrong number on the entry screen is still pointed out', async ({ page }) => {
+  const c = await seedCafe();
+  await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
+  await page.locator('#entry-phone').fill('12345678');      // 8 digits: "+91 " must not count towards 10
+  await page.getByRole('button', { name: /View Menu/ }).click();
+  await expect(page).not.toHaveURL(/\/menu/);
+  await expect(page.getByText('Please enter your mobile number')).toBeVisible();
 });
 
 test('cancel needs a second tap, says "Order cancelled", and Back never lands on an empty cart', async ({ page }) => {
@@ -226,4 +239,12 @@ test('once food is served the tracking card no longer says it is being prepared'
   await advance(token, order.id, 'served');
   await expect(page.getByText('Served').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Cannot cancel/ })).toHaveCount(0);
+});
+
+test('the customer\'s note is on the cashier\'s order card, not only inside the order', async ({ page }) => {
+  const c = await seedCafe();
+  await placeOrder(c.slug, [c.item['Paneer Tikka'].id], { table_token: c.tables['1'].qr_token, notes: 'Allergy: peanuts' });
+  await signIn(page, c.cafe.email);
+  await page.goto('/owner/orders');
+  await expect(page.getByTestId('order-note')).toHaveText('Note: Allergy: peanuts');
 });

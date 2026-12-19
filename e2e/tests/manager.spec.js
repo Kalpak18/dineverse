@@ -29,6 +29,7 @@ test('tables labelled "2" show as occupied while that table has an open order', 
 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/tables');
+  await page.getByRole('button', { name: 'Live View' }).click();
   await expect(page.getByText('2 Occupied')).toBeVisible();
   await expect(page.getByText('1 Available')).toBeVisible();
   await advance(token, order.id, 'served');

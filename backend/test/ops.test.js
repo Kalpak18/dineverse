@@ -128,3 +128,16 @@ test('Google review link: only Google URLs, owner sees it', async () => {
   assert.equal((await api(srv.base, 'PATCH', '/cafes/review-link', { token: waiter, body: { google_review_url: '' } })).status, 403);
   assert.equal((await set('')).body.google_review_url, null);
 });
+
+test('demo works when every dish comes in sizes (Half/Full)', async () => {
+  const c = await createCafe(srv.db);
+  const tok = (await login(srv.base, c.email)).token;
+  const rice = await createMenuItem(srv.db, c.id, 'Schezwan Rice', 150);
+  await srv.db.query(`INSERT INTO item_variants (item_id, name, price) VALUES ($1, 'Half', 90), ($1, 'Full', 150)`, [rice.id]);
+  const t = await api(srv.base, 'POST', '/orders/demo/tick', { token: tok });
+  assert.equal(t.status, 201, JSON.stringify(t.body));
+  const { rows } = await srv.db.query(
+    `SELECT oi.variant_name FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.cafe_id = $1`, [c.id]);
+  assert.ok(rows.length >= 1);
+  assert.ok(rows.every((r) => ['Half', 'Full'].includes(r.variant_name)));
+});

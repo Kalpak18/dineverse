@@ -111,6 +111,7 @@ export default function BillingPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab]         = useState('overview');
   const [paying, setPaying]   = useState(false);
+  const [payAnyway, setPayAnyway] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -186,6 +187,13 @@ export default function BillingPage() {
   const totalNet          = parseFloat(data.total_net_revenue || 0);
   const totalGmv          = parseFloat(data.total_gmv || 0);
   const totalComm         = parseFloat(data.total_commission || 0);
+  const owedEarlier       = parseFloat(data.cash_owed_earlier || 0);
+  const smallBelow        = parseFloat(data.small_settle_below ?? 100);
+  // Small balances aren't worth a payment: they roll into month-end
+  const isSmall           = cashOwed > 0 && cashOwed < smallBelow;
+  // Pay options: always for bigger amounts, a claim already sent, or on request
+  const showPay           = !isSmall || payAnyway || !!data.balance?.pending_claim;
+  const onlineOrders      = data.online_orders === true;
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -194,7 +202,7 @@ export default function BillingPage() {
       <div className="rounded-3xl bg-gradient-to-br from-gray-900 to-gray-800 text-white p-6 space-y-5 shadow-xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">Your Revenue</p>
+            <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">Your revenue (all time)</p>
             <p className="text-4xl font-black mt-1">₹{fmt(totalNet)}</p>
             <p className="text-xs text-gray-400 mt-1.5">Your food prices, 100% to you</p>
           </div>
@@ -210,15 +218,15 @@ export default function BillingPage() {
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-2xl bg-white/10 p-3 text-center">
             <p className="text-lg font-black">₹{fmt(data.month_gmv)}</p>
-            <p className="text-xs text-gray-300 mt-0.5">Customer billing (month)</p>
+            <p className="text-xs text-gray-300 mt-0.5">Customer bills (this month)</p>
           </div>
           <div className="rounded-2xl bg-white/10 p-3 text-center">
             <p className="text-lg font-black text-green-300">₹{fmt(monthNet)}</p>
-            <p className="text-xs text-gray-300 mt-0.5">Your earnings (month)</p>
+            <p className="text-xs text-gray-300 mt-0.5">Your earnings (this month)</p>
           </div>
           <div className="rounded-2xl bg-white/10 p-3 text-center">
             <p className="text-lg font-black text-orange-300">₹{fmt(data.month_commission)}</p>
-            <p className="text-xs text-gray-300 mt-0.5">Platform fee (month)</p>
+            <p className="text-xs text-gray-300 mt-0.5">App fees (this month)</p>
           </div>
         </div>
 
@@ -269,10 +277,23 @@ export default function BillingPage() {
                 {platformCredit > 0 && <span className="ml-2 text-sm font-normal text-purple-600">(after ₹{fmt(platformCredit)} rewards credited)</span>}
               </p>
               <p className="text-sm text-orange-700 mt-0.5">
-                App fees customers paid at your counter{data.platform_charge?.due > 0 ? ` plus your platform charge (₹${fmt(data.platform_charge.due)})` : ''}, minus DineVerse rewards credited to you. Please pay it at least once a month.
+                App fees customers paid at your counter{data.platform_charge?.due > 0 ? ` plus your platform charge (₹${fmt(data.platform_charge.due)})` : ''}, minus DineVerse rewards credited to you.
+                {owedEarlier > 0 && <> Includes ₹{fmt(owedEarlier)} from earlier months, before the current fees.</>}
               </p>
+              {isSmall && (
+                <p className="mt-2 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2" data-testid="small-balance">
+                  Nothing to pay now. Amounts under ₹{fmt(smallBelow)} are added to your month-end settlement.
+                </p>
+              )}
+              {isSmall && !showPay && (
+                <button type="button" onClick={() => setPayAnyway(true)}
+                  className="mt-2 min-h-[44px] px-3 text-sm font-semibold text-orange-700 underline">
+                  Pay now anyway
+                </button>
+              )}
             </div>
           </div>
+          {showPay && <>
           <RemitPanel
             amount={cashOwed}
             claim={data.balance?.pending_claim}
@@ -289,6 +310,7 @@ export default function BillingPage() {
               {paying ? 'Opening Razorpay…' : <><CreditCard className="w-4 h-4 flex-shrink-0" />Or pay ₹{fmt(cashOwed)} by card / netbanking (Razorpay)</>}
             </button>
           )}
+          </>}
         </div>
       ) : (
         <div className="rounded-2xl border border-green-200 bg-green-50 p-4 flex items-center gap-3">
@@ -376,7 +398,7 @@ export default function BillingPage() {
                   <span className="text-xs text-orange-600 font-semibold">₹{fmt(cashOwed)}</span>
                 </div>
               </div>
-              {cashOwed > 0 && (
+              {cashOwed > 0 && showPay && data.remit?.online && (
                 <button
                   onClick={handlePayCommission}
                   disabled={paying}
@@ -424,16 +446,18 @@ export default function BillingPage() {
                     : <> They cost you <strong className="text-gray-700">nothing</strong>.</>}
                 </p>
               </div>
+              {onlineOrders && (
               <div className="flex gap-2.5 items-start">
                 <span className="mt-1 w-2.5 h-2.5 mx-[3px] rounded-full bg-green-500 flex-shrink-0" aria-hidden="true" />
                 <p>
-                  <strong className="text-gray-700">Online orders:</strong> Razorpay splits the payment automatically at checkout. Your share is transferred to your bank instantly — you never see or handle the platform fee.
+                  <strong className="text-gray-700">Online orders:</strong> Razorpay splits the payment at checkout. Your share goes to your bank; you never handle the app fee.
                 </p>
               </div>
+              )}
               <div className="flex gap-2.5 items-start">
                 <span className="mt-1 w-2.5 h-2.5 mx-[3px] rounded-full bg-amber-400 flex-shrink-0" aria-hidden="true" />
                 <p>
-                  <strong className="text-gray-700">Cash/UPI/Card orders:</strong> Customers pay the platform fee as part of their bill at your counter. You hold it temporarily and remit it to DineVerse — either right here or we settle it at month end.
+                  <strong className="text-gray-700">{onlineOrders ? 'Cash/UPI/Card orders:' : 'Payments:'}</strong> Customers pay at your counter. On app takeaway/delivery the bill includes the app fee; you pass it on to DineVerse once a month (small amounts wait for month end).
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">

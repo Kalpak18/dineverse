@@ -574,6 +574,8 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
         -- Cash/UPI/Card — café holds full amount, commission is owed to DineVerse
         COALESCE(SUM(final_amount)       FILTER (WHERE commission_status = 'cash_due'), 0) AS cash_gmv_held,
         COALESCE(SUM(commission_amount)  FILTER (WHERE commission_status = 'cash_due'), 0) AS cash_commission_owed,
+        -- the part of it from before this month (older fee rules included)
+        COALESCE(SUM(commission_amount)  FILTER (WHERE commission_status = 'cash_due' AND created_at < DATE_TRUNC('month', NOW())), 0) AS cash_owed_earlier,
         COALESCE(SUM(final_amount - commission_amount) FILTER (WHERE commission_status = 'cash_due'), 0) AS cash_net_yours,
 
         -- Platform-funded discount credits (DineVerse absorbed these costs — net against cash owed)
@@ -681,6 +683,11 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
     total_platform_credit:     totalCredit,            // cash + online combined
     dineverse_owes_owner:      dineVerseOwesOwner,     // > 0 when credit exceeds cash commission owed
     cash_net_yours:            parseFloat(s.cash_net_yours),
+    cash_owed_earlier:         parseFloat(s.cash_owed_earlier),
+    // Below this, nothing to pay now: it rolls into the month-end settlement
+    small_settle_below:        100,
+    // Customers paying online at all (off: everything is paid at the counter)
+    online_orders:             await onlineOrderPaymentsEnabled(),
 
     // ── How to remit ──
     remit: {

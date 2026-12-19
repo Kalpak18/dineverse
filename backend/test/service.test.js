@@ -121,3 +121,19 @@ test('UPI paid claim: "Not received" closes it and leaves the order unpaid', asy
   // The customer can try again with the right reference
   assert.equal((await claim(order, '999988887770')).status, 201);
 });
+
+test('answering a table call clears its bell alert', async () => {
+  const order = await placeOrder(srv.base, cafe.slug, item.id);
+  const r = await ring(order, 'waiter');
+  // the alert is written right after the reply: wait for it
+  let n;
+  for (let i = 0; i < 20; i += 1) {
+    n = (await srv.db.query(`SELECT is_read FROM notifications WHERE cafe_id = $1 AND ref_id = $2 AND type = 'service_waiter'`, [cafe.id, String(order.id)])).rows;
+    if (n.length) break;
+    await new Promise((res) => setTimeout(res, 50));
+  }
+  assert.deepEqual(n.map((x) => x.is_read), [false]);
+  await api(srv.base, 'PATCH', `/orders/service-requests/${r.body.request.id}/ack`, { token: waiter });
+  const after = (await srv.db.query(`SELECT is_read FROM notifications WHERE cafe_id = $1 AND ref_id = $2 AND type = 'service_waiter'`, [cafe.id, String(order.id)])).rows;
+  assert.deepEqual(after.map((x) => x.is_read), [true], 'bell alert cleared');
+});

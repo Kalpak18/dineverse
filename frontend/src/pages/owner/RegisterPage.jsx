@@ -474,17 +474,14 @@ export default function RegisterPage() {
 
   return (
     <>
-    <a href={appUrl('customer', '/')} className="fixed top-4 left-4 z-50" aria-label="DineVerse home">
-      <img src="/icons/header_logo_round_192x192.png" alt="DineVerse" className="w-9 h-9 rounded-full shadow-sm" />
-    </a>
     <div className="min-h-screen bg-gradient-to-br from-brand-50 to-orange-100 flex items-center justify-center px-4 pt-10 pb-28 sm:py-10">
       <div className="w-full max-w-lg">
 
         {/* Header */}
         <div className="text-center mb-8">
-          <div className="flex justify-center mb-4"><DineLogo size="xl" /></div>
+          <a href={appUrl('customer', '/')} className="flex justify-center mb-4" aria-label="DineVerse home"><DineLogo size="xl" /></a>
           <h1 className="text-2xl font-bold text-gray-900">Start Your Free Trial</h1>
-          <p className="text-gray-500 text-sm mt-1">30 days free · No card required · Be live in under an hour</p>
+          <p className="text-gray-500 text-sm mt-1">First 3 months free · No card required · Be live in under an hour</p>
         </div>
 
         {/* Step indicator */}

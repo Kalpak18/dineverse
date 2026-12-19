@@ -12,7 +12,6 @@ import { getScheduleStatus, getTodayHours } from '../../utils/scheduleUtils';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { ITEM_VIEWS, ItemsBlock, FoodDot, QtyStepper, isBestseller } from '../../components/menu/MenuItemViews';
 import { useCafeMenuStyle } from '../../menuStyles/MenuStyleContext';
-import CustomerTour from '../../components/CustomerTour';
 import { useT, localized } from '../../i18n';
 import toast from 'react-hot-toast';
 import {
@@ -527,7 +526,6 @@ export default function MenuPage() {
 
   return (
     <div ref={contentRef} className="menu-theme max-w-2xl mx-auto overflow-y-auto overscroll-contain" style={{ height: '100dvh' }}>
-      <CustomerTour />
 
       {cafe && (
         <Helmet>

@@ -123,3 +123,24 @@ test('QR tokens never appear in public responses; rotating invalidates the old o
   assert.equal((await row(stale.order.id)).table_verified, false);
   t6.qr_token = rotated.body.table.qr_token;
 });
+
+test('accepting a typed-table order confirms a free table in the same tap, never an occupied one', async () => {
+  const t4 = (await srv.db.query(`INSERT INTO cafe_tables (cafe_id, label) VALUES ($1, '4') RETURNING id`, [cafe.id])).rows[0];
+  const typed = await order({ table_number: '4', customer_name: 'Walk-in' });
+  assert.equal((await row(typed.order.id)).table_verified, false);
+  const acc = await api(srv.base, 'PATCH', `/orders/${typed.order.id}/status`, { token: owner, body: { status: 'confirmed' } });
+  assert.equal(acc.status, 200, JSON.stringify(acc.body));
+  const r = await row(typed.order.id);
+  assert.equal(r.table_verified, true);
+  assert.equal(r.table_number, 'Table 4');
+
+  // Table 4 is now taken: a second typed "Table 4" stays for staff to check
+  const second = await order({ table_number: 'Table 4', customer_name: 'Someone else' });
+  await api(srv.base, 'PATCH', `/orders/${second.order.id}/status`, { token: owner, body: { status: 'confirmed' } });
+  assert.equal((await row(second.order.id)).table_verified, false);
+
+  // A number that is no table of this café stays unconfirmed too
+  const unknown = await order({ table_number: '77', customer_name: 'Lost' });
+  await api(srv.base, 'PATCH', `/orders/${unknown.order.id}/status`, { token: owner, body: { status: 'confirmed' } });
+  assert.equal((await row(unknown.order.id)).table_verified, false);
+});

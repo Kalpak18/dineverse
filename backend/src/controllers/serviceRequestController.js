@@ -67,6 +67,26 @@ exports.createServiceRequest = asyncHandler(async (req, res) => {
   ok(res, { request }, type === 'bill' ? 'Bill requested' : 'Waiter called', 201);
 });
 
+// Once a table's requests are all answered, their bell alerts are read too:
+// the bell kept counting calls the staff had already handled
+async function clearAnsweredAlerts(io, cafeId, orderId) {
+  if (!orderId) return;
+  try {
+    const r = await db.query(
+      `UPDATE notifications SET is_read = true
+        WHERE cafe_id = $1 AND ref_id::text = $2::text AND is_read = false
+          AND type IN ('service_bill', 'service_waiter')
+          AND NOT EXISTS (SELECT 1 FROM service_requests
+                           WHERE cafe_id = $1 AND order_id::text = $2::text AND status = 'open')
+        RETURNING id`,
+      [cafeId, orderId]
+    );
+    if (r.rows.length) io?.to(`cafe:${cafeId}`).emit('notifications_read', { ids: r.rows.map((x) => x.id) });
+  } catch (err) {
+    logger.warn('clearAnsweredAlerts failed for order %s: %s', orderId, err.message);
+  }
+}
+
 // ─── Staff: GET /orders/service-requests ──────────────────────
 exports.getServiceRequests = asyncHandler(async (req, res) => {
   const r = await db.query(
@@ -93,6 +113,7 @@ exports.acknowledgeServiceRequest = asyncHandler(async (req, res) => {
   const request = publicRequest(r.rows[0]);
   req.io?.to(`cafe:${req.cafeId}`).emit('service_request_updated', request);
   if (request.order_id) req.io?.to(`order:${request.order_id}`).emit('service_request_updated', request);
+  await clearAnsweredAlerts(req.io, req.cafeId, request.order_id);
   ok(res, { request });
 });
 
@@ -219,5 +240,6 @@ exports.confirmPaidClaim = asyncHandler(async (req, res) => {
   const request = publicRequest(row);
   req.io?.to(`cafe:${req.cafeId}`).emit('service_request_updated', request);
   if (row.order_id) req.io?.to(`order:${row.order_id}`).emit('service_request_updated', request);
+  await clearAnsweredAlerts(req.io, req.cafeId, row.order_id);
   ok(res, { request, order }, received ? 'Payment confirmed' : 'Marked as not received');
 });

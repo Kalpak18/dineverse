@@ -4,7 +4,8 @@
 const { test, expect } = require('../fixtures');
 const { seedCafe, signIn, watchPage, orderViaUi } = require('../support');
 
-const TABS = ['Orders', 'Kitchen', 'Menu', 'Tables', 'Analytics', 'Offers', 'Customers', 'Dashboard'];
+const TABS = ['Orders', 'Kitchen', 'Menu', 'Table setup', 'Analytics', 'Offers', 'Customers', 'Dashboard'];
+const PATH = { Dashboard: 'dashboard', 'Table setup': 'tables' };
 
 test('sidebar stays on screen while switching tabs', async ({ page, isMobile }) => {
   const c = await seedCafe();
@@ -32,7 +33,7 @@ test('sidebar stays on screen while switching tabs', async ({ page, isMobile }) 
   for (const tab of TABS) {
     if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
     await page.locator('aside').getByRole('link', { name: tab, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/owner/${tab === 'Dashboard' ? 'dashboard' : tab.toLowerCase()}`));
+    await expect(page).toHaveURL(new RegExp(`/owner/${PATH[tab] || tab.toLowerCase()}`));
     await expect(page.locator('main')).not.toBeEmpty();
   }
   expect(await page.evaluate(() => window.__navHidden)).toBe(0);
