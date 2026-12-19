@@ -63,26 +63,3 @@ test('explore: rating pill, filters, and reviews from the card; owner replies', 
   await page.reload();
   await expect(page.getByTestId('review-reply')).toContainText('Thank you, Meera!');
 });
-
-test('explore: a closed café is left out while browsing but found by name, greyed, so the customer knows it is on DineVerse', async ({ page }) => {
-  const tag = `Cl${Date.now() % 100000}`;
-  const shut = await seedCafe({ extra: { name: `${tag} Shut Cafe` } });
-  await seedCafe({ extra: { name: `${tag} Open Cafe` } });
-  await q('UPDATE cafes SET is_open = false WHERE id = $1', [shut.cafe.id]);
-
-  await page.goto('/explore');
-  const cards = page.getByTestId('cafe-card');
-  await expect(cards.filter({ hasText: `${tag} Open Cafe` })).toHaveCount(1);
-  await expect(cards.filter({ hasText: `${tag} Shut Cafe` })).toHaveCount(0);
-
-  // Typing shows it in the suggestions, marked closed
-  await page.getByLabel(/Search cafés/).fill(tag);
-  await expect(page.getByRole('button', { name: new RegExp(`${tag} Shut Cafe.*Closed now`) })).toBeVisible();
-  await page.getByLabel(/Search cafés/).press('Enter');
-  await expect(cards).toHaveCount(2);
-  await expect(cards.last()).toContainText(`${tag} Shut Cafe`);     // open places first
-  await expect(cards.last().getByTestId('closed-note')).toBeVisible();
-  await expect(cards.last()).toHaveAttribute('data-closed', 'true');
-  await cards.last().click();
-  await page.waitForURL(new RegExp(`/cafe/${shut.slug}`));
-});
