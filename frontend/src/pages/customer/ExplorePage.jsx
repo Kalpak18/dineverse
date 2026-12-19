@@ -56,8 +56,8 @@ function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
   const rated = parseInt(cafe.rating_count) > 0;
   const cuisines = (cafe.cuisines || []).filter(Boolean).join(', ');
   return (
-    <article data-testid="cafe-card" onClick={onOpen}
-      className="group cursor-pointer rounded-2xl bg-white overflow-hidden ring-1 ring-gray-100 hover:ring-gray-200 hover:shadow-lg transition-all">
+    <article data-testid="cafe-card" data-closed={closed || undefined} onClick={onOpen}
+      className={`group cursor-pointer rounded-2xl bg-white overflow-hidden ring-1 ring-gray-100 hover:ring-gray-200 hover:shadow-lg transition-all ${closed ? 'opacity-60 grayscale' : ''}`}>
       <div className="relative aspect-[16/10] bg-gray-100 overflow-hidden">
         {cafe.cover_image_url ? (
           <img src={cafe.cover_image_url} alt="" loading="lazy"
@@ -103,6 +103,9 @@ function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
           <span className="truncate">{cuisines || cafe.description || cafe.city || 'Café'}</span>
           {cafe.cost_for_two > 0 && <span className="flex-shrink-0">₹{cafe.cost_for_two} for two</span>}
         </div>
+        {closed && (
+          <p className="mt-1.5 text-xs text-gray-600" data-testid="closed-note">On DineVerse. Closed right now, so order here when it opens.</p>
+        )}
         <div className="mt-2 pt-2 border-t border-dashed border-gray-200 flex items-center gap-2 text-xs text-gray-500 min-w-0">
           <span className={`flex items-center gap-1 font-medium ${closed ? 'text-red-600' : 'text-emerald-700'}`}>
             <Clock className="w-3.5 h-3.5" />{closed ? 'Closed' : 'Open now'}
@@ -176,7 +179,7 @@ export default function ExplorePage() {
         setFetchError(false);
         if (!q) writeJSON(sessionStorage, LIST_KEY, { cafes: data.cafes, offer: data.offer || null });
       } else {
-        setSuggestions(data.cafes.slice(0, 6));
+        setSuggestions([...data.cafes].sort((a, b) => (a.is_open === false) - (b.is_open === false)).slice(0, 6));
       }
     } catch {
       if (abortRef.current !== token) return;
@@ -297,9 +300,16 @@ export default function ExplorePage() {
   const hasSuggestions = suggestions.length > 0 && !committed;
 
   // Filters and sort run on the loaded list (the server already sorts by distance)
+  // Browsing nearby shows only places open now. Searching by name also finds
+  // closed ones (greyed, at the end) so the customer knows it is on DineVerse.
+  const searching = !!query.trim();
+  const closedHidden = !searching ? cafes.filter((c) => c.is_open === false).length : 0;
   const shown = cafes
+    .filter((c) => searching || c.is_open !== false)
     .filter((c) => filters.every((k) => FILTERS.find((f) => f.key === k).test(c)))
     .sort((a, b) => {
+      const shut = (a.is_open === false) - (b.is_open === false);
+      if (shut) return shut;
       if (sort === 'rating') {
         const ra = parseInt(a.rating_count) > 0 ? Number(a.avg_rating) : -1;
         const rb = parseInt(b.rating_count) > 0 ? Number(b.avg_rating) : -1;
@@ -360,7 +370,7 @@ export default function ExplorePage() {
                     onMouseEnter={() => setActiveIdx(i)}
                     className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
                       activeIdx === i ? 'bg-brand-50' : 'hover:bg-gray-50'
-                    }`}
+                    } ${cafe.is_open === false ? 'opacity-60 grayscale' : ''}`}
                   >
                     {/* Logo or initial */}
                     <div className="w-9 h-9 rounded-xl bg-brand-100 flex-shrink-0 overflow-hidden">
@@ -384,7 +394,9 @@ export default function ExplorePage() {
                         )}
                       </p>
                     </div>
-                    <span className="text-gray-300 text-sm flex-shrink-0">→</span>
+                    {cafe.is_open === false
+                      ? <span className="text-[11px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full flex-shrink-0">Closed now</span>
+                      : <span className="text-gray-300 text-sm flex-shrink-0">→</span>}
                   </button>
                 ))}
                 {/* "See all results" row */}
@@ -526,7 +538,12 @@ export default function ExplorePage() {
                     <MapPin className="w-3.5 h-3.5" />Location is off, so these aren't sorted by distance. Turn it on for cafés nearest you.
                   </p>
                 )}
-                {shown.length === 0 ? (
+                {shown.length === 0 && !filters.length && closedHidden > 0 ? (
+                  <div className="text-center py-14" data-testid="all-closed">
+                    <p className="font-semibold text-gray-800">Places near you are closed right now</p>
+                    <p className="text-sm text-gray-500 mt-1">Search a café by name to see it and order when it opens.</p>
+                  </div>
+                ) : shown.length === 0 ? (
                   <div className="text-center py-14">
                     <p className="font-semibold text-gray-800">Nothing matches these filters</p>
                     <button onClick={() => { setFilters([]); setSort('near'); }} className="mt-3 text-sm font-semibold text-brand-600">Clear filters</button>
