@@ -14,7 +14,11 @@ import { tableName } from '../utils/tableName';
 //   onPlaced(order, { pay }) — pay: staff chose "Place & take payment"
 // floor: the waiter screen — starts on dine-in and only sends to the kitchen
 // (payment stays at the till)
-export default function OrderPad({ addTo = null, onClose, onPlaced, floor = false }) {
+// table: { id, label } — opened from a table, so it's a dine-in for that table
+// Dine-in is the main use: the counter starts on it (or the last type used here)
+const TYPE_KEY = 'dv_pad_type';
+const lastType = () => { try { return localStorage.getItem(TYPE_KEY) === 'takeaway' ? 'takeaway' : 'dine-in'; } catch { return 'dine-in'; } };
+export default function OrderPad({ addTo = null, onClose, onPlaced, floor = false, table = null }) {
   const { cafe } = useAuth();
   const c = (n) => fmtCurrency(n, cafe?.currency);
   const [menu, setMenu] = useState(null);
@@ -22,9 +26,13 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
   const [catId, setCatId] = useState('all');
   const [lines, setLines] = useState([]); // { key, item, variant, mods, unitPrice, qty }
   const [optionsFor, setOptionsFor] = useState(null); // { item, groups, variants }
-  const [orderType, setOrderType] = useState(floor ? 'dine-in' : 'takeaway');
+  const [orderType, setOrderTypeState] = useState(floor || table ? 'dine-in' : lastType());
+  const setOrderType = (v) => {
+    setOrderTypeState(v);
+    if (!floor) try { localStorage.setItem(TYPE_KEY, v); } catch { /* private mode */ }
+  };
   const [areas, setAreas] = useState(null);
-  const [tableId, setTableId] = useState('');
+  const [tableId, setTableId] = useState(table?.id || '');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
@@ -36,9 +44,9 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
     getCafeMenu(cafe.slug).then(({ data }) => setMenu(data.menu || [])).catch(() => toast.error('Could not load the menu'));
   }, [cafe.slug]);
   useEffect(() => {
-    if (addTo || orderType !== 'dine-in' || areas) return;
+    if (addTo || table || orderType !== 'dine-in' || areas) return;
     getCafeTables(cafe.slug).then(({ data }) => setAreas(data.areas || [])).catch(() => toast.error('Could not load tables'));
-  }, [addTo, orderType, areas, cafe.slug]);
+  }, [addTo, table, orderType, areas, cafe.slug]);
 
   const items = useMemo(() => {
     if (!menu) return [];
@@ -118,12 +126,12 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true"
       aria-label={addTo ? 'Add items' : 'New order'}>
-      <div className="bg-white text-gray-900 w-full sm:max-w-3xl h-[100dvh] sm:h-[90vh] sm:rounded-2xl flex flex-col overflow-hidden">
+      <div className="bg-white text-gray-900 w-full sm:max-w-3xl lg:max-w-5xl h-[100dvh] sm:h-[90vh] sm:rounded-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <div className="min-w-0">
             <h2 className="font-bold text-gray-900">
-              {addTo ? `Add items · ${fmtToken(addTo.daily_order_number, addTo.order_type)}` : 'New order'}
+              {addTo ? `Add items · ${fmtToken(addTo.daily_order_number, addTo.order_type)}` : table ? `New order · ${tableName(table.label)}` : 'New order'}
             </h2>
             {addTo && <p className="text-xs text-gray-500 truncate">{addTo.customer_name} · {addTo.order_type === 'takeaway' ? 'Takeaway' : tableName(addTo.table_number)} — goes to the kitchen as a new KOT</p>}
           </div>
@@ -133,23 +141,33 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
         {/* New order: type, table, customer */}
         {!addTo && (
           <div className="px-4 py-3 border-b border-gray-100 space-y-2">
-            <div className="flex gap-2">
+            {!table && <div className="flex gap-2">
               {[['takeaway', 'Takeaway', ShoppingBag], ['dine-in', 'Dine-in', UtensilsCrossed]].map(([v, l, TypeIcon]) => (
                 <button key={v} type="button" onClick={() => setOrderType(v)} aria-pressed={orderType === v}
                   className={`flex-1 min-h-[44px] rounded-xl text-sm font-bold border inline-flex items-center justify-center gap-1.5 ${orderType === v ? 'bg-brand-500 text-white border-brand-500' : 'border-gray-200 text-gray-700'}`}>
                   <TypeIcon className="w-4 h-4" />{l}
                 </button>
               ))}
-            </div>
-            {orderType === 'dine-in' && (
-              <select aria-label="Table" value={tableId} onChange={(e) => setTableId(e.target.value)} className="input w-full">
-                <option value="">{areas ? 'Choose table…' : 'Loading tables…'}</option>
-                {(areas || []).map((a) => (
-                  <optgroup key={a.id || a.name} label={a.name || 'Tables'}>
-                    {(a.tables || []).map((t) => <option key={t.id} value={t.id}>{tableName(t.label)}</option>)}
-                  </optgroup>
+            </div>}
+            {orderType === 'dine-in' && !table && (
+              // One tap per table (a dropdown took two and hid the floor)
+              <div role="group" aria-label="Table" className="max-h-32 overflow-y-auto space-y-1.5">
+                {!areas && <p className="text-sm text-gray-400 py-2">Loading tables…</p>}
+                {areas && !areas.some((a) => a.tables?.length) && <p className="text-sm text-gray-500 py-2">No tables yet — add them on the Tables page.</p>}
+                {(areas || []).filter((a) => a.tables?.length).map((a) => (
+                  <div key={a.id || a.name}>
+                    {areas.filter((x) => x.tables?.length).length > 1 && <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">{a.name || 'Tables'}</p>}
+                    <div className="flex flex-wrap gap-1.5">
+                      {a.tables.map((t) => (
+                        <button key={t.id} type="button" onClick={() => setTableId(t.id)} aria-pressed={tableId === t.id}
+                          className={`min-h-[40px] min-w-[52px] px-3 rounded-xl text-sm font-bold border touch-manipulation ${tableId === t.id ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-700 bg-white'}`}>
+                          {tableName(t.label)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
-              </select>
+              </div>
             )}
             <div className="grid grid-cols-2 gap-2">
               <input aria-label="Customer name" className="input" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
@@ -177,24 +195,25 @@ export default function OrderPad({ addTo = null, onClose, onPlaced, floor = fals
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-4 py-2">
           {!menu ? <p className="py-10 text-center text-gray-400">Loading menu…</p> : (
-            <ul className="divide-y divide-gray-100">
+            // Dish tiles: the whole tile adds one (like a till's item keys)
+            <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
               {items.map((item) => {
                 const q = qtyOf(item.id);
                 return (
-                  <li key={item.id} className="flex items-center gap-3 py-2">
-                    <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${item.is_veg ? 'bg-green-600' : 'bg-red-600'}`} aria-hidden="true" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-gray-900 truncate">{item.name}</p>
-                      <p className="text-xs text-gray-500">{c(item.price)}{item.has_options ? ' · options' : ''}</p>
-                    </div>
+                  <li key={item.id}>
                     <button type="button" onClick={() => tapItem(item)} aria-label={`Add ${item.name}`}
-                      className="min-w-[72px] min-h-[44px] rounded-xl border-2 border-brand-500 text-brand-600 font-bold text-sm">
-                      {q ? `+ (${q})` : 'ADD'}
+                      className={`relative w-full h-full min-h-[72px] text-left rounded-xl border-2 px-3 py-2 touch-manipulation transition-colors active:scale-[0.98] ${q ? 'border-brand-500 bg-brand-50' : 'border-gray-200 bg-white hover:border-brand-300'}`}>
+                      <span className="flex items-start gap-1.5">
+                        <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${item.is_veg ? 'bg-green-600' : 'bg-red-600'}`} aria-hidden="true" />
+                        <span className="font-semibold text-sm text-gray-900 leading-snug line-clamp-2 pr-6">{item.name}</span>
+                      </span>
+                      <span className="block text-xs text-gray-500 mt-1 pl-3.5">{c(item.price)}{item.has_options ? ' · options' : ''}</span>
+                      {q > 0 && <span className="absolute top-1.5 right-1.5 min-w-[24px] h-6 px-1.5 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">{q}</span>}
                     </button>
                   </li>
                 );
               })}
-              {!items.length && <li className="py-10 text-center text-gray-400">No dishes match</li>}
+              {!items.length && <li className="col-span-full py-10 text-center text-gray-400">No dishes match</li>}
             </ul>
           )}
         </div>

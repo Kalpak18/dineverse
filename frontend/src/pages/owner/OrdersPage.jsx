@@ -11,6 +11,7 @@ import { useSocketIO } from '../../hooks/useSocketIO';
 import { useLatestRequest, isStale } from '../../hooks/useLatestRequest';
 import { useReliableAction, SavingPill, useLiveStatus, OfflineBanner } from '../../hooks/useReliableAction';
 import OrderPad from '../../components/OrderPad';
+import TableFloor from '../../components/TableFloor';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import DeliveryMap from '../../components/DeliveryMap';
 import PageHint from '../../components/PageHint';
@@ -41,7 +42,10 @@ const QUICK_REASONS = [
   'Item unavailable today',
 ];
 
-const TABS = { ORDERS: 'orders', BILLS: 'bills', HISTORY: 'history' };
+const TABS = { TABLES: 'tables', ORDERS: 'orders', BILLS: 'bills', HISTORY: 'history' };
+// The tab a device last used (a counter that bills by table keeps Tables)
+const TAB_KEY = 'dv_orders_tab';
+const savedTab = () => { try { const t = localStorage.getItem(TAB_KEY); return Object.values(TABS).includes(t) ? t : TABS.ORDERS; } catch { return TABS.ORDERS; } };
 
 function itemDetails(item) {
   const parts = [];
@@ -87,6 +91,59 @@ function SearchInput({ value, onChange, placeholder }) {
 // cancelled). final_amount is what the order costs now.
 const owed = (o) => parseFloat(o.final_amount || o.total_amount) || 0;
 const paidInFull = (o) => !!o.payment_verified || ((parseFloat(o.amount_paid) || 0) > 0 && (parseFloat(o.amount_paid) || 0) >= owed(o) - 0.004);
+
+// One bill for several orders (a table's rounds). Subtotal is food pre-tax
+// (total_amount minus tax_amount) so the tax line is never counted twice.
+function newBill(o) {
+  return {
+    table_number: o.table_number,
+    customer_name: o.customer_name,
+    orders: [],
+    total: 0, subtotal: 0, taxAmount: 0, discountAmount: 0, tipAmount: 0, deliveryFee: 0,
+    platformFee: 0, platformFeeRate: parseFloat(o.platform_fee_rate) || 0,
+    taxRate: parseFloat(o.tax_rate) || 0,
+    itemMap: {},
+  };
+}
+function addOrderToBill(bill, o) {
+  const taxAmt = parseFloat(o.tax_amount) || 0;
+  const tot    = parseFloat(o.total_amount) || 0;
+  bill.orders.push(o);
+  bill.subtotal       += Math.max(0, tot - taxAmt);
+  bill.taxAmount      += taxAmt;
+  bill.discountAmount += parseFloat(o.discount_amount) || 0;
+  bill.tipAmount      += parseFloat(o.tip_amount)      || 0;
+  bill.deliveryFee    += parseFloat(o.delivery_fee)    || 0;
+  bill.platformFee    += parseFloat(o.platform_fee)    || 0;
+  bill.total          += parseFloat(o.final_amount || o.total_amount) || 0;
+  o.items?.forEach((item) => {
+    if (item.item_status === 'cancelled') return; // not charged
+    const displayName = itemDisplayName(item);
+    if (!bill.itemMap[displayName]) bill.itemMap[displayName] = { name: displayName, qty: 0, total: 0 };
+    bill.itemMap[displayName].qty += item.quantity;
+    bill.itemMap[displayName].total += parseFloat(item.subtotal);
+  });
+}
+const finishBill = (b) => ({ ...b, aggregatedItems: Object.values(b.itemMap) });
+function billFromOrders(list) {
+  const b = newBill(list[0]);
+  list.forEach((o) => addOrderToBill(b, o));
+  return finishBill(b);
+}
+
+// Pays every order on the bill. Throws if any order wasn't marked paid, so
+// the billing sheet stays open and says so instead of "Payment Collected!"
+async function payBillOrders(bill, onPayment, cashReceived, paymentMode = null, splits = null) {
+  const toPay = bill.orders.filter((o) => !paidInFull(o) && o.status !== 'cancelled');
+  if (!toPay.length) throw new Error('Nothing on this bill is left to pay');
+  // Cash received + split shares are recorded once, on the first order,
+  // against the whole bill (so change is worked out on the bill total)
+  const [first, ...rest] = toPay;
+  await onPayment(first.id, paymentMode, cashReceived, splits, bill.total);
+  const results = await Promise.allSettled(rest.map((o) => onPayment(o.id, paymentMode, null, null)));
+  const failed = results.filter((r) => r.status === 'rejected').length;
+  if (failed) throw new Error(`${failed} of ${toPay.length} orders on this bill were not marked paid — check the bill and collect again`);
+}
 // An advance paid online goes back through Razorpay by itself — only cash is handed back
 const onlineAdvance = (o) => (o.advance_mode === 'online' && o.advance_status === 'paid' ? parseFloat(o.advance_amount) || 0 : 0);
 const refundOwed = (o) => (o.payment_verified ? 0
@@ -101,8 +158,9 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [detailOrderId, setDetailOrderId] = useState(null);
-  const [activeTab, setActiveTab] = useState(TABS.ORDERS);
-  // Order pad: null | { addTo?: order } — a new counter order or more items
+  const [activeTab, setActiveTabState] = useState(savedTab);
+  const setActiveTab = (t) => { setActiveTabState(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* private mode */ } };
+  // Order pad: null | { addTo?: order, table?: table } — a new counter order or more items
   const [pad, setPad] = useState(null);
   // Cancel with reason
   const [cancelTarget, setCancelTarget] = useState(null);
@@ -373,45 +431,13 @@ export default function OrdersPage() {
       // One bill per dine-in table; a delivery is billed on its own (all
       // deliveries share the label "Delivery" and must not be merged)
       const key = o.order_type === 'dine-in' ? o.table_number : `order:${o.id}`;
-      if (!tableMap[key]) {
-        tableMap[key] = {
-          table_number: o.table_number,
-          customer_name: o.customer_name,
-          orders: [],
-          total: 0, subtotal: 0, taxAmount: 0, discountAmount: 0, tipAmount: 0, deliveryFee: 0,
-          platformFee: 0, platformFeeRate: parseFloat(o.platform_fee_rate) || 0,
-          taxRate: parseFloat(o.tax_rate) || 0,
-          itemMap: {},
-        };
-      }
-      const bill   = tableMap[key];
-      const taxAmt = parseFloat(o.tax_amount) || 0;
-      const tot    = parseFloat(o.total_amount) || 0;
-      bill.orders.push(o);
-      // Subtotal is food pre-tax (total_amount minus tax_amount). Adding raw
-      // total_amount made the breakdown sum higher than the actual bill.total
-      // because the tax line was then shown again.
-      bill.subtotal       += Math.max(0, tot - taxAmt);
-      bill.taxAmount      += taxAmt;
-      bill.discountAmount += parseFloat(o.discount_amount) || 0;
-      bill.tipAmount      += parseFloat(o.tip_amount)      || 0;
-      bill.deliveryFee    += parseFloat(o.delivery_fee)    || 0;
-      bill.platformFee    += parseFloat(o.platform_fee)    || 0;
-      bill.total          += parseFloat(o.final_amount || o.total_amount) || 0;
-      o.items?.forEach((item) => {
-        if (item.item_status === 'cancelled') return; // not charged
-        const displayName = itemDisplayName(item);
-        if (!bill.itemMap[displayName]) {
-          bill.itemMap[displayName] = { name: displayName, qty: 0, total: 0 };
-        }
-        bill.itemMap[displayName].qty += item.quantity;
-        bill.itemMap[displayName].total += parseFloat(item.subtotal);
-      });
+      if (!tableMap[key]) tableMap[key] = newBill(o);
+      addOrderToBill(tableMap[key], o);
     });
 
     return Object.values(tableMap)
       .filter((b) => b.orders.some((o) => o.status === 'served'))
-      .map((b) => ({ ...b, aggregatedItems: Object.values(b.itemMap) }))
+      .map(finishBill)
       .sort((a, b) => new Date(b.orders[0].created_at) - new Date(a.orders[0].created_at));
   }, [orders]);
 
@@ -481,7 +507,7 @@ export default function OrdersPage() {
           { icon: ClipboardList, text: 'Orders tab: live incoming orders. Advance each order: Accept → Preparing → Ready → Served → Bill. Dine-in and delivery go through all steps; takeaway skips Served.' },
           { icon: CreditCard, text: 'Prepaid orders (paid online) show a badge and a "Mark Complete" button — no billing modal needed.' },
           { icon: Receipt, text: 'Bills tab: collect cash or card payment. Multiple rounds for the same dine-in table are merged into one bill automatically.' },
-          { icon: UtensilsCrossed, text: 'Floor view (Tables in sidebar): live table grid with reservations + waitlist. Click a table to open its order.' },
+          { icon: UtensilsCrossed, text: 'Tables tab: tap a free table to start its order; tap a busy table to add items or settle the whole table. The tab you use stays open next time.' },
           { icon: Clock, text: 'History tab: all paid orders. Filter by date range, search by order number, and reprint any receipt.' },
           { icon: MessageCircle, text: 'Chat button on each card lets you message the customer in real time (e.g. "Your order is almost ready!").' },
         ]}
@@ -501,6 +527,7 @@ export default function OrdersPage() {
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
         {[
+          { key: TABS.TABLES,  label: 'Tables',  count: 0 },
           { key: TABS.ORDERS,  label: 'Orders',  count: orders.filter(isOrdersTabVisible).length },
           { key: TABS.BILLS,   label: 'Bills',   count: billsCount },
           { key: TABS.HISTORY, label: 'History', count: historyFilteredCount },
@@ -649,8 +676,31 @@ export default function OrdersPage() {
         />
       )}
 
-      {/* Tables tab moved out — use the dedicated /owner/tables page in the sidebar
-          for live table grid + reservations + waitlist. */}
+      {/* ── Tables Tab: dine-in, table first ── */}
+      {activeTab === TABS.TABLES && (
+        <TableFloor
+          orders={orders}
+          paidInFull={paidInFull}
+          owed={owed}
+          onStart={(table) => setPad({ table })}
+          onAddItems={(o) => setPad({ addTo: o })}
+          onSettle={(list) => {
+            const bill = billFromOrders(list);
+            setBillingModal({
+              bill,
+              onConfirm: async (cashReceived, paymentMode, splits) => {
+                try {
+                  await payBillOrders(bill, handlePayment, cashReceived, paymentMode, splits);
+                  toast.success(`${tableName(bill.table_number)} — payment collected!`);
+                } catch (err) {
+                  if (err?.message && err.message !== 'Order not updated') toast.error(err.message);
+                  throw err;
+                }
+              },
+            });
+          }}
+        />
+      )}
 
       {/* ── History Tab ── */}
       {activeTab === TABS.HISTORY && (
@@ -685,6 +735,7 @@ export default function OrdersPage() {
       {pad && (
         <OrderPad
           addTo={pad.addTo || null}
+          table={pad.table || null}
           onClose={() => setPad(null)}
           onPlaced={(order, { pay }) => {
             placedAtRef.current = Date.now();
@@ -1280,17 +1331,7 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
     const key = bill.isTakeaway ? bill.orders[0].id : bill.table_number;
     setCollecting(key);
     try {
-      const toPay = bill.orders.filter((o) => !paidInFull(o) && o.status !== 'cancelled');
-      if (!toPay.length) throw new Error('Nothing on this bill is left to pay');
-      // Cash received + split shares are recorded once, on the first order,
-      // against the whole bill (so change is worked out on the bill total)
-      const [first, ...rest] = toPay;
-      await onPayment(first.id, paymentMode, cashReceived, splits, bill.total);
-      const results = await Promise.allSettled(
-        rest.map((o) => onPayment(o.id, paymentMode, null, null))
-      );
-      const failed = results.filter((r) => r.status === 'rejected').length;
-      if (failed) throw new Error(`${failed} of ${toPay.length} orders on this bill were not marked paid — check the bill and collect again`);
+      await payBillOrders(bill, onPayment, cashReceived, paymentMode, splits);
       toast.success(
         bill.isTakeaway
           ? `${fmtToken(bill.orders[0].daily_order_number, 'takeaway')} — payment collected!`
@@ -1675,7 +1716,7 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 px-4 pb-6"
       onClick={handleBackdropClick}
     >
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm sm:max-w-md overflow-hidden max-h-[90vh] overflow-y-auto">
         <div className="h-1 bg-green-500 rounded-t-2xl" />
         {children}
       </div>
@@ -1923,12 +1964,14 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
             autoFocus
           />
           {/* Common notes handed over: exact, then the next round amounts */}
-          <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label="Quick cash amounts">
-            {quickCash(grandTotal).map((v, i) => (
+          {/* One row that always fits (wrapping pushed notes out of view on tablets) */}
+          <div className="grid grid-cols-5 gap-1.5 mt-2" role="group" aria-label="Quick cash amounts">
+            {quickCash(grandTotal).slice(0, 5).map((v, i) => (
               <button key={v} type="button" onClick={() => setCashInput(String(v))}
-                className={`min-h-[40px] px-3 rounded-xl border text-sm font-semibold touch-manipulation ${
+                aria-label={i === 0 ? `Exact ${c(v)}` : c(v).replace(/\.00$/, '')}
+                className={`min-h-[44px] px-1 rounded-xl border text-sm font-semibold touch-manipulation truncate ${
                   parseFloat(cashInput) === v ? 'bg-brand-500 border-brand-500 text-white' : 'border-gray-300 text-gray-700 bg-white'}`}>
-                {i === 0 ? `Exact ${c(v)}` : c(v).replace(/\.00$/, '')}
+                {i === 0 ? 'Exact' : c(v).replace(/\.00$/, '')}
               </button>
             ))}
           </div>

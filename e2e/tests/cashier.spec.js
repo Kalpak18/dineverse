@@ -20,6 +20,7 @@ test('cashier shift: pay-first cash counts in the drawer, UPI claim on Bills, cl
   await page.goto('/owner/orders');
   await page.getByRole('button', { name: '＋ New order' }).click();
   const pad = page.getByRole('dialog', { name: 'New order' });
+  await pad.getByRole('button', { name: 'Takeaway' }).click();   // the pad starts on dine-in
   await pad.getByRole('textbox', { name: 'Search menu' }).fill('Coffee');
   await pad.getByRole('button', { name: 'Add Cold Coffee' }).click();
   await pad.getByRole('button', { name: 'One more Cold Coffee' }).click();

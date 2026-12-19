@@ -159,12 +159,13 @@ export default function NotificationCenter({ cafeId }) {
     };
 
     // Legacy socket events for backwards compat
-    const onNewOrder = (order) => onNotification({
+    // Orders staff placed themselves (counter / waiter) need no alert
+    const onNewOrder = (order) => (['staff', 'demo'].includes(order?.source) ? null : onNotification({
       id: null, type: 'new_order',
       title: `New order from ${order.customer_name ?? 'customer'}`,
       body: order.order_type === 'takeaway' ? 'Takeaway order' : tableName(order.table_number),
       ref_id: order.id,
-    });
+    }));
     const onOrderUpdated = (order) => {
       if (order.status === 'ready') onNotification({
         id: null, type: 'order_ready',

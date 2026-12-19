@@ -167,6 +167,13 @@ export default function WaiterPage() {
     .filter((o) => o.status !== 'ready' &&
       !(o.kitchen_mode === 'individual' && (o.items || []).some((i) => i.item_status === 'ready')))
     .sort(byTime);
+  // One card per dine-in table: later rounds ("more items") sit inside it
+  const kitchenGroups = [];
+  inKitchenOrders.forEach((o) => {
+    const key = o.order_type === 'dine-in' ? `t:${o.table_number}` : o.id;
+    const g = kitchenGroups.find((x) => x.key === key);
+    if (g) g.rounds.push(o); else kitchenGroups.push({ key, rounds: [o] });
+  });
 
   if (loading) return <LoadingSpinner />;
 
@@ -376,13 +383,17 @@ export default function WaiterPage() {
           {/* ── In kitchen ── */}
           {inKitchenOrders.length > 0 && (
             <section>
-              <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 px-1 flex items-center gap-1.5"><CookingPot className="w-3.5 h-3.5" />In Kitchen ({inKitchenOrders.length})</p>
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 px-1 flex items-center gap-1.5"><CookingPot className="w-3.5 h-3.5" />In Kitchen ({kitchenGroups.length})</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                {inKitchenOrders.map((order) => {
-                  const overdue = (now - new Date(order.created_at).getTime()) > OVERDUE_MS;
-                  const cfg = STATUS_LABEL[order.status] || {};
+                {kitchenGroups.map(({ key, rounds }) => {
+                  const order = rounds.find((o) => !o.added_to_order_id) || rounds[0];
+                  const overdue = (now - new Date(rounds[0].created_at).getTime()) > OVERDUE_MS;
+                  // The table shows its least advanced round (what's still to come)
+                  const RANK = ['pending', 'confirmed', 'preparing'];
+                  const slowest = rounds.reduce((a, o) => (RANK.indexOf(o.status) < RANK.indexOf(a.status) ? o : a), rounds[0]);
+                  const cfg = STATUS_LABEL[slowest.status] || {};
                   return (
-                    <div key={order.id} className={`rounded-xl border-l-4 p-3 bg-gray-900/60 ${overdue ? 'border-red-700' : 'border-gray-700'} opacity-80`}>
+                    <div key={key} className={`rounded-xl border-l-4 p-3 bg-gray-900/60 ${overdue ? 'border-red-700' : 'border-gray-700'} opacity-80`}>
                       <div className="flex items-center justify-between mb-1">
                         <span className="font-bold text-gray-200 text-xl">
                           {order.order_type === 'dine-in' ? tableLabel(order.table_number) : fmtToken(order.daily_order_number, order.order_type)}
@@ -392,7 +403,7 @@ export default function WaiterPage() {
                       <div className="flex items-center gap-2 mb-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-gray-400 truncate">
-                            {order.added_to_order_id ? '＋ More items' : order.customer_name}{(order.added_to_order_id || order.customer_name) && ' · '}<span className="text-xs text-gray-600">{fmtTime(order.created_at)}</span>
+                            {order.customer_name}{order.customer_name && ' · '}<span className="text-xs text-gray-600">{fmtTime(order.created_at)}</span>
                           </p>
                           <TableStatusBadge order={order} dark />
                         </div>
@@ -400,17 +411,22 @@ export default function WaiterPage() {
                           className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation">＋ Items</button>
                         <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
                       </div>
-                      <div className="space-y-1">
-                        {(order.items || []).map((item) => (
-                          <div key={item.id} className="flex items-center gap-2">
-                            <span className="text-xs text-gray-500 w-5 text-right flex-shrink-0">{item.quantity}×</span>
-                            <span className="text-xs text-gray-400">{item.item_name}</span>
+                      {rounds.map((r, idx) => (
+                        <div key={r.id} className={idx ? 'mt-2 pt-2 border-t border-gray-800' : ''}>
+                          {idx > 0 && <p className="text-[11px] text-gray-500 mb-1">＋ More items · {fmtTime(r.created_at)}{r.status !== slowest.status ? ` · ${(STATUS_LABEL[r.status] || {}).text || r.status}` : ''}</p>}
+                          <div className="space-y-1">
+                            {(r.items || []).map((item) => (
+                              <div key={item.id} className="flex items-center gap-2">
+                                <span className="text-xs text-gray-500 w-5 text-right flex-shrink-0">{item.quantity}×</span>
+                                <span className="text-xs text-gray-400">{item.item_name}</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                      {order.notes && (
-                        <p className="text-xs text-amber-500 mt-2 bg-amber-950/20 rounded px-2 py-1"><StickyNote className="inline-block w-3.5 h-3.5 mr-1 -mt-0.5 align-middle" />{order.notes}</p>
-                      )}
+                          {r.notes && (
+                            <p className="text-xs text-amber-500 mt-2 bg-amber-950/20 rounded px-2 py-1"><StickyNote className="inline-block w-3.5 h-3.5 mr-1 -mt-0.5 align-middle" />{r.notes}</p>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   );
                 })}

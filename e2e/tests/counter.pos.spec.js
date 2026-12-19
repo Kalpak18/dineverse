@@ -23,6 +23,7 @@ test('walk-in takeaway pays first, keeps cooking, then more items are added and 
   await page.goto('/owner/orders');
 
   const pad = await openPad(page);
+  await pad.getByRole('button', { name: 'Takeaway' }).click();   // the pad starts on dine-in
   await addDish(pad, 'Cold Coffee');
   await pad.getByRole('button', { name: 'One more Cold Coffee' }).click();
   await pad.getByRole('textbox', { name: 'Customer name' }).fill('Ravi');
@@ -78,7 +79,7 @@ test('dine-in counter order goes to the chosen table; a dish with sizes asks for
 
   const pad = await openPad(page);
   await pad.getByRole('button', { name: 'Dine-in' }).click();
-  await pad.getByRole('combobox', { name: 'Table' }).selectOption({ label: 'Table 2' });
+  await pad.getByRole('group', { name: 'Table' }).getByRole('button', { name: 'Table 2' }).click();
   await addDish(pad, 'Chicken Biryani');
   const sizes = page.getByRole('dialog', { name: 'Chicken Biryani options' });
   await sizes.getByText('Half').click();

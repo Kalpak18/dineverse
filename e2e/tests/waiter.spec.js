@@ -71,7 +71,7 @@ test('waiter takes an order at the table on the phone, then adds more — no til
   await page.getByRole('button', { name: '＋ Take an order' }).click();
   const pad = page.getByRole('dialog', { name: 'New order' });
   await expect(pad.getByRole('button', { name: 'Dine-in' })).toHaveAttribute('aria-pressed', 'true');
-  await pad.getByRole('combobox', { name: 'Table' }).selectOption({ label: 'Table 2' });
+  await pad.getByRole('group', { name: 'Table' }).getByRole('button', { name: 'Table 2' }).click();
   await pad.getByRole('textbox', { name: 'Search menu' }).fill('Paneer');
   await pad.getByRole('button', { name: 'Add Paneer Tikka' }).click();
   await pad.getByRole('button', { name: 'One more Paneer Tikka' }).click();
@@ -98,6 +98,11 @@ test('waiter takes an order at the table on the phone, then adds more — no til
   await expect.poll(async () => (await q('SELECT count(*)::int AS n FROM orders WHERE added_to_order_id = $1', [o.id]))[0].n).toBe(1);
   await expect(page.getByText('Added to Table 2 — sent to the kitchen')).toBeVisible();
   await expect(page.getByText(/＋ More items/)).toBeVisible();
+  // One card for the table, both rounds inside it
+  await expect(page.getByRole('button', { name: 'Add items to Table 2' })).toHaveCount(1);
+  // Orders I placed myself raise no "new order" alert or saved notification
+  await expect(page.getByText(/New order from/)).toHaveCount(0);
+  expect((await q(`SELECT count(*)::int AS n FROM notifications WHERE cafe_id = $1 AND type = 'new_order'`, [c.cafe.id]))[0].n).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (info.project.name === 'phone') await page.screenshot({ path: test.info().outputPath('after.png') });
 });

@@ -910,19 +910,23 @@ exports.createOrder = asyncHandler(async (req, res) => {
       req.io.to(`cafe:${cafeId}`).emit('new_order', fullOrder);
     }
 
-    notify(req.io, cafeId, cafeEmail, {
-      type:  'new_order',
-      title: `New order from ${customer_name}`,
-      body:  `${orderLabel} · ${itemCount} item${itemCount !== 1 ? 's' : ''} · ₹${fullOrder.final_amount}`,
-      refId: fullOrder.id,
-    }).catch(() => {});
+    // Staff placed it themselves (counter / waiter): screens update through
+    // the socket above, but nobody needs a "new order" alert or push for it
+    if (!staff) {
+      notify(req.io, cafeId, cafeEmail, {
+        type:  'new_order',
+        title: `New order from ${customer_name}`,
+        body:  `${orderLabel} · ${itemCount} item${itemCount !== 1 ? 's' : ''} · ₹${fullOrder.final_amount}`,
+        refId: fullOrder.id,
+      }).catch(() => {});
 
-    // Web Push to owner devices (fire-and-forget, outside transaction)
-    sendToOwners(cafeId, {
-      title: `New Order — ${orderLabel}`,
-      body:  `${customer_name} · ${itemCount} item${itemCount !== 1 ? 's' : ''} · ₹${fullOrder.final_amount}`,
-      url:   '/owner/orders',
-    }).catch(() => {});
+      // Web Push to owner devices (fire-and-forget, outside transaction)
+      sendToOwners(cafeId, {
+        title: `New Order — ${orderLabel}`,
+        body:  `${customer_name} · ${itemCount} item${itemCount !== 1 ? 's' : ''} · ₹${fullOrder.final_amount}`,
+        url:   '/owner/orders',
+      }).catch(() => {});
+    }
 
     logger.info('Order #%s placed at café %s table %s', order.order_number, slug, table_number);
     // customer_token goes only to the customer — never in socket/owner payloads
