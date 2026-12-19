@@ -220,7 +220,7 @@ export default function BusinessHome() {
           operatingSystem: 'Web, Android',
           description: SEO_DESC,
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR',
-            description: 'Free for the first 3 months. Then 2% of food sales for cafés up to 8 tables, 3% for 9–20 tables, 4% for 21+ tables.' },
+            description: 'Free for the first 3 months. Then Starter (up to 8 tables) 2% of food sales, never more than ₹1,499 a month; Growth (9–20 tables) 3%, never more than ₹2,999; Pro (21+ tables) 4%, never more than ₹4,999.' },
           publisher: { '@type': 'Organization', name: 'DineVerse', url: 'https://www.dine-verse.com/' },
         })}</script>
       </Helmet>
@@ -517,19 +517,21 @@ export default function BusinessHome() {
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-10">
             <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Pricing</p>
-            <h2 className="text-3xl font-extrabold text-gray-900 mt-2">Simple, fair and written down</h2>
-            <p className="text-gray-500 mt-2">Free for your first 3 months. After that you pay a small share of your food sales, sized to your place. No fixed monthly fee: a slow month costs you less.</p>
+            <h2 className="text-3xl font-extrabold text-gray-900 mt-2">You only pay when you sell</h2>
+            <p className="text-gray-500 mt-2 max-w-2xl mx-auto">Free for your first 3 months. Then a small share of your food sales, with a firm monthly limit. A slow month costs less, and a busy month never costs more than the limit.</p>
           </div>
           <div className="grid md:grid-cols-3 gap-4" data-testid="pricing-tiers">
             {[
-              { name: 'Café', tables: 'Up to 8 tables', pct: '2%' },
-              { name: 'Restaurant', tables: '9 to 20 tables', pct: '3%' },
-              { name: 'Large restaurant', tables: '21 or more tables', pct: '4%' },
+              { name: 'Starter', tables: 'For up to 8 tables', pct: '2%', cap: '₹1,499', day: '₹50' },
+              { name: 'Growth', tables: 'For 9 to 20 tables', pct: '3%', cap: '₹2,999', day: '₹100' },
+              { name: 'Pro', tables: 'For 21 tables or more', pct: '4%', cap: '₹4,999', day: '₹170' },
             ].map((t) => (
               <div key={t.name} className="rounded-2xl bg-white border border-gray-200 p-6">
-                <p className="text-sm font-semibold text-gray-500">{t.name}</p>
-                <p className="text-4xl font-extrabold text-gray-900 mt-2">{t.pct}<span className="text-base font-semibold text-gray-500"> of food sales</span></p>
-                <p className="text-sm text-gray-600 mt-1">{t.tables} · worked out once a month</p>
+                <h3 className="text-xl font-extrabold text-gray-900">{t.name}</h3>
+                <p className="text-sm text-gray-500 mt-0.5">{t.tables}</p>
+                <p className="text-4xl font-extrabold text-gray-900 mt-4">{t.pct}<span className="text-base font-semibold text-gray-500"> of food sales</span></p>
+                <p className="text-sm font-semibold text-brand-700 mt-2">Never more than {t.cap} a month</p>
+                <p className="text-xs text-gray-500 mt-0.5">That's under {t.day} a day</p>
                 <ul className="mt-4 space-y-2 text-sm text-gray-700">
                   {['First 3 months free', 'Every feature included', 'No setup or card fee'].map((x) => (
                     <li key={x} className="flex items-center gap-2"><CheckIcon />{x}</li>
@@ -538,6 +540,10 @@ export default function BusinessHome() {
               </div>
             ))}
           </div>
+
+          <p className="text-sm text-gray-600 text-center mt-5" data-testid="pricing-example">
+            Example: 6 tables and ₹3 lakh in sales this month? On Starter you pay <b className="text-gray-900">₹1,499</b>, not ₹6,000. The busier you get, the smaller our share.
+          </p>
 
           <div className="mt-6 rounded-2xl bg-brand-50 border border-brand-200 p-5 flex items-start gap-3" data-testid="pricing-compare">
             <Scale className="w-6 h-6 text-brand-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
@@ -557,7 +563,7 @@ export default function BusinessHome() {
                 ['Your offers, your choice.', 'Offers you create come off the bill as you set them. One offer per order, so offers never stack on each other.'],
                 ['DineVerse rewards are credited to you in full.', 'When a customer uses a DineVerse reward, you still get your full price.'],
                 ['One monthly statement.', 'Everything is added up once a month: if we hold money for you, the charge is taken from it; otherwise you pay us by UPI. Every order is listed.'],
-                ['Size goes by your active tables,', 'as set in your account. You can see your size and charge any time on the Billing screen.'],
+                ['Your plan goes by your active tables,', 'as set in your account. You can see your plan and charge any time on the Billing screen.'],
                 ['No lock-in.', 'Stop any time. Changes to pricing are announced 30 days in advance and never apply to past months.'],
               ].map(([b, rest]) => (
                 <li key={b} className="flex gap-2"><CheckIcon /><span><b>{b}</b> {rest}</span></li>
@@ -580,7 +586,7 @@ export default function BusinessHome() {
               ['Do customers need to download an app?', 'No. They scan the QR code on the table and order from their phone browser. Your staff can also take orders on their phones.'],
               ['How do customers pay?', 'At your counter, in cash or by UPI to your own UPI ID, the way they already do. The money goes straight to you.'],
               ['Do I need a GST number?', 'No. DineVerse works with or without one. When you have a GSTIN, add it in your profile and it is printed on your bills.'],
-              ['What do I pay, and when?', 'Nothing for the first 3 months. After that, 2% of food sales (up to 8 tables), 3% (9 to 20 tables) or 4% (21 or more tables), worked out once a month. Your size and charge are always on the Billing screen.'],
+              ['What do I pay, and when?', 'Nothing for the first 3 months. After that, your plan goes by your active tables: Starter (up to 8 tables) 2% of food sales, never more than ₹1,499 a month; Growth (9 to 20 tables) 3%, never more than ₹2,999; Pro (21 or more tables) 4%, never more than ₹4,999. It is worked out once a month, and your plan and charge are always on the Billing screen.'],
               ['Can I stop any time?', 'Yes. There is no lock-in and no contract. Any change to pricing is announced 30 days in advance and never applies to past months.'],
             ].map(([q, a]) => (
               <details key={q} className="group rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 open:bg-white">

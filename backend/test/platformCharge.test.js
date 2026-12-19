@@ -1,5 +1,5 @@
 // Platform charge: free 3 months, then a share of food sales by size (tables),
-// no monthly cap; settled with the café's DineVerse balance.
+// capped monthly; settled with the café's DineVerse balance.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, api, createCafe, login, adminToken } = require('./helpers');
@@ -48,7 +48,7 @@ test('after the free months: 3% for a 10-table restaurant on food sales only, th
   await paidLastMonth(cafe.id, 10000, { tax: 500, fee: 12, tip: 50 });
   const s = await summary(cafe);
   assert.equal(s.platform_charge.in_free_period, false);
-  assert.deepEqual(s.platform_charge.tier, { label: 'Restaurant', pct: 3, cap: 0 });
+  assert.deepEqual(s.platform_charge.tier, { label: 'Growth', pct: 3, cap: 2999 });
   assert.equal(s.platform_charge.due, 300);       // 3% of ₹10,000 — not of tax, fee or tip
   assert.equal(s.net_balance, 300);               // café pays DineVerse
 
@@ -64,10 +64,10 @@ test('after the free months: 3% for a 10-table restaurant on food sales only, th
   assert.equal((await summary(cafe)).platform_charge.due, 0);
 });
 
-test('no monthly cap: a busy small café pays its full 2%', async () => {
+test('Starter plan maximum: a busy small café never pays more than ₹1,499', async () => {
   const cafe = await cafeWith({ monthsAgo: 6, tables: 3 });
-  await paidLastMonth(cafe.id, 200000);           // 2% = ₹4,000
-  assert.equal((await summary(cafe)).platform_charge.due, 4000);
+  await paidLastMonth(cafe.id, 200000);           // 2% would be ₹4,000
+  assert.equal((await summary(cafe)).platform_charge.due, 1499);
 });
 
 test('size = most tables active during the month: switching tables off at month end does not lower the tier', async () => {

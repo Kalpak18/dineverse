@@ -38,7 +38,7 @@ export default function TermsPage() {
         <h2 className="text-lg font-bold text-gray-900 mb-2">4. Platform Charge & Payments</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>The first 3 months from registration are free, with full feature access. No credit card is required.</li>
-          <li>After that, a monthly platform charge applies: 2% of food sales for outlets with up to 8 active tables, 3% for 9 to 20 tables, and 4% for 21 or more tables. There is no monthly cap.</li>
+          <li>After that, a monthly platform charge applies by plan, based on active tables: Starter (up to 8 tables) 2% of food sales, Growth (9 to 20 tables) 3%, and Pro (21 or more tables) 4%, with a monthly maximum of ₹1,499, ₹2,999 and ₹4,999 respectively.</li>
           <li>Food sales means paid bills before tax, excluding tips, delivery fees, the customer app fee, and discounts from the outlet's own offers. DineVerse rewards used by customers count as sales because the outlet is paid for them in full.</li>
           <li>Customers pay a small app fee on app takeaway and delivery orders (shown on their bill). Outlets do not pay it.</li>
           <li>The charge is settled monthly with the outlet's DineVerse balance: where DineVerse holds money for the outlet, the charge is deducted from it; otherwise the outlet pays the balance by UPI or Razorpay. Every order is listed on the Billing screen.</li>
