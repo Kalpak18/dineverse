@@ -123,3 +123,12 @@ test('logins stay in their own app; QR codes and links point to the right app', 
   await page.getByRole('button', { name: 'Show QR code for 1' }).first().click();
   await expect(page.getByText(`${CUSTOMER}/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`)).toBeVisible();
 });
+
+test('business home: price compared plainly, FAQ opens, no cap and no online-payment promise', async ({ page }) => {
+  await page.goto(`${ORIGIN.business}/`);
+  await expect(page.getByTestId('pricing-compare')).toContainText('No base plan');
+  await expect(page.getByText(/never more than|max ₹1,499|Secured by Razorpay/)).toHaveCount(0);
+  await page.getByText('What hardware do I need?').click();
+  await expect(page.getByText(/Any phone, tablet or laptop/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

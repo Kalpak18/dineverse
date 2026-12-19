@@ -8,7 +8,7 @@ import SiteFooter from '../../components/SiteFooter';
 import {
   Star, Lock, Receipt, Smartphone, Zap, Check, Flame, Bell, BellRing, CheckCircle2, ClipboardX,
   TrendingDown, User, Store, QrCode, UtensilsCrossed, Rocket, ClipboardList, Printer, TrendingUp,
-  ChefHat, BarChart3, BookOpen, CreditCard, Wrench,
+  ChefHat, BarChart3, BookOpen, CreditCard, Wrench, Wallet, Scale, HelpCircle,
 } from 'lucide-react';
 
 
@@ -233,6 +233,7 @@ export default function BusinessHome() {
             <a href="#how-it-works" className="hover:text-brand-600 transition-colors">How It Works</a>
             <a href="#features"     className="hover:text-brand-600 transition-colors">Features</a>
             <a href="#pricing"      className="hover:text-brand-600 transition-colors">Pricing</a>
+            <a href="#faq"          className="hover:text-brand-600 transition-colors">FAQ</a>
             <a href="#help"         className="hover:text-brand-600 transition-colors">Help</a>
           </div>
           <div className="flex items-center gap-3">
@@ -277,7 +278,7 @@ export default function BusinessHome() {
             </div>
             <div className="mt-5 flex flex-wrap justify-center md:justify-start gap-3">
               {[
-                { icon: Lock,       label: 'Secured by Razorpay' },
+                { icon: Wallet,     label: 'Pay at the counter or UPI' },
                 { icon: Receipt,    label: 'GST-ready billing' },
                 { icon: Smartphone, label: 'Works on any phone' },
                 { icon: Zap,        label: 'Live in one afternoon' },
@@ -538,6 +539,14 @@ export default function BusinessHome() {
             ))}
           </div>
 
+          <div className="mt-6 rounded-2xl bg-brand-50 border border-brand-200 p-5 flex items-start gap-3" data-testid="pricing-compare">
+            <Scale className="w-6 h-6 text-brand-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="font-bold text-gray-900">No base plan. No add-on packs.</p>
+              <p className="text-sm text-gray-700 mt-1">Many billing systems ask for ₹10,000 or more up front, then charge again for QR ordering, the kitchen screen or the waiter app. With DineVerse everything is included and you pay only when you sell, so a slow month costs you less.</p>
+            </div>
+          </div>
+
           <div className="mt-10 rounded-2xl bg-white border border-gray-200 p-6 md:p-8">
             <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2"><Lock className="w-5 h-5 text-brand-500" />Our promise to you</h3>
             <ul className="mt-4 grid md:grid-cols-2 gap-x-8 gap-y-3 text-sm text-gray-700">
@@ -554,6 +563,34 @@ export default function BusinessHome() {
                 <li key={b} className="flex gap-2"><CheckIcon /><span><b>{b}</b> {rest}</span></li>
               ))}
             </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FAQ ── */}
+      <section id="faq" className="py-16 px-6 bg-white border-t border-gray-100" aria-labelledby="faq-title">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center mb-8">
+            <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Questions</p>
+            <h2 id="faq-title" className="text-3xl font-extrabold text-gray-900 mt-2">Before you start</h2>
+          </div>
+          <div className="space-y-3" data-testid="faq">
+            {[
+              ['What hardware do I need?', 'Any phone, tablet or laptop with a browser. A receipt printer is optional: DineVerse works with Bluetooth and network printers, and the kitchen screen runs on any tablet or TV with a browser.'],
+              ['Do customers need to download an app?', 'No. They scan the QR code on the table and order from their phone browser. Your staff can also take orders on their phones.'],
+              ['How do customers pay?', 'At your counter, in cash or by UPI to your own UPI ID, the way they already do. The money goes straight to you.'],
+              ['Do I need a GST number?', 'No. DineVerse works with or without one. When you have a GSTIN, add it in your profile and it is printed on your bills.'],
+              ['What do I pay, and when?', 'Nothing for the first 3 months. After that, 2% of food sales (up to 8 tables), 3% (9 to 20 tables) or 4% (21 or more tables), worked out once a month. Your size and charge are always on the Billing screen.'],
+              ['Can I stop any time?', 'Yes. There is no lock-in and no contract. Any change to pricing is announced 30 days in advance and never applies to past months.'],
+            ].map(([q, a]) => (
+              <details key={q} className="group rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 open:bg-white">
+                <summary className="flex items-center justify-between gap-3 cursor-pointer list-none font-semibold text-gray-900 min-h-[32px]">
+                  <span className="flex items-center gap-2"><HelpCircle className="w-4 h-4 text-brand-500 flex-shrink-0" aria-hidden="true" />{q}</span>
+                  <span className="text-brand-600 text-lg leading-none transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                </summary>
+                <p className="text-sm text-gray-600 mt-2 pl-6">{a}</p>
+              </details>
+            ))}
           </div>
         </div>
       </section>
@@ -587,7 +624,7 @@ export default function BusinessHome() {
               {
                 icon: CreditCard,
                 title: 'Billing & Payments',
-                desc: 'Questions about Razorpay, GST invoices, or subscription billing? We\'ll sort it.',
+                desc: 'Questions about GST invoices, your monthly statement or the platform charge? We\'ll sort it.',
                 action: 'Contact billing →',
                 href: 'mailto:hello@dine-verse.com?subject=Billing Question',
               },
