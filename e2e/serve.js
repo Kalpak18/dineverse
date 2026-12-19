@@ -113,6 +113,12 @@ http.createServer((req, res) => {
   if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     file = path.join(DIST, rewriteFor(urlPath, host)); // the app for this address
   }
+  // A missing file is a 404 for that request, never a crash of the whole server
+  if (!fs.existsSync(file)) {
+    res.writeHead(404, headers);
+    res.end('not found');
+    return;
+  }
   res.writeHead(200, { ...headers, 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
-  fs.createReadStream(file).pipe(res);
+  fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
 }).listen(Number(port), () => console.log(`static on ${port}`));

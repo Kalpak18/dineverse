@@ -48,11 +48,12 @@ module.exports = async () => {
 
   // E2E_SKIP_BUILD=1 reuses the last e2e build (only valid if nothing rebuilt frontend/dist since)
   if (process.env.E2E_SKIP_BUILD !== '1') {
-    execFileSync('npx', ['vite', 'build'], {
-      cwd: FRONTEND, stdio: 'ignore',
-      // Like production: the app calls the API on its own address (cookies live there)
-      env: { ...process.env, VITE_BACKEND_URL: apiOrigin, VITE_API_URL: `${apiOrigin}/api` },
-    });
+    // Like production: the app calls the API on its own address (cookies live there)
+    const env = { ...process.env, VITE_BACKEND_URL: apiOrigin, VITE_API_URL: `${apiOrigin}/api` };
+    // Same steps as `npm run build`: the sitemaps are generated (and git-ignored),
+    // so a fresh checkout (CI) has none until this runs. Reads the local test API.
+    execFileSync('node', ['scripts/generate-sitemap.js'], { cwd: FRONTEND, stdio: 'ignore', env });
+    execFileSync('npx', ['vite', 'build'], { cwd: FRONTEND, stdio: 'ignore', env });
   }
 
   const jwtSecret = crypto.randomBytes(32).toString('hex');
