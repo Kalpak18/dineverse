@@ -4,7 +4,7 @@ import { adminForgotPassword, adminResetPassword } from '../../services/api';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import PasswordInput from '../../components/PasswordInput';
-import { Zap, Check } from 'lucide-react';
+import { Zap, Check, ChevronLeft } from 'lucide-react';
 
 export default function AdminForgotPasswordPage() {
   const navigate = useNavigate();
@@ -178,7 +178,7 @@ export default function AdminForgotPasswordPage() {
                 </button>
                 <br />
                 <button onClick={() => { setStep('email'); setOtp(''); }} className="text-xs text-gray-600 hover:text-gray-400">
-                  ← Use a different email
+                  <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Use a different email
                 </button>
               </div>
             </>
@@ -229,7 +229,7 @@ export default function AdminForgotPasswordPage() {
 
           <p className="text-center text-xs text-gray-600 mt-5">
             <button onClick={() => navigate('/admin/login')} className="text-brand-500 hover:underline">
-              ← Back to login
+              <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back to login
             </button>
           </p>
         </div>

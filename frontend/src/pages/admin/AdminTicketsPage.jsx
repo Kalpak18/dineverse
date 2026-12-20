@@ -3,7 +3,7 @@ import { adminGetTickets, adminReplyTicket } from '../../services/api';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
-import { Ticket } from 'lucide-react';
+import { Ticket, ChevronDown } from 'lucide-react';
 
 const STATUS_STYLES = {
   open:        'bg-yellow-900/40 text-yellow-400 border-yellow-800',
@@ -120,7 +120,7 @@ export default function AdminTicketsPage() {
                     {' · '}{new Date(ticket.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </p>
                 </div>
-                <span className="text-gray-500 ml-3 text-xs">{expanded === ticket.id ? '▲' : '▼'}</span>
+                <span className="text-gray-500 ml-3 text-xs"><ChevronDown className={`inline-block w-4 h-4 align-[-3px] transition-transform ${expanded === ticket.id ? 'rotate-180' : ''}`} aria-hidden="true" /></span>
               </button>
 
               {expanded === ticket.id && (

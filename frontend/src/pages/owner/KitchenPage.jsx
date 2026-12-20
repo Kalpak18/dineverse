@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Bell, Minus, Plus } from 'lucide-react';
+import { Check, Bell, Minus, Plus, ChevronRight } from 'lucide-react';
 import { getKitchenOrders, getOrderById, updateOrderStatus, updateItemStatus, acceptOrder, rejectOrder, acceptItem, rejectItem, cancelOrderItem, setItemPrepTime } from '../../services/api';
 import { itemRemainingMins, orderEtaMins, orderHasPrepTime, fmtMins } from '../../utils/prepTime';
 import { useAuth } from '../../context/AuthContext';
@@ -327,7 +327,7 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
                 onClick={() => onAdvance(orders[0])}
                 className={`w-full min-h-[44px] py-2.5 rounded-lg text-sm font-bold transition-colors ${ACTION_COLORS[status]}`}
               >
-                {kitchenLabel(status, orders[0].order_type)} →
+                {kitchenLabel(status, orders[0].order_type)} <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
               </button>
             )}
           </>
@@ -337,7 +337,7 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
               onClick={() => onAdvanceAll(orders)}
               className={`w-full min-h-[44px] py-2.5 rounded-lg text-sm font-bold transition-colors ${ACTION_COLORS[status]}`}
             >
-              Move all {orderCount} forward →
+              Move all {orderCount} forward <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
             </button>
             <div className={`grid gap-1`} style={{ gridTemplateColumns: `repeat(${Math.min(orderCount, 3)}, 1fr)` }}>
               {orders.map((order) => (
@@ -347,7 +347,7 @@ function CombinedTableCard({ group, status, now, onAdvance, onAdvanceAll, onItem
                     onClick={() => onAdvance(order)}
                     className="min-h-[36px] py-1.5 rounded-lg text-xs font-semibold bg-gray-700 hover:bg-gray-600 text-gray-200 transition-colors"
                   >
-                    {fmtToken(order.daily_order_number, order.order_type)} →
+                    {fmtToken(order.daily_order_number, order.order_type)} <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
                   </button>
                 ) : null
               ))}
@@ -421,7 +421,7 @@ function RushCard({ order, now, onAdvance, onItemUpdate }) {
           onClick={() => onAdvance(order)}
           className={`w-full min-h-[36px] py-1.5 rounded text-xs font-bold transition-colors ${ACTION_COLORS[order.status]}`}
         >
-          {actionLabel} →
+          {actionLabel} <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -697,7 +697,7 @@ function KDSOrderCard({ order, status, now, selectedItems, onAdvance, onItemUpda
           onClick={() => onAdvance(order)}
           className={`w-full min-h-[44px] py-2.5 rounded-lg text-sm font-bold transition-colors ${ACTION_COLORS[status]}`}
         >
-          {actionLabel} →
+          {actionLabel} <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
         </button>
       )}
     </div>

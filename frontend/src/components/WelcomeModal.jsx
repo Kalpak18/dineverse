@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { UtensilsCrossed, Armchair, CircleCheck } from 'lucide-react';
+import { UtensilsCrossed, Armchair, CircleCheck, ChevronRight } from 'lucide-react';
 import DineLogo from './DineLogo';
 
 const STEPS = [
@@ -91,7 +91,7 @@ export default function WelcomeModal({ cafeName, cafeId, onSetup, onDismiss }) {
             onClick={handleSetup}
             className="btn-primary w-full py-3 text-base font-bold"
           >
-            Open Setup Guide →
+            Open Setup Guide <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
           </button>
           <button
             onClick={handleDismiss}

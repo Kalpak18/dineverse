@@ -7,7 +7,7 @@ import { fmtToken, fmtTime } from '../../utils/formatters';
 import PageHint from '../../components/PageHint';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import toast from 'react-hot-toast';
-import { ConciergeBell, CookingPot, UtensilsCrossed, StickyNote, CircleDot, Zap, CircleCheck } from 'lucide-react';
+import { ConciergeBell, CookingPot, UtensilsCrossed, StickyNote, CircleDot, Zap, CircleCheck, RefreshCw, Plus } from 'lucide-react';
 import { TableStatusBadge, TableConfirmButton } from '../../components/TableConfirm';
 import ServiceRequestsPanel from '../../components/ServiceRequestsPanel';
 import { tableName } from '../../utils/tableName';
@@ -262,10 +262,10 @@ export default function WaiterPage() {
             </span>
           )}
           <button type="button" onClick={() => setPad({})} className="min-h-[40px] px-3 rounded-lg text-sm font-bold bg-brand-500 hover:bg-brand-600 text-white touch-manipulation">
-            ＋ Take order
+            <Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" />Take order
           </button>
-          <button onClick={fetchOrders} aria-label="Refresh" className="w-10 h-10 rounded-lg text-base font-medium bg-gray-800 text-gray-300 hover:bg-gray-700 transition-colors touch-manipulation">
-            ↻
+          <button onClick={fetchOrders} aria-label="Refresh" className="w-10 h-10 rounded-lg flex items-center justify-center bg-gray-800 text-gray-300 hover:bg-gray-700 transition-colors touch-manipulation">
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -277,7 +277,7 @@ export default function WaiterPage() {
           <div className="w-16 h-16 rounded-full bg-gray-800 text-gray-500 flex items-center justify-center mb-4"><UtensilsCrossed className="w-8 h-8" /></div>
           <p className="text-lg font-medium text-gray-500">All clear — no active orders</p>
           <p className="text-sm text-gray-600 mt-1">Orders appear here as soon as they come in.</p>
-          <button type="button" onClick={() => setPad({})} className="mt-5 min-h-[48px] px-6 rounded-xl bg-brand-500 text-white font-bold">＋ Take an order</button>
+          <button type="button" onClick={() => setPad({})} className="mt-5 min-h-[48px] px-6 rounded-xl bg-brand-500 text-white font-bold"><Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" />Take an order</button>
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-5">
@@ -308,12 +308,12 @@ export default function WaiterPage() {
                       <div className="flex items-center gap-2 mb-3">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-gray-300 truncate">
-                            {order.added_to_order_id ? '＋ More items' : order.customer_name}{(order.added_to_order_id || order.customer_name) && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
+                            {order.added_to_order_id ? '+ More items' : order.customer_name}{(order.added_to_order_id || order.customer_name) && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
                           </p>
                           <TableStatusBadge order={order} dark />
                         </div>
                         <button type="button" onClick={() => setPad({ addTo: order })} aria-label={`Add items to ${placeOf(order)}`}
-                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation">＋ Items</button>
+                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation"><Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" />Items</button>
                         <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
                       </div>
 
@@ -373,12 +373,12 @@ export default function WaiterPage() {
                       <div className="flex items-center gap-2 mb-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-gray-300 truncate">
-                            {order.added_to_order_id ? '＋ More items' : order.customer_name}{(order.added_to_order_id || order.customer_name) && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
+                            {order.added_to_order_id ? '+ More items' : order.customer_name}{(order.added_to_order_id || order.customer_name) && ' · '}<span className="text-xs text-gray-500">{fmtTime(order.created_at)}</span>
                           </p>
                           <TableStatusBadge order={order} dark />
                         </div>
                         <button type="button" onClick={() => setPad({ addTo: order })} aria-label={`Add items to ${placeOf(order)}`}
-                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation">＋ Items</button>
+                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation"><Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" />Items</button>
                         <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
                       </div>
 
@@ -454,12 +454,12 @@ export default function WaiterPage() {
                           <TableStatusBadge order={order} dark />
                         </div>
                         <button type="button" onClick={() => setPad({ addTo: order })} aria-label={`Add items to ${placeOf(order)}`}
-                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation">＋ Items</button>
+                          className="flex-shrink-0 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-brand-500 text-white touch-manipulation"><Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" />Items</button>
                         <TableConfirmButton order={order} className="flex-shrink-0" onDone={applyTableChange} />
                       </div>
                       {rounds.map((r, idx) => (
                         <div key={r.id} className={idx ? 'mt-2 pt-2 border-t border-gray-800' : ''}>
-                          {idx > 0 && <p className="text-[11px] text-gray-500 mb-1">＋ More items · {fmtTime(r.created_at)}{r.status !== slowest.status ? ` · ${(STATUS_LABEL[r.status] || {}).text || r.status}` : ''}</p>}
+                          {idx > 0 && <p className="text-[11px] text-gray-500 mb-1"><Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" />More items · {fmtTime(r.created_at)}{r.status !== slowest.status ? ` · ${(STATUS_LABEL[r.status] || {}).text || r.status}` : ''}</p>}
                           <div className="space-y-1">
                             {(r.items || []).map((item) => (
                               <div key={item.id} className="flex items-center gap-2">

@@ -14,13 +14,14 @@
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
-import { Bell, CalendarDays, CircleCheck, TriangleExclamationPoint, Clock, Hand, Receipt, Volume2, VolumeX } from 'lucide-react';
+import { Bell, CalendarDays, CircleCheck, TriangleExclamationPoint, Clock, Hand, ReceiptIndianRupee as Receipt, Volume2, VolumeX, ChevronRight } from 'lucide-react';
 import SOCKET_URL from '../utils/socketUrl';
 import { ownerSocketAuth } from '../utils/socketAuth';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { playNotificationSound } from '../hooks/useSocketIO';
 import { getNotifications, markAllRead, markOneRead } from '../services/api';
 import { tableName } from '../utils/tableName';
+import { fmtToken } from '../utils/formatters';
 
 let globalSocket = null;
 
@@ -163,14 +164,14 @@ export default function NotificationCenter({ cafeId }) {
     const onNewOrder = (order) => (['staff', 'demo'].includes(order?.source) ? null : onNotification({
       id: null, type: 'new_order',
       title: `New order from ${order.customer_name ?? 'customer'}`,
-      body: order.order_type === 'takeaway' ? 'Takeaway order' : tableName(order.table_number),
+      body: order.order_type === 'takeaway' ? 'Takeaway order' : order.order_type === 'delivery' ? 'Delivery order' : tableName(order.table_number),
       ref_id: order.id,
     }));
     const onOrderUpdated = (order) => {
       if (order.status === 'ready') onNotification({
         id: null, type: 'order_ready',
-        title: `Order #${order.order_number ?? '—'} is ready`,
-        body: order.order_type === 'takeaway' ? 'Pickup' : tableName(order.table_number),
+        title: `Order ${fmtToken(order.daily_order_number ?? order.order_number, order.order_type)} is ready`,
+        body: order.order_type === 'takeaway' ? 'Pickup' : order.order_type === 'delivery' ? 'Delivery' : tableName(order.table_number),
         ref_id: order.id,
       });
     };
@@ -302,13 +303,13 @@ export default function NotificationCenter({ cafeId }) {
                       <div className="flex flex-col gap-1 flex-shrink-0">
                         <button
                           onClick={() => goTo(alert)}
-                          className="text-[11px] text-brand-600 hover:underline font-medium whitespace-nowrap"
+                          className="min-h-[32px] px-2.5 rounded-lg bg-brand-50 text-[11px] text-brand-700 hover:bg-brand-100 font-semibold whitespace-nowrap inline-flex items-center justify-center gap-0.5"
                         >
-                          View →
+                          View <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <button
                           onClick={() => dismiss(alert)}
-                          className="text-[11px] text-gray-400 hover:text-gray-600"
+                          className="min-h-[32px] px-2.5 rounded-lg border border-gray-200 text-[11px] text-gray-700 hover:bg-gray-50 font-medium"
                         >
                           Dismiss
                         </button>
@@ -349,7 +350,7 @@ export default function NotificationCenter({ cafeId }) {
                       <p className="text-xs font-bold uppercase tracking-wide opacity-80 mb-0.5">{cfg.label}</p>
                       <p className="text-sm font-semibold leading-snug">{alert.title}</p>
                       {alert.body && <p className="text-xs opacity-80 mt-0.5">{alert.body}</p>}
-                      <p className="text-xs opacity-60 mt-1">Tap to view →</p>
+                      <p className="text-xs opacity-60 mt-1">Tap to view <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></p>
                     </div>
                   </div>
                   <button

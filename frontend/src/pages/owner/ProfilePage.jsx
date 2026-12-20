@@ -11,7 +11,7 @@ import ImageUpload from '../../components/ImageUpload';
 import MapPicker from '../../components/MapPicker';
 import toast from 'react-hot-toast';
 import { updateReviewLink } from '../../services/api';
-import { AlertTriangle, Bell, Bike, Check, KeyRound, Lock, Mail, Package, Phone, Shuffle, Smartphone, Volume2, X } from 'lucide-react';
+import { AlertTriangle, Bell, Motorbike, Check, KeyRound, Lock, Mail, Package, Phone, Shuffle, Smartphone, Volume2, X } from 'lucide-react';
 import { appUrl } from '../../utils/appOrigins';
 
 const toSlug = (str) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
@@ -757,7 +757,7 @@ export default function ProfilePage() {
                   <label className="label">Who handles delivery?</label>
                   <div className="grid grid-cols-1 gap-2">
                     {[
-                      { value: 'self',        icon: Bike, title: 'My own riders',         desc: 'You assign your own delivery staff to each order' },
+                      { value: 'self',        icon: Motorbike, title: 'My own riders',         desc: 'You assign your own delivery staff to each order' },
                       { value: 'third_party', icon: Package, title: 'Third-party courier',    desc: 'Dispatch to Dunzo, Porter, Shadowfax, Wefast, etc.' },
                       { value: 'both',        icon: Shuffle, title: 'Both',                   desc: 'Use your own riders or dispatch to a courier — your choice per order' },
                     ].map(({ value, icon: Icon, title, desc }) => (

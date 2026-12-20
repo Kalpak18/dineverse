@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ArrowLeft, MessageSquareText, ShoppingBag, Truck, Utensils, Store, BadgeCheck } from 'lucide-react';
+import { ArrowLeft, MessageSquareText, ShoppingBag, Motorbike, Utensils, Store, BadgeCheck } from 'lucide-react';
 import { getCafeReviews } from '../../services/api';
 import RatingPill, { Stars, ratingTone } from '../../components/RatingPill';
 
@@ -14,7 +14,7 @@ const SORTS = [
 ];
 const TYPE = {
   takeaway: { icon: ShoppingBag, label: 'Takeaway' },
-  delivery: { icon: Truck, label: 'Delivery' },
+  delivery: { icon: Motorbike, label: 'Delivery' },
   'dine-in': { icon: Utensils, label: 'Dine-in' },
 };
 

@@ -3,7 +3,7 @@ import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import SOCKET_URL from '../utils/socketUrl';
 import { requestService } from '../services/api';
-import { Hand, Receipt, Check } from 'lucide-react';
+import { Hand, ReceiptIndianRupee as Receipt, Check } from 'lucide-react';
 import { useT } from '../i18n';
 
 // Customer: "Call waiter" / "Request bill" for an open dine-in order.

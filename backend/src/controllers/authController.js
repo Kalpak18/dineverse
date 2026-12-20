@@ -549,6 +549,7 @@ exports.getMe = asyncHandler(async (req, res) => {
               COALESCE(currency, 'INR') AS currency,
               opening_hours, COALESCE(timezone, 'Asia/Kolkata') AS timezone,
               created_at, parent_cafe_id,
+              COALESCE(is_open, true)             AS is_open,
               COALESCE(delivery_enabled, false)   AS delivery_enabled,
               COALESCE(delivery_radius_km, 5)     AS delivery_radius_km,
               COALESCE(delivery_fee_base, 0)      AS delivery_fee_base,

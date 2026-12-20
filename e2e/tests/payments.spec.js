@@ -11,7 +11,7 @@ async function servedOrder(page) {
   const order = await orderViaUi(page, c, { items: ['Paneer Tikka', 'Cold Coffee'] });
   const { token } = await login(c.cafe.email);
   await advance(token, order.id, 'served');
-  const pay = page.getByRole('button', { name: /Pay ₹340\.00 via UPI/ });
+  const pay = page.getByRole('button', { name: /Pay ₹340 via UPI/ });
   await expect(pay).toBeVisible(); // appears live once served
   return { c, order, pay };
 }
@@ -91,7 +91,7 @@ test('takeaway with online payments: checkout opens at once, the order reaches t
   await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();
   // ₹120 + ₹8 app fee: pick Full
-  await page.getByTestId('advance-choice').getByText(/Full · ₹128\.00/).click();
+  await page.getByTestId('advance-choice').getByText(/Full · ₹128/).click();
   await page.getByRole('button', { name: /^Continue to pay/ }).click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);
@@ -100,7 +100,7 @@ test('takeaway with online payments: checkout opens at once, the order reaches t
   await expect(page.getByText('Payment successful!')).toBeVisible();
   const opened = await page.evaluate(() => window.__rzpOpened);
   expect(opened.amount).toBe(12800);
-  await expect(page.getByTestId('advance-paid')).toContainText('Paid ₹128.00 · Online');
+  await expect(page.getByTestId('advance-paid')).toContainText('Paid ₹128 · Online');
   const [o] = await q(`SELECT id, advance_status, advance_mode, payment_verified, fee_online::float AS fee_online,
                               commission_amount::float AS fee, commission_status FROM orders WHERE cafe_id = $1`, [c.cafe.id]);
   expect(o).toMatchObject({ advance_status: 'paid', advance_mode: 'online', payment_verified: true, fee_online: 8, fee: 0, commission_status: 'auto_deducted' });

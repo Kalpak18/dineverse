@@ -19,7 +19,7 @@ import DeliveryMap from '../../components/DeliveryMap';
 import PageHint from '../../components/PageHint';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
-import { Search, X, MessageCircle, ClipboardList, CreditCard, Receipt, UtensilsCrossed, Clock, Package, Rocket, CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell, Smartphone, Divide, Truck, StickyNote, Motorbike, Gift } from 'lucide-react';
+import { Search, X, MessageCircle, ClipboardList, CreditCard, ReceiptIndianRupee as Receipt, UtensilsCrossed, Clock, Package, Rocket, CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell, Smartphone, Divide, Truck, StickyNote, Motorbike, Gift, ChevronRight, RefreshCw, ChevronDown } from 'lucide-react';
 import { STATUS_CONFIG, getNextStatus, getActionLabel } from '../../constants/statusConfig';
 import { fmtToken, fmtCurrency, fmtTime, fmtDateTime } from '../../utils/formatters';
 import { printBill, printReceiptCounted } from '../../utils/printBill';
@@ -543,8 +543,13 @@ export default function OrdersPage() {
   // History: paid orders for the chosen range come from the server (the live
   // list only holds what's open or finished today); live payments merge in
   const [historyServer, setHistoryServer] = useState([]);
+  // Also loaded once on arrival, so the History tab's count is today's paid
+  // orders, not just what the live feed still holds (it drops orders untouched
+  // for 18 hours, so in the evening it showed 2 when the day had 8)
+  const historyLoaded = useRef(false);
   useEffect(() => {
-    if (activeTab !== TABS.HISTORY) return;
+    if (activeTab !== TABS.HISTORY && historyLoaded.current) return;
+    historyLoaded.current = true;
     const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
     const since = {
       today: dayStart,
@@ -613,8 +618,8 @@ export default function OrdersPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
         <div className="flex items-center gap-2">
-          <button onClick={() => setPad({})} className="btn-primary text-sm min-h-[44px]">＋ New order</button>
-          <button onClick={loadOrders} className="btn-secondary text-sm min-h-[44px]">↻ Refresh</button>
+          <button onClick={() => setPad({})} className="btn-primary text-sm min-h-[44px]"><Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" />New order</button>
+          <button onClick={loadOrders} aria-label="Refresh" className="btn-secondary text-sm min-h-[44px] inline-flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">Refresh</span></button>
         </div>
       </div>
 
@@ -1316,7 +1321,7 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
             <Gift className="w-4 h-4" aria-hidden="true" />{order.comp_type === 'staff' ? 'Staff meal' : 'On the house'} · free
           </span>
         ) : <span className="font-bold text-gray-900 text-sm">{c(order.final_amount || order.total_amount)}</span>}
-        <span className="text-xs text-gray-400 cursor-pointer hover:text-brand-500" onClick={onOpenDetail}>View details →</span>
+        <span className="text-xs text-gray-400 cursor-pointer hover:text-brand-500" onClick={onOpenDetail}>View details <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></span>
       </div>
 
       {/* Action buttons */}
@@ -1338,7 +1343,7 @@ function OrderCard({ order, onStatusUpdate, onKitchenModeToggle, onItemStatusUpd
         )}
         {!['cancelled', 'paid'].includes(order.status) && order.order_type !== 'delivery' && onAddItems && (
           <button onClick={() => onAddItems(order)} className="flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition-colors flex items-center gap-1">
-            ＋ <span>Add items</span>
+            <Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" /><span>Add items</span>
           </button>
         )}
         <button onClick={() => onChatClick(order)} className={`relative flex-1 justify-center whitespace-nowrap min-h-[40px] px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors flex items-center gap-1 ${chatOpen ? 'bg-blue-50 border-blue-300 text-blue-600' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
@@ -1665,7 +1670,7 @@ function BillsView({ takeawayPickups, tableBills, onStatusUpdate, onPayment, onO
                     </div>
 
                     <div className="px-4 pb-3 border-t border-gray-50 flex items-center justify-between pt-2">
-                      <span className="text-xs text-gray-400">{isExpanded ? '▲ Hide details' : '▼ Show details'}</span>
+                      <span className="text-xs text-gray-400 inline-flex items-center gap-1">{isExpanded ? 'Hide details' : 'Show details'}<ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} aria-hidden="true" /></span>
                       <div className="flex items-center gap-2">
                         {allServed && onRemind && (
                           <button
@@ -2456,7 +2461,7 @@ function HistoryView({ orders, dateRange, onDateRangeChange }) {
               onClick={() => setDateRange('all')}
               className="mt-2 text-xs text-brand-500 hover:underline"
             >
-              View all history →
+              View all history <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -2635,7 +2640,7 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
               {order.order_type === 'takeaway'
                 ? <><ShoppingBag className="w-4 h-4 flex-shrink-0" />Takeaway</>
                 : order.order_type === 'delivery'
-                  ? <><Truck className="w-4 h-4 flex-shrink-0" />Delivery</>
+                  ? <><Motorbike className="w-4 h-4 flex-shrink-0" />Delivery</>
                   : <><UtensilsCrossed className="w-4 h-4 flex-shrink-0" />{tableName(order.table_number)}</>}
               {' · '}{fmtDateTime(order.created_at)}
             </p>

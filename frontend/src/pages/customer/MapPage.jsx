@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { getNearbyCafes } from '../../services/api';
 import { useGoogleMaps } from '../../hooks/useGoogleMaps';
 import toast from 'react-hot-toast';
-import { Map as MapIcon, List, TriangleExclamationPoint as AlertTriangle, Coffee, Star } from 'lucide-react';
+import { Map as MapIcon, List, TriangleExclamationPoint as AlertTriangle, Coffee, Star, ChevronRight } from 'lucide-react';
 
 const RADIUS_OPTIONS = [3, 5, 10, 20, 50];
 const INDIA_CENTER   = { lat: 20.5937, lng: 78.9629 };
@@ -206,7 +206,7 @@ export default function MapPage() {
           </div>
         </div>
         ${dist ? `<p style="font-size:11px;font-weight:700;color:#ea580c;margin-bottom:8px">${dist} away</p>` : ''}
-        <a href="/cafe/${cafe.slug}" style="display:block;text-align:center;background:#f97316;color:#fff;padding:8px 14px;border-radius:10px;text-decoration:none;font-size:12px;font-weight:700">View Menu →</a>
+        <a href="/cafe/${cafe.slug}" style="display:block;text-align:center;background:#f97316;color:#fff;padding:8px 14px;border-radius:10px;text-decoration:none;font-size:12px;font-weight:700">View Menu <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></a>
       </div>
     `);
     infoWindowRef.current.open(mapRef.current, marker);
@@ -527,7 +527,7 @@ function SidebarCard({ cafe, selected, searchQuery, onSelect, onNavigate }) {
           )}
           <button onClick={(e) => { e.stopPropagation(); onNavigate(); }}
             className="text-xs text-brand-600 font-semibold hover:underline">
-            View menu →
+            View menu <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
           </button>
         </div>
       </div>

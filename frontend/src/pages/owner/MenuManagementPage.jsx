@@ -658,7 +658,7 @@ function ItemRow({ item, currency, onEdit, onAvailability, onPrice, onRestock })
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 min-w-0">
             <VegMark veg={item.is_veg} size={13} />
-            <p className={`font-semibold text-[15px] truncate ${soldOut ? 'text-gray-500' : 'text-gray-900'}`}>{item.name}</p>
+            <p className={`font-semibold text-[15px] leading-snug line-clamp-2 break-words ${soldOut ? 'text-gray-500' : 'text-gray-900'}`}>{item.name}</p>
           </div>
           {item.description && <p className="text-xs text-gray-500 truncate mt-0.5">{item.description}</p>}
           <div className="flex flex-wrap items-center gap-1 mt-1 empty:hidden">

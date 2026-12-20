@@ -8,13 +8,13 @@ import { getApiError } from '../../utils/apiError';
 import { useAuth } from '../../context/AuthContext';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import toast from 'react-hot-toast';
-import { Download, CircleDot, Settings, Printer, Pencil, Trash, Armchair, X, Check, Users } from 'lucide-react';
+import { Download, CircleDot, Settings, Printer, Pencil, Trash, Armchair, X, Check, Users, RefreshCw } from 'lucide-react';
 import QRCode from 'qrcode';
 import JSZip from 'jszip';
 import { io } from 'socket.io-client';
 import SOCKET_URL from '../../utils/socketUrl';
 import { ownerSocketAuth } from '../../utils/socketAuth';
-import { fmtCurrency } from '../../utils/formatters';
+import { fmtCurrency, fmtHHMM, fmtClock } from '../../utils/formatters';
 import { printTableCards } from '../../utils/printTableCards';
 import { appUrl } from '../../utils/appOrigins';
 
@@ -484,7 +484,7 @@ const ORDER_STATUS_COLOR = {
 };
 
 function fmtTime(iso) {
-  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  return fmtClock(iso);
 }
 
 function fmtDate(dateStr) {
@@ -570,7 +570,7 @@ function TableDetailPanel({ table, currency, onClose }) {
                     </div>
                     <div className="flex items-center justify-between text-xs text-gray-500">
                       <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />Party of {r.party_size}{r.customer_phone ? ` · ${r.customer_phone}` : ''}</span>
-                      <span>{fmtDate(r.reserved_date)} at {r.reserved_time?.slice(0, 5)}</span>
+                      <span>{fmtDate(r.reserved_date)} at {fmtHHMM(r.reserved_time)}</span>
                     </div>
                     {r.notes && <p className="text-xs text-gray-400 mt-1 italic">"{r.notes}"</p>}
                   </div>
@@ -668,14 +668,14 @@ function LiveView({ cafeId, cafeCurrency }) {
         <div className="ml-auto flex items-center gap-2">
           {lastRefresh && (
             <span className="text-xs text-gray-400">
-              Updated {lastRefresh.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              Updated {fmtClock(lastRefresh)}
             </span>
           )}
           <button
             onClick={load}
             className="text-xs font-medium text-brand-600 hover:text-brand-800 border border-brand-200 hover:border-brand-400 px-3 py-1.5 rounded-lg transition-colors"
           >
-            ↻ Refresh
+            <RefreshCw className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /> Refresh
           </button>
         </div>
       </div>

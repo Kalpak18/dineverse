@@ -5,7 +5,7 @@ import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import DineLogo from '../../components/DineLogo';
 import PasswordInput from '../../components/PasswordInput';
-import { ClipboardPen } from 'lucide-react';
+import { ClipboardPen, ChevronRight } from 'lucide-react';
 import { appUrl } from '../../utils/appOrigins';
 
 // Accepts email or phone (10-digit or +91 prefixed)
@@ -67,7 +67,7 @@ export default function LoginPage() {
                 className="font-bold text-brand-600 underline"
                 onClick={() => { toast.dismiss(t.id); navigate('/owner/register'); }}
               >
-                Continue registration →
+                Continue registration <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
               </button>
             </span>
           ),

@@ -14,8 +14,7 @@ import { getCustomer } from '../../utils/customerAccount';
 import toast from 'react-hot-toast';
 import {
   ShoppingCart, ClipboardList, ShoppingBag, Motorbike, UtensilsCrossed, Gift, Check, MapPin, PartyPopper, Coins,
-  CircleExclamationPoint as CircleAlert, TriangleExclamationPoint as AlertTriangle, BellRing, Lock, Zap, Medal, Tag,
-} from 'lucide-react';
+  CircleExclamationPoint as CircleAlert, TriangleExclamationPoint as AlertTriangle, BellRing, Lock, Zap, Medal, Tag, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import QuantityControl from '../../components/QuantityControl';
 import { useT, localized } from '../../i18n';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
@@ -463,7 +462,7 @@ export default function CartPage() {
       <div className="max-w-2xl mx-auto m-page-surface min-h-screen">
         <div className="flex items-center gap-3 px-4 py-4 border-b border-gray-100">
           <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-100 rounded-lg">
-            ← Back
+            <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back
           </button>
           <h1 className="m-title text-xl">{t('cart.title')}</h1>
         </div>
@@ -734,7 +733,7 @@ export default function CartPage() {
       <div className="sticky top-0 m-page-surface z-10 border-b border-gray-100">
         <div className="flex items-center gap-3 px-4 py-3.5">
           <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-100 rounded-lg text-sm">
-            ← Back
+            <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back
           </button>
           <h1 className="m-title text-xl flex-1">{t('cart.title')}</h1>
           {activeOrders.length > 0 && (
@@ -808,7 +807,7 @@ export default function CartPage() {
         ))}
         <button type="button" onClick={() => navigate(`/cafe/${slug}/menu`)}
           className="w-full min-h-[44px] rounded-xl border border-dashed border-gray-300 text-sm font-semibold text-gray-700">
-          ＋ Add more items
+          <Plus className="w-4 h-4 inline-block align-[-3px] mr-1" aria-hidden="true" />Add more items
         </button>
       </div>
 
@@ -823,7 +822,7 @@ export default function CartPage() {
               Then {c(growthCfg.ladder.unlock_amount)} off your 3rd visit and every {growthCfg.ladder.stamp_every}th visit after. Taken off your bill. Free account.
             </span>
           </span>
-          <span className="text-green-700 font-bold text-sm flex-shrink-0">Sign up →</span>
+          <span className="text-green-700 font-bold text-sm flex-shrink-0">Sign up <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></span>
         </button>
       )}
       {account && reward && dv.reward === 0 && Math.max(0, total - offerAmt) < reward.min_bill && (
@@ -1283,7 +1282,7 @@ export default function CartPage() {
                   onClick={() => navigate(`/cafe/${slug}/my-orders`)}
                   className="font-semibold underline text-teal-700"
                 >
-                  Check My Orders →
+                  Check My Orders <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
                 </button>
               </div>
             </div>

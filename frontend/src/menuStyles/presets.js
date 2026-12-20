@@ -26,7 +26,7 @@ export const MENU_PRESETS = {
     dark: false,
     tokens: {
       bg: '#f6f6f7', surface: '#ffffff', text: '#111827', muted: '#6b7280', line: '#eceef1',
-      accent: '#ea580c', chip: '#ffffff', cart: '#15803d', onCart: '#ffffff',
+      accent: '#ea580c', chip: '#ffffff', cart: '#ea580c', onCart: '#ffffff', // cart bar in the brand orange, not green
       radius: '18px', radiusSm: '12px',
       fontBody: INTER, fontDisplay: INTER, displayWeight: '800', displayStyle: 'normal', displayTracking: '-0.01em',
       itemWeight: '700', sectionCase: 'none', sectionTracking: '-0.01em',
@@ -162,7 +162,7 @@ export function resolveMenuStyle(saved) {
   const t = preset.tokens;
   // A custom accent also colours the cart bar, unless the preset's cart is
   // deliberately neutral (ink/black) — that stays, it's part of the look.
-  const neutralCart = t.cart === t.text || t.cart === '#0a0a0a' || presetId === 'classic';
+  const neutralCart = t.cart === t.text || t.cart === '#0a0a0a';
   const cart = s.accent && !neutralCart ? accent : t.cart;
 
   const vars = {

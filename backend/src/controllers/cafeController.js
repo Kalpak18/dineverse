@@ -89,6 +89,17 @@ const CARD_FIELDS = `
   ARRAY(SELECT cat.name FROM categories cat WHERE cat.cafe_id = c.id AND cat.parent_id IS NULL
          ORDER BY cat.display_order, cat.name LIMIT 3) AS cuisines`;
 
+// Search like a food app: a café matches on its name, its city, a dish it
+// has on today (e.g. "paneer"), or a menu section ("pizza", "chinese")
+const searchMatch = (n) => `(c.name ILIKE $${n} OR c.city ILIKE $${n}
+  OR EXISTS (SELECT 1 FROM menu_items mi WHERE mi.cafe_id = c.id AND mi.is_available = true AND mi.name ILIKE $${n})
+  OR EXISTS (SELECT 1 FROM categories cat WHERE cat.cafe_id = c.id AND cat.name ILIKE $${n}))`;
+// Up to three dishes that matched, for the card ("Paneer Tikka · ₹220")
+const matchedDishes = (n) => `(SELECT json_agg(x) FROM (
+  SELECT mi.id, mi.name, mi.price, mi.is_veg, mi.image_url FROM menu_items mi
+  WHERE mi.cafe_id = c.id AND mi.is_available = true AND mi.name ILIKE $${n}
+  ORDER BY mi.display_order, mi.name LIMIT 3) x)`;
+
 // Public: get cafés sorted by distance from a lat/lng point.
 // Returns ALL active DineVerse cafés by default so the map can show every pin
 // regardless of zoom. Pass `radius` to clamp; pass `q` for case-insensitive
@@ -108,16 +119,18 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
 
   const params = [lat, lng, radius];
   let qClause  = '';
+  let dishCol  = 'NULL::json AS matched_dishes';
   if (q) {
     params.push(`%${q}%`);
-    qClause = `AND (c.name ILIKE $${params.length} OR c.city ILIKE $${params.length})`;
+    qClause = `AND ${searchMatch(params.length)}`;
+    dishCol = `${matchedDishes(params.length)} AS matched_dishes`;
   }
 
   // Main query: cafes with coordinates — sorted by distance
   const result = await db.query(`
     WITH dist AS (
       SELECT c.id, c.name, c.slug, c.description, c.city, c.address,
-             c.logo_url, c.cover_image_url, c.latitude, c.longitude, ${CARD_FIELDS},
+             c.logo_url, c.cover_image_url, c.latitude, c.longitude, ${CARD_FIELDS}, ${dishCol},
              6371 * acos(LEAST(1.0,
                cos(radians($1)) * cos(radians(c.latitude))
                  * cos(radians(c.longitude) - radians($2))
@@ -156,7 +169,7 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
       SELECT c.id, c.name, c.slug, c.description, c.city, c.address,
              c.logo_url, c.cover_image_url,
              NULL::float AS latitude, NULL::float AS longitude,
-             NULL::float AS distance_km, ${CARD_FIELDS},
+             NULL::float AS distance_km, ${CARD_FIELDS}, ${matchedDishes(1)} AS matched_dishes,
              COALESCE(r.avg_rating, NULL) AS avg_rating,
              COALESCE(r.rating_count, 0)  AS rating_count
       FROM cafes c
@@ -168,7 +181,7 @@ exports.getNearbyCafes = asyncHandler(async (req, res) => {
       ) r ON r.cafe_id = c.id
       WHERE c.is_active = true AND c.setup_completed = true
         AND (c.latitude IS NULL OR c.longitude IS NULL)
-        AND (c.name ILIKE $1 OR c.city ILIKE $1)
+        AND ${searchMatch(1)}
       ORDER BY c.name ASC
       LIMIT 50
     `, [qParam]);

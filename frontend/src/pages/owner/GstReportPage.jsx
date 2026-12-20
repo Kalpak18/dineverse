@@ -86,7 +86,7 @@ function Table({ head, rows, foot, label }) {
 
 export default function GstReportPage() {
   const { cafe } = useAuth();
-  const c = (n) => fmtCurrency(n, cafe?.currency || 'INR');
+  const c = (n) => fmtCurrency(n, cafe?.currency || 'INR', { exact: true });
   const [period, setPeriod] = useState('this');
   const [range, setRange] = useState(() => periodRange('this'));
   const [report, setReport] = useState(null);

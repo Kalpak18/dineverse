@@ -4,11 +4,11 @@ import toast from 'react-hot-toast';
 import { riderGetEarnings, riderGetHistory } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { getApiError } from '../../utils/apiError';
-import { fmtToken } from '../../utils/formatters';
-import { Star, CreditCard, Wallet, Package, User, Motorbike } from 'lucide-react';
+import { fmtToken, fmtCurrency, fmtClock } from '../../utils/formatters';
+import { Star, CreditCard, Wallet, Package, User, Motorbike, ChevronLeft } from 'lucide-react';
 
 const fmt = (n) => `₹${Number(n || 0).toFixed(0)}`;
-const fmtDec = (n) => `₹${Number(n || 0).toFixed(2)}`;
+const fmtDec = (n) => fmtCurrency(n || 0); // ₹40, or ₹40.50 with paise
 
 function StatCard({ label, value, sub, accent = false }) {
   return (
@@ -37,7 +37,7 @@ function EarningsLedgerRow({ entry }) {
         </p>
         <p className="text-xs text-gray-400 mt-0.5">
           Delivery fee {fmtDec(entry.delivery_fee)}{tip > 0 ? ` + tip ${fmtDec(tip)}` : ''}
-          {when && !Number.isNaN(when.getTime()) && ` · ${when.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+          {when && !Number.isNaN(when.getTime()) && ` · ${when.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${fmtClock(when)}`}
         </p>
       </div>
       <span className="text-sm font-bold text-green-600">+{fmtDec(earned)}</span>
@@ -132,8 +132,8 @@ export default function RiderEarningsPage() {
       <div className="bg-white border-b border-gray-100 px-4 pt-10 pb-4 sticky top-0 z-20">
         <div className="flex items-center gap-3 max-w-lg mx-auto">
           <button onClick={() => navigate('/rider/jobs')}
-            className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center text-gray-600">
-            ←
+            aria-label="Back to jobs" className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center text-gray-600">
+            <ChevronLeft className="w-5 h-5" />
           </button>
           <div className="flex-1">
             <h1 className="text-lg font-black text-gray-900">Earnings</h1>
@@ -167,7 +167,7 @@ export default function RiderEarningsPage() {
                 <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
                   {Object.entries(PERIOD_LABELS).map(([k, l]) => (
                     <button key={k} onClick={() => setPeriod(k)}
-                      className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-all ${period === k ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-500'}`}>
+                      className={`flex-shrink-0 px-4 min-h-[40px] rounded-full text-xs font-bold transition-all ${period === k ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-500'}`}>
                       {l}
                     </button>
                   ))}

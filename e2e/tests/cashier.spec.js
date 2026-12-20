@@ -18,7 +18,7 @@ test('cashier shift: pay-first cash counts in the drawer, UPI claim on Bills, cl
 
   // Walk-in takeaway, paid up front with a ₹500 note, still cooking
   await page.goto('/owner/orders');
-  await page.getByRole('button', { name: '＋ New order' }).click();
+  await page.getByRole('button', { name: 'New order' }).click();
   const pad = page.getByRole('dialog', { name: 'New order' });
   await pad.getByRole('button', { name: 'Takeaway' }).click();   // the pad starts on dine-in
   await pad.getByRole('textbox', { name: 'Search menu' }).fill('Coffee');
@@ -29,7 +29,7 @@ test('cashier shift: pay-first cash counts in the drawer, UPI claim on Bills, cl
   await page.getByRole('group', { name: 'Quick cash amounts' }).getByRole('button', { name: '₹500' }).click();
   await expect(page.getByLabel('Cash Received')).toHaveValue('500');
   // Change to hand back sits right above Mark Paid, on screen without scrolling
-  await expect(page.getByTestId('change-pinned')).toHaveText('Return ₹260.00 to the customer');
+  await expect(page.getByTestId('change-pinned')).toHaveText('Return ₹260 to the customer');
   await expect(page.getByTestId('change-pinned')).toBeInViewport();
   await page.getByRole('button', { name: /Mark Paid/ }).click();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
@@ -57,12 +57,12 @@ test('cashier shift: pay-first cash counts in the drawer, UPI claim on Bills, cl
 
   // Drawer: 1000 float + 240 cash (the walk-in, though it's still cooking)
   await page.goto('/owner/shift');
-  await expect(page.locator('p', { hasText: 'Expected in drawer' })).toContainText('1240.00');
+  await expect(page.locator('p', { hasText: 'Expected in drawer' })).toContainText('₹1240');
   await page.getByLabel('Closing Cash (₹)').fill('1235');
   await page.getByRole('button', { name: /Close Shift & Generate Summary/ }).click();
   const done = page.getByRole('region', { name: 'Shift closed' });
-  await expect(done).toContainText('Short by ₹5.00');
-  await expect(done).toContainText('1240.00');
+  await expect(done).toContainText('Short by ₹5');
+  await expect(done).toContainText('₹1240');
   const [s] = await q(`SELECT expected_cash::float, cash_sales::float, upi_sales::float, total_orders FROM shifts WHERE cafe_id = $1`, [c.cafe.id]);
   expect(s.expected_cash).toBeCloseTo(1240, 2);
   expect(s.cash_sales).toBeCloseTo(240, 2);

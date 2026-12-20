@@ -4,7 +4,7 @@ import { forgotPassword, resetPassword } from '../../services/api';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import PasswordInput from '../../components/PasswordInput';
-import { Check, Coffee } from 'lucide-react';
+import { Check, Coffee, ChevronLeft } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -204,7 +204,7 @@ export default function ForgotPasswordPage() {
                   onClick={() => { setStep('email'); setOtp(''); }}
                   className="text-xs text-gray-400 hover:text-gray-600"
                 >
-                  ← Use a different email
+                  <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Use a different email
                 </button>
               </div>
             </>

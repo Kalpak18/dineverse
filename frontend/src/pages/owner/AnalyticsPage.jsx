@@ -5,7 +5,7 @@ import { fmtCurrency } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
 import PageHint from '../../components/PageHint';
 import toast from 'react-hot-toast';
-import { ChartColumn, ClipboardList, Download, Medal, Motorbike, Receipt, ShoppingBag, TrendingDown, TrendingUp, Utensils, Wallet } from 'lucide-react';
+import { ChartColumn, ChevronDown, RefreshCw, ClipboardList, Download, Medal, Motorbike, ReceiptIndianRupee as Receipt, ShoppingBag, TrendingDown, TrendingUp, Utensils, Wallet } from 'lucide-react';
 
 const PERIODS = [
   { key: 'daily',   label: 'Today' },
@@ -34,7 +34,8 @@ function getPeriodRange(period) {
   return '';
 }
 
-function SummaryCard({ label, value, icon: Icon, color, sub }) {
+function SummaryCard({ label, value, icon: Icon, color, sub, details }) {
+  const [open, setOpen] = useState(false);
   const colors = {
     blue:   'bg-blue-50 text-blue-600',
     green:  'bg-green-50 text-green-600',
@@ -49,6 +50,20 @@ function SummaryCard({ label, value, icon: Icon, color, sub }) {
       <p className="text-2xl font-bold text-gray-900">{value}</p>
       <p className="text-xs text-gray-500 mt-0.5">{label}</p>
       {sub && <p className="text-xs text-gray-400 mt-1">{sub}</p>}
+      {details?.length > 0 && (
+        <>
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+            className="mt-1.5 inline-flex items-center gap-0.5 text-xs font-semibold text-brand-600 min-h-[32px]">
+            {open ? 'Hide details' : 'Details'}
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          {open && (
+            <ul className="mt-1 space-y-0.5 text-xs text-gray-500">
+              {details.map((d) => <li key={d}>{d}</li>)}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -226,18 +241,18 @@ export default function AnalyticsPage() {
           <button onClick={handleExport} disabled={exporting} className="btn-secondary text-sm inline-flex items-center gap-1.5">
             {exporting ? 'Exporting…' : <><Download className="w-4 h-4" />Export CSV</>}
           </button>
-          <button onClick={load} className="btn-secondary text-sm">↻ Refresh</button>
+          <button onClick={load} className="btn-secondary text-sm inline-flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" />Refresh</button>
         </div>
       </div>
 
       {/* Period selector */}
       <div className="space-y-1.5">
-        <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">
+        <div className="grid grid-cols-4 gap-1 bg-gray-100 p-1 rounded-xl w-full sm:w-fit">
           {PERIODS.map(({ key, label }) => (
             <button
               key={key}
               onClick={() => setPeriod(key)}
-              className={`px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+              className={`px-1.5 sm:px-4 py-1.5 rounded-lg text-[13px] sm:text-sm font-medium whitespace-nowrap transition-colors ${
                 period === key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -268,13 +283,13 @@ export default function AnalyticsPage() {
               value={c(data.summary.total_revenue)}
               icon={Wallet}
               color="green"
-              sub={[
-                'After DineVerse fee · your share only',
+              sub="After the DineVerse fee"
+              details={[
                 `Food: ${c(data.summary.food_revenue ?? data.summary.total_revenue)}`,
                 data.summary.total_tips > 0 ? `Tips: ${c(data.summary.total_tips)}` : null,
                 data.summary.total_delivery_fees > 0 ? `Delivery: ${c(data.summary.total_delivery_fees)}` : null,
-                data.summary.total_platform_fees > 0 ? `(DineVerse fee: ${c(data.summary.total_platform_fees)} — not in this total)` : null,
-              ].filter(Boolean).join(' · ')}
+                data.summary.total_platform_fees > 0 ? `DineVerse fee: ${c(data.summary.total_platform_fees)} (not in this total)` : null,
+              ].filter(Boolean)}
             />
             <SummaryCard
               label="Expenses"

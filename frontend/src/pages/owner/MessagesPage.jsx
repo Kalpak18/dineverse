@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useBadges } from '../../context/BadgeContext';
 import { fmtToken, fmtTime } from '../../utils/formatters';
 import toast from 'react-hot-toast';
-import { Check, CheckCheck, MessageCircle, Search, ShoppingBag, Trash2, Utensils } from 'lucide-react';
+import { Check, CheckCheck, MessageCircle, Search, ShoppingBag, Trash2, Utensils, RefreshCw, ChevronLeft } from 'lucide-react';
 
 const LAST_READ_KEY    = 'dv_msg_last_read';
 const DISMISSED_KEY    = 'dv_msg_dismissed';
@@ -383,7 +383,7 @@ export default function MessagesPage() {
 
         <div className="px-3 py-2 border-t border-gray-100">
           <button onClick={loadConversations} className="w-full text-xs text-gray-400 hover:text-brand-500 py-1 transition-colors">
-            ↻ Refresh
+            <RefreshCw className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /> Refresh
           </button>
         </div>
       </aside>
@@ -400,7 +400,7 @@ export default function MessagesPage() {
           <>
             {/* Chat header */}
             <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-3 flex-shrink-0 bg-white">
-              <button onClick={() => setShowList(true)} className="md:hidden p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 mr-1">←</button>
+              <button onClick={() => setShowList(true)} aria-label="Back to conversations" className="md:hidden p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 mr-1"><ChevronLeft className="w-5 h-5" /></button>
               <div className="w-9 h-9 rounded-full bg-brand-100 flex items-center justify-center text-sm font-bold text-brand-600 flex-shrink-0">
                 {selectedConv.customer_name?.charAt(0)?.toUpperCase()}
               </div>

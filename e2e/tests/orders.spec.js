@@ -52,7 +52,7 @@ test('table bill: two rounds billed together, change worked out on the whole bil
 
   await openBills(page, c.cafe.email);
   await page.getByRole('button', { name: 'Collect Payment' }).click();
-  await expect(page.getByText('₹340.00').first()).toBeVisible();
+  await expect(page.getByText('₹340').first()).toBeVisible();
   await page.getByRole('spinbutton').first().fill('500');
   await page.getByRole('button', { name: /Confirm & Mark Paid/ }).click();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
@@ -74,8 +74,8 @@ test('a prepaid round is never billed again at the table', async ({ page }) => {
 
   await openBills(page, c.cafe.email);
   await page.getByRole('button', { name: 'Collect Payment' }).click();
-  await expect(page.getByText('₹120.00').first()).toBeVisible();   // only the unpaid round
-  await expect(page.getByText('₹340.00')).toHaveCount(0);
+  await expect(page.getByText('₹120').first()).toBeVisible();   // only the unpaid round
+  await expect(page.getByText('₹340')).toHaveCount(0);
   await page.getByRole('button', { name: 'Mark Paid' }).click();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
   await expect.poll(async () => (await row(counter.id)).status).toBe('paid');
@@ -94,8 +94,8 @@ test('an old unpaid order is still on the bills, and a cancelled item is not cha
 
   await openBills(page, c.cafe.email);
   await page.getByRole('button', { name: 'Collect Payment' }).click();
-  await expect(page.getByText('₹220.00').first()).toBeVisible(); // Paneer only
-  await expect(page.getByText('₹340.00')).toHaveCount(0);
+  await expect(page.getByText('₹220').first()).toBeVisible(); // Paneer only
+  await expect(page.getByText('₹340')).toHaveCount(0);
 });
 
 test('accepting an order during a network blip still lands', async ({ page }) => {
@@ -121,5 +121,5 @@ test('History shows paid orders from earlier days with the right revenue', async
   await page.goto('/owner/orders');
   await page.getByRole('button', { name: /^History/ }).click();
   await page.getByRole('button', { name: /7 days|Last 7/i }).click();
-  await expect(page.getByText(/1 order · Revenue: ₹120\.00/)).toBeVisible();
+  await expect(page.getByText(/1 order · Revenue: ₹120/)).toBeVisible();
 });

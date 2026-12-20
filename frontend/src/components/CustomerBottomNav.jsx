@@ -7,6 +7,7 @@ import { loadVisited } from '../utils/visitedCafes';
 import { getNotifications, getUnreadCount, markAllRead, clearNotifications } from '../utils/customerNotifications';
 import { useT } from '../i18n';
 import { getCustomer } from '../utils/customerAccount';
+import { fmtClock } from '../utils/formatters';
 
 // Count paid orders for a café from localStorage, grouping same-day orders as one visit.
 // Multiple orders placed in one sitting (same day) count as a single visit — matches the
@@ -31,16 +32,6 @@ function OrdersIcon() {
   return (
     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-    </svg>
-  );
-}
-function BookingsIcon() {
-  return (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" strokeLinecap="round" strokeLinejoin="round" />
-      <line x1="16" y1="2" x2="16" y2="6" strokeLinecap="round" />
-      <line x1="8" y1="2" x2="8" y2="6" strokeLinecap="round" />
-      <line x1="3" y1="10" x2="21" y2="10" strokeLinecap="round" />
     </svg>
   );
 }
@@ -126,6 +117,7 @@ export default function CustomerBottomNav() {
   // Push a dummy history entry so device back button closes the panel
   const openAlerts = () => {
     setNotifications(getNotifications(slug));
+    setVisitedOpen(false);
     setAlertsOpen(true);
     setBellFlash(false);
     markAllRead(slug);
@@ -141,6 +133,7 @@ export default function CustomerBottomNav() {
   const openVisited = () => {
     const list = loadVisited().map((v) => ({ ...v, ...getCafeOrderStats(v.slug) }));
     setVisited(list);
+    setAlertsOpen(false);
     setVisitedOpen(true);
     window.history.pushState({ panel: 'visited' }, '');
   };
@@ -160,6 +153,16 @@ export default function CustomerBottomNav() {
     window.addEventListener('popstate', handler);
     return () => window.removeEventListener('popstate', handler);
   }, [alertsOpen, visitedOpen]);
+
+  // The bar stays visible over the Alerts/Visited panels: a page tab closes
+  // them and replaces their back-button entry
+  const go = (to) => {
+    const panel = alertsOpen || visitedOpen;
+    setAlertsOpen(false);
+    setVisitedOpen(false);
+    navigate(to, panel ? { replace: true } : undefined);
+  };
+  const panelOpen = alertsOpen || visitedOpen;
 
   const path = location.pathname;
   const isHome     = path === `/cafe/${slug}` || path === `/cafe/${slug}/menu` || path === `/cafe/${slug}/cart`;
@@ -201,36 +204,21 @@ export default function CustomerBottomNav() {
 
   return (
     <>
-      {/* ── Instagram-style top bell bubble ── */}
-      {unreadCount > 0 && !alertsOpen && (
-        <button
-          onClick={alertsOpen ? closeAlerts : openAlerts}
-          className={`fixed top-3 right-3 z-40 flex items-center gap-1.5 bg-white border shadow-lg rounded-full px-3 py-1.5 transition-all ${
-            bellFlash ? 'scale-110 border-brand-400 shadow-brand-100' : 'border-gray-200'
-          }`}
-          style={{ animation: bellFlash ? 'none' : undefined }}
-        >
-          <span className={`text-brand-600 ${bellFlash ? 'animate-bounce' : ''}`}>
-            <BellIcon filled />
-          </span>
-          <span className="text-xs font-bold text-brand-600">{unreadCount > 9 ? '9+' : unreadCount}</span>
-        </button>
-      )}
-
+      {/* Alerts live in the bottom bar only: a floating bell covered page buttons */}
       {/* ── Bottom nav bar ── */}
       <nav className="fixed bottom-0 inset-x-0 z-30 border-t flex items-stretch"
         style={{ height: 60, paddingBottom: 'env(safe-area-inset-bottom)', background: 'var(--m-surface, #fff)', borderColor: 'var(--m-line, #e5e7eb)', fontFamily: 'var(--m-font-body, inherit)' }}>
-        <Tab active={isHome}     onClick={() => navigate(`/cafe/${slug}`)}           icon={<HomeIcon />}    label={t('nav.cafe')}     />
-        <Tab active={isOrders}   onClick={() => navigate(`/cafe/${slug}/my-orders`)} icon={<OrdersIcon />}  label={t('nav.orders')}   badge={activeOrderCount} />
-        <Tab active={isBookings} onClick={() => navigate(`/cafe/${slug}/my-orders?tab=reservations`)} icon={<BookingsIcon />} label={t('nav.bookings')} badge={activeBkCount} />
+        <Tab active={isHome && !panelOpen} onClick={() => go(`/cafe/${slug}`)}           icon={<HomeIcon />}    label={t('nav.cafe')}     />
+        {/* Bookings are a tab inside My Orders, so one Orders tab covers both */}
+        <Tab active={(isOrders || isBookings) && !panelOpen} onClick={() => go(`/cafe/${slug}/my-orders`)} icon={<OrdersIcon />}  label={t('nav.orders')}   badge={activeOrderCount + activeBkCount} />
         <Tab active={isAlerts}   onClick={alertsOpen ? closeAlerts : openAlerts}  icon={<BellIcon />} label={t('nav.alerts')}  badge={unreadCount} />
         <Tab active={visitedOpen} onClick={visitedOpen ? closeVisited : openVisited} icon={<VisitedIcon />} label={t('nav.visited')} />
-        <Tab active={false} onClick={() => navigate(`/account?from=${slug}`)} icon={<AccountIcon />} label={getCustomer() ? 'Account' : 'Log in'} />
+        <Tab active={false} onClick={() => go(`/account?from=${slug}`)} icon={<AccountIcon />} label={getCustomer() ? 'Account' : 'Log in'} />
       </nav>
 
       {/* ── Alerts — full screen page ── */}
       {alertsOpen && (
-        <div className="fixed inset-0 z-50 bg-white flex flex-col" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="fixed inset-x-0 top-0 z-40 bg-white flex flex-col" style={{ bottom: 'calc(60px + env(safe-area-inset-bottom))' }}>
           <PageHeader
             title="Alerts"
             onBack={closeAlerts}
@@ -255,7 +243,7 @@ export default function CustomerBottomNav() {
             ) : (
               <div className="divide-y divide-gray-50">
                 {notifications.map((n) => {
-                  const timeStr = new Date(n.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+                  const timeStr = fmtClock(n.timestamp);
                   const dateStr = new Date(n.timestamp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
                   const isToday = new Date(n.timestamp).toDateString() === new Date().toDateString();
                   return (
@@ -280,7 +268,7 @@ export default function CustomerBottomNav() {
 
       {/* ── Visited Cafés — full screen page ── */}
       {visitedOpen && (
-        <div className="fixed inset-0 z-50 bg-white flex flex-col" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="fixed inset-x-0 top-0 z-40 bg-white flex flex-col" style={{ bottom: 'calc(60px + env(safe-area-inset-bottom))' }}>
           <PageHeader title="Visited Cafés" onBack={closeVisited} />
           <div className="overflow-y-auto flex-1">
             {visited.length === 0 ? (

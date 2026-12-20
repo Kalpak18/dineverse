@@ -25,13 +25,13 @@ test('reward ladder on a dine-in order: ₹15 off visit 1, then progress', async
 
   // The entry screen advertises it to guests
   await page.goto(`/cafe/${c.slug}`);
-  await expect(page.getByText('₹15.00 off your first order')).toBeVisible();
-  await expect(page.getByText(/of ₹199\.00 or more/).first()).toBeVisible();   // the minimum is said up front
+  await expect(page.getByText('₹15 off your first order')).toBeVisible();
+  await expect(page.getByText(/of ₹199 or more/).first()).toBeVisible();   // the minimum is said up front
 
   await toCart(page, c, 'Chicken Biryani', 'Neha');
-  await expect(page.getByText('₹15.00 off your first order')).toBeVisible();
+  await expect(page.getByText('₹15 off your first order')).toBeVisible();
   await expect(page.getByText('App fee')).toHaveCount(0);          // dine-in: no fee
-  await page.getByText('₹15.00 off your first order').click();
+  await page.getByText('₹15 off your first order').click();
 
   // Name given on the entry screen carries over to sign-up
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
@@ -44,8 +44,8 @@ test('reward ladder on a dine-in order: ₹15 off visit 1, then progress', async
   // Back in the cart with the reward on the bill: ₹280 − ₹15 = ₹265
   await page.waitForURL(/\/cart/);
   await expect(page.getByTestId('reward-line')).toContainText('DineVerse reward');
-  await expect(page.getByText('-₹15.00')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Place Order/ })).toContainText('₹265.00');
+  await expect(page.getByText('-₹15')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Place Order/ })).toContainText('₹265');
   await page.getByRole('button', { name: /^Place Order/ }).click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);
@@ -65,5 +65,5 @@ test('reward ladder on a dine-in order: ₹15 off visit 1, then progress', async
   await toCart(page, c, 'Chicken Biryani');
   await expect(page.getByTestId('reward-line')).toHaveCount(0);
   await expect(page.getByTestId('reward-progress')).toContainText('unlocks a reward');
-  await expect(page.getByRole('button', { name: /^Place Order/ })).toContainText('₹280.00');
+  await expect(page.getByRole('button', { name: /^Place Order/ })).toContainText('₹280');
 });

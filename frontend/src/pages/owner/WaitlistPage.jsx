@@ -7,7 +7,7 @@ import SOCKET_URL from '../../utils/socketUrl';
 import { ownerSocketAuth } from '../../utils/socketAuth';
 import { useAuth } from '../../context/AuthContext';
 import { tableName } from '../../utils/tableName';
-import { Bell, Check, CircleCheck, Clock, Phone, StickyNote, Trash2, Users, X } from 'lucide-react';
+import { Bell, Check, CircleCheck, Clock, Phone, StickyNote, Trash2, Users, X, RefreshCw } from 'lucide-react';
 
 
 const STATUS_LABELS = {
@@ -115,7 +115,7 @@ export default function WaitlistPage() {
           </p>
         </div>
         <button onClick={load} className="min-h-[40px] px-3 rounded-lg text-sm text-brand-600 hover:text-brand-800 hover:bg-brand-50 font-medium">
-          ↻ Refresh
+          <RefreshCw className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /> Refresh
         </button>
       </div>
 

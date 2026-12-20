@@ -5,7 +5,11 @@ import { getApiError } from '../../utils/apiError';
 import { fmtQty } from '../../utils/stockUnits';
 import { periodRange } from '../../utils/periods';
 
-const money = (n) => `₹${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// ₹1,240 for whole rupees, ₹12.35 otherwise (same rule as the rest of the app)
+const money = (n) => {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return `₹${v.toLocaleString('en-IN', Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
 const PERIODS = [['week', 'Last 7 days'], ['this', 'This month'], ['last', 'Last month']];
 
 function downloadCsv(report) {

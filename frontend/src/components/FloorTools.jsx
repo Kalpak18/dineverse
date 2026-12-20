@@ -52,7 +52,7 @@ export default function FloorTools({ dark = false }) {
 
   return (
     <>
-      <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1" role="toolbar" aria-label="Floor tools">
+      <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Floor tools">
         <button type="button" className={chip} onClick={() => setSoldOutOpen(true)}><Ban className="w-4 h-4" />Sold out</button>
         {voiceSupported() && (
           <button type="button" className={chip} aria-pressed={voice !== 'off'}

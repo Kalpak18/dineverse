@@ -87,7 +87,7 @@
   }
   .m-accent-border { border-color: var(--m-accent, #ea580c); }
   .m-cart {
-    background: var(--m-cart, #15803d);
+    background: var(--m-cart, #ea580c);
     color: var(--m-on-cart, #fff);
   }
   .m-ink {          /* inverted chip/button: text colour as background */

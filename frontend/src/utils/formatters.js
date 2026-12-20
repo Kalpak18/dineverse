@@ -17,10 +17,24 @@ const CURRENCY_SYMBOLS = {
 export const currencySymbol = (currency = 'INR') =>
   CURRENCY_SYMBOLS[currency] ?? (currency + ' ');
 
-export const fmtCurrency  = (n, currency = 'INR') =>
-  `${currencySymbol(currency)}${fmtPrice(n)}`;
-export const fmtTime      = (str) =>
-  new Date(str).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+// Screens show "₹73" for whole amounts and "₹72.50" otherwise; pass
+// { exact: true } for tax reports. Printed bills format money on their own.
+export const fmtCurrency  = (n, currency = 'INR', { exact = false } = {}) => {
+  const v = parseFloat(n);
+  const whole = Number.isFinite(v) && Math.abs(v - Math.round(v)) < 0.005;
+  return `${currencySymbol(currency)}${!exact && whole ? String(Math.round(v)) : fmtPrice(n)}`;
+};
+// One clock everywhere: 12-hour with am/pm ("7:30 pm")
+export const fmtClock     = (d) =>
+  new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+export const fmtTime      = (str) => fmtClock(str);
+// "19:30" or "19:30:00" (a time of day stored without a date) -> "7:30 pm"
+export const fmtHHMM = (t) => {
+  const m = String(t ?? '').match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return t ? String(t) : '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`;
+};
 
 // Shows "Today, 02:30 PM" / "Yesterday, 11:00 AM" / "12 Apr 2025, 02:30 PM"
 export const fmtDateTime  = (str) => {

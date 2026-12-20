@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { getMenuItems, getAreas } from '../services/api';
 import toast from 'react-hot-toast';
-import { AlertTriangle, Armchair, Check, CircleCheck, Info, Megaphone, Palette, PartyPopper, Receipt, Users, Utensils } from 'lucide-react';
+import { AlertTriangle, Armchair, Check, CircleCheck, Info, Megaphone, Palette, PartyPopper, ReceiptIndianRupee as Receipt, Users, Utensils, ChevronLeft } from 'lucide-react';
 
 // Each step: id, icon, title, why, how (bullet hints), action label, action route, doneCheck fn
 const STEPS = [
@@ -18,7 +18,7 @@ const STEPS = [
       'Add your café description — tell customers what makes you special',
       'Set GPS coordinates so customers find you on the map',
     ],
-    action: 'Open Profile →',
+    action: 'Open Profile',
     route: '/owner/profile',
     done: (ctx) => !!ctx.cafe?.logo_url,
     doneLabel: 'Logo uploaded',
@@ -36,7 +36,7 @@ const STEPS = [
       'Set invoice prefix e.g. "INV" → bills become INV-0001',
       'Add FSSAI license number (mandatory for food businesses)',
     ],
-    action: 'Open Tax Settings →',
+    action: 'Open Tax Settings',
     route: '/owner/profile',
     done: (ctx) => !!ctx.cafe?.gst_number,
     doneLabel: 'GSTIN saved',
@@ -53,7 +53,7 @@ const STEPS = [
       'Add item photos to help customers order with confidence',
       'Enable stock tracking only if you want to manage limited quantities',
     ],
-    action: 'Open Menu →',
+    action: 'Open Menu',
     route: '/owner/menu',
     done: (ctx) => ctx.hasMenuItems,
     doneLabel: 'Menu items added',
@@ -69,7 +69,7 @@ const STEPS = [
       'Click ▦ QR on any table → download PNG → print → place on table',
       'For takeaway-only: skip this step, customers can still order via your link',
     ],
-    action: 'Open Tables →',
+    action: 'Open Tables',
     route: '/owner/tables',
     done: (ctx) => ctx.hasTables,
     doneLabel: 'Tables configured',
@@ -85,7 +85,7 @@ const STEPS = [
       'Staff log in at the same /owner/login page with their own email',
       'Disable a staff account anytime — they lose access immediately',
     ],
-    action: 'Open Staff →',
+    action: 'Open Staff',
     route: '/owner/staff',
     done: () => false, // optional — always show as actionable, never auto-complete
     optional: true,
@@ -103,7 +103,7 @@ const STEPS = [
       'Download table QR codes and place them on tables for quick ordering',
       'Share the link on Instagram, Google Business, WhatsApp, and printed menus',
     ],
-    action: 'Go to Dashboard →',
+    action: 'Go to Dashboard',
     route: '/owner/dashboard',
     done: (ctx) => !!ctx.cafe?.is_open,
     doneLabel: 'Café is live',
@@ -243,7 +243,7 @@ export default function SetupWizard({ onComplete, initialStep = 0 }) {
               onClick={() => setStep(step - 1)}
               className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 transition-colors"
             >
-              ← Back
+              <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back
             </button>
           )}
 
@@ -261,7 +261,7 @@ export default function SetupWizard({ onComplete, initialStep = 0 }) {
               onClick={goNext}
               className={`${isDone ? 'flex-1' : ''} px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 transition-colors whitespace-nowrap`}
             >
-              {isDone ? 'Next →' : 'Skip'}
+              {isDone ? 'Next' : 'Skip'}
             </button>
           ) : (
             <button

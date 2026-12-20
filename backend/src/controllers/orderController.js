@@ -1728,7 +1728,7 @@ exports.getDashboardStats = asyncHandler(async (req, res) => {
     db.query(
       `SELECT id, order_number,
             COALESCE(daily_order_number, order_number) AS daily_order_number,
-            customer_name, table_number, status, total_amount, final_amount, created_at
+            customer_name, table_number, order_type, status, total_amount, final_amount, created_at
        FROM orders WHERE cafe_id = $1 AND advance_status IS DISTINCT FROM 'due' ORDER BY created_at DESC LIMIT 10`,
       [req.cafeId]
     ),

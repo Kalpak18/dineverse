@@ -42,7 +42,7 @@ test.describe('customer delivery', () => {
     await page.getByLabel('City').fill('Pune');
     await page.getByRole('button', { name: /current location/i }).click();
     await expect(page.getByText(/0\.\d+ km/)).toBeVisible();   // fee priced by distance, whole rupees
-    await expect(page.getByText('₹24.00').first()).toBeVisible();
+    await expect(page.getByText('₹24').first()).toBeVisible();
 
     await page.getByRole('button', { name: /^Place Order/ }).click();
     // The confirm sheet: no "table" wording on a delivery, and the app fee is listed

@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Star } from 'lucide-react';
 import { useT, localized } from '../../i18n';
+import { VegMark } from '../ui/Icon';
 
 const BESTSELLER_TAGS = ['bestseller', 'best seller', 'popular', 'recommended', 'must try', "chef's special", 'chef special'];
 export const isBestseller = (item) => Array.isArray(item.tags) && item.tags.some((tag) => BESTSELLER_TAGS.includes(String(tag).toLowerCase()));
@@ -14,14 +15,13 @@ const lowStock = (item) => item.track_stock && item.stock_quantity != null &&
 // Accent at low strength, for soft badges and placeholders
 const tint = (pct) => ({ background: `color-mix(in srgb, var(--m-accent) ${pct}%, transparent)` });
 
+// The FSSAI mark used across the app (square with a dot / triangle), with a
+// translated label for screen readers
 export function FoodDot({ isVeg, size = 14 }) {
   const { t } = useT();
   return (
-    <span role="img" aria-label={isVeg ? t('menu.veg') : t('menu.nonVeg')}
-      style={{ width: size, height: size }}
-      className={`inline-flex rounded-[3px] border-2 items-center justify-center flex-shrink-0 bg-white ${
-        isVeg ? 'border-green-600' : 'border-red-600'}`}>
-      <span style={{ width: size / 2, height: size / 2 }} className={`rounded-full ${isVeg ? 'bg-green-600' : 'bg-red-600'}`} />
+    <span role="img" aria-label={isVeg ? t('menu.veg') : t('menu.nonVeg')} className="inline-flex flex-shrink-0">
+      <VegMark veg={!!isVeg} size={size} decorative />
     </span>
   );
 }
@@ -60,9 +60,9 @@ function AddControl({ item, qty, onAdd, onUpdateQty, fetching, shape = 'pill' })
   }
   return (
     <button type="button" onClick={onAdd} disabled={fetching} aria-label={`${t('menu.add')} ${name}`}
-      className={`${shape === 'small' ? 'h-8 px-3 text-xs' : 'min-h-[38px] min-w-[92px] px-4 text-[13px]'} m-radius-sm m-surface border m-line m-shadow font-bold tracking-wide uppercase touch-manipulation active:scale-95 transition ${
+      className={`${shape === 'small' ? 'h-8 px-3 text-xs' : 'min-h-[38px] min-w-[92px] px-4 text-[13px]'} m-radius-sm m-surface border m-line m-shadow font-bold touch-manipulation active:scale-95 transition ${
         fetching ? 'opacity-50 cursor-wait' : 'm-accent'}`}>
-      {fetching ? '…' : `${t('menu.add')} +`}
+      {fetching ? '…' : t('menu.add')}
     </button>
   );
 }

@@ -6,10 +6,9 @@ import { Helmet } from 'react-helmet-async';
 import DineLogo from '../../components/DineLogo';
 import SiteFooter from '../../components/SiteFooter';
 import {
-  Star, Lock, Receipt, Smartphone, Zap, Check, Flame, Bell, BellRing, CheckCircle2, ClipboardX,
+  Star, Lock, ReceiptIndianRupee as Receipt, Smartphone, Zap, Check, Flame, Bell, BellRing, CheckCircle2, ClipboardX,
   TrendingDown, User, Store, QrCode, UtensilsCrossed, Rocket, ClipboardList, Printer, TrendingUp,
-  ChefHat, BarChart3, BookOpen, CreditCard, Wrench, Wallet, Scale, HelpCircle,
-} from 'lucide-react';
+  ChefHat, BarChart3, BookOpen, CreditCard, Wrench, Wallet, Scale, HelpCircle, ChevronRight } from 'lucide-react';
 
 
 function CheckIcon({ cls = 'text-green-500' }) {
@@ -333,7 +332,7 @@ export default function BusinessHome() {
                   </div>
                   <div className="bg-brand-500 mx-3 mb-3 rounded-xl px-4 py-2.5 flex items-center justify-between">
                     <span className="text-white text-xs font-medium whitespace-nowrap">3 items · ₹520</span>
-                    <span className="text-white text-xs font-bold whitespace-nowrap">Order →</span>
+                    <span className="text-white text-xs font-bold whitespace-nowrap">Order <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></span>
                   </div>
                 </div>
               </div>
@@ -617,28 +616,28 @@ export default function BusinessHome() {
                 icon: BookOpen,
                 title: 'Getting Started Guide',
                 desc: 'Set up your café in 10 minutes — tables, menu, tax, and your first QR code.',
-                action: 'Read guide →',
+                action: 'Read guide',
                 href: 'mailto:hello@dine-verse.com?subject=Getting Started Help',
               },
               {
                 icon: Printer,
                 title: 'Printer & KDS Setup',
                 desc: 'Connect a Bluetooth or network printer. Set up your Kitchen Display on any screen.',
-                action: 'Get setup help →',
+                action: 'Get setup help',
                 href: 'mailto:hello@dine-verse.com?subject=Printer or KDS Setup',
               },
               {
                 icon: CreditCard,
                 title: 'Billing & Payments',
                 desc: 'Questions about GST invoices, your monthly statement or the platform charge? We\'ll sort it.',
-                action: 'Contact billing →',
+                action: 'Contact billing',
                 href: 'mailto:hello@dine-verse.com?subject=Billing Question',
               },
               {
                 icon: Wrench,
                 title: 'Something Not Working?',
                 desc: 'Report a bug or unexpected behaviour. We respond within 4 hours on business days.',
-                action: 'Report issue →',
+                action: 'Report issue',
                 href: 'mailto:hello@dine-verse.com?subject=Bug Report',
               },
             ].map(({ icon: HelpIcon, title, desc, action, href }) => (

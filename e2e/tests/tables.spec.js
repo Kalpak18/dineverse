@@ -24,7 +24,7 @@ test('counter bills dine-in table first: start, add a round, settle the whole ta
   await expect(pad).toHaveCount(0);
   const [first] = await q(`SELECT id, table_number, order_type, status FROM orders WHERE cafe_id = $1`, [c.cafe.id]);
   expect(first).toMatchObject({ table_number: 'Table 2', order_type: 'dine-in', status: 'confirmed' });
-  await expect(page.getByRole('button', { name: 'Table 2 — ₹440.00 due' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Table 2 — ₹440 due' })).toBeVisible();
 
   // Busy table → Add items (a new KOT on the same table)
   await page.getByRole('button', { name: /^Table 2 — / }).click();
@@ -36,7 +36,7 @@ test('counter bills dine-in table first: start, add a round, settle the whole ta
   await more.getByRole('button', { name: 'Send to kitchen' }).click();
   await expect(more).toHaveCount(0);
   await expect.poll(async () => (await q('SELECT count(*)::int AS n FROM orders WHERE added_to_order_id = $1', [first.id]))[0].n).toBe(1);
-  await expect(page.getByRole('button', { name: 'Table 2 — ₹560.00 due' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Table 2 — ₹560 due' })).toBeVisible();
 
   // Food served → settle the whole table in one go
   for (const { id } of await q('SELECT id FROM orders WHERE cafe_id = $1', [c.cafe.id])) await advance(token, id, 'served');
@@ -45,7 +45,7 @@ test('counter bills dine-in table first: start, add a round, settle the whole ta
   await expect(sheet.getByRole('list', { name: 'Table items' })).toContainText('1× Cold Coffee');
   await sheet.getByRole('button', { name: 'Settle bill' }).click();
   await expect(page.getByText('Collect Payment').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Exact ₹560.00' }).click();
+  await page.getByRole('button', { name: 'Exact ₹560' }).click();
   await page.getByRole('button', { name: /Mark Paid/ }).click();
   await expect(page.getByRole('heading', { name: 'Payment Collected!' })).toBeVisible();
   await expect.poll(async () => (await q(`SELECT array_agg(status ORDER BY created_at) AS s FROM orders WHERE cafe_id = $1`, [c.cafe.id]))[0].s)
@@ -63,7 +63,7 @@ test('new order pad starts on dine-in with one-tap tables, and remembers takeawa
   const c = await seedCafe();
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
-  await page.getByRole('button', { name: '＋ New order' }).click();
+  await page.getByRole('button', { name: 'New order' }).click();
   let pad = page.getByRole('dialog', { name: 'New order' });
   await expect(pad.getByRole('button', { name: 'Dine-in' })).toHaveAttribute('aria-pressed', 'true');
   const tables = pad.getByRole('group', { name: 'Table' });
@@ -73,7 +73,7 @@ test('new order pad starts on dine-in with one-tap tables, and remembers takeawa
   await expect(pad.getByRole('group', { name: 'Table' })).toHaveCount(0);
   await pad.getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: '＋ New order' }).click();
+  await page.getByRole('button', { name: 'New order' }).click();
   pad = page.getByRole('dialog', { name: 'New order' });
   await expect(pad.getByRole('button', { name: 'Takeaway' })).toHaveAttribute('aria-pressed', 'true');
 });

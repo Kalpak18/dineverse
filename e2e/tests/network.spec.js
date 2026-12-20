@@ -93,7 +93,7 @@ test('menu API down: retry screen, then recovers by itself', async ({ page }) =>
   await openMenu(page);
   await expect(page.getByRole('heading', { name: 'Waking up the kitchen…' })).toBeVisible();
   fail = false;
-  await expect(page.getByRole('button', { name: /ADD/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: /^Add /i }).first()).toBeVisible({ timeout: 15_000 });
 });
 
 test('very slow API still renders the menu, with a loading state meanwhile', async ({ page }) => {
@@ -102,8 +102,8 @@ test('very slow API still renders the menu, with a loading state meanwhile', asy
   await page.route('**/api/**', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
   const t0 = Date.now();
   await openMenu(page);
-  await expect(page.getByRole('button', { name: /ADD/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /ADD/ }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /^Add /i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Add /i }).first()).toBeVisible({ timeout: 20_000 });
   expect(Date.now() - t0).toBeGreaterThan(2500);
 });
 

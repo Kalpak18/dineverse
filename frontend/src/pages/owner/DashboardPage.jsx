@@ -5,9 +5,9 @@ import { getDashboardStats, getPublicSetting, toggleCafeOpen, submitTestimonial,
 import CafeQRCard from '../../components/CafeQRCard';
 import { Link, useNavigate } from 'react-router-dom';
 import { STATUS_CONFIG } from '../../constants/statusConfig';
-import { fmtToken, fmtCurrency } from '../../utils/formatters';
+import { fmtToken, fmtCurrency, fmtClock } from '../../utils/formatters';
 import toast from 'react-hot-toast';
-import { AlertTriangle, Armchair, BookOpen, Check, ChefHat, CircleCheck, ClipboardList, Hourglass, Info, MapPin, Palette, Power, Rocket, Star, Utensils, Wallet, X } from 'lucide-react';
+import { AlertTriangle, Armchair, BookOpen, Check, ChefHat, ChevronDown, ChevronRight, QrCode, ReceiptIndianRupee as Receipt, CircleCheck, ClipboardList, Hourglass, Info, MapPin, Palette, Power, Rocket, Star, Utensils, Wallet, X } from 'lucide-react';
 import { appUrl } from '../../utils/appOrigins';
 
 
@@ -46,6 +46,8 @@ export default function DashboardPage() {
 
       setStats(statsRes.data);
       setIsOpen(statsRes.data?.cafe_is_open ?? true);
+      // Keep the top bar / sidebar switch in step with the real state
+      if (statsRes.data?.cafe_is_open != null) updateCafe({ is_open: statsRes.data.cafe_is_open });
 
       if (annRes?.data?.value?.active && annRes.data.value.text) {
         setAnnouncement(annRes.data.value);
@@ -103,8 +105,6 @@ export default function DashboardPage() {
     <>
       <div className="space-y-6 max-w-4xl">
 
-        {isOwner && <SetupGaps cafe={cafe} />}
-
         {/* Platform announcement */}
         {announcement && dismissedAnnouncement !== announcement.text && (
           <div className={`rounded-xl px-4 py-3 flex items-start gap-3 text-sm border ${
@@ -127,53 +127,10 @@ export default function DashboardPage() {
         )}
 
 
-        {/* ── Onboarding checklist (new accounts only, dismissible) ── */}
-        {isOwner && !onboardingDismissed && stats && (() => {
-          const steps = ONBOARDING.map((s) => ({ ...s, done: s.check(stats, cafe) }));
-          const doneCount = steps.filter((s) => s.done).length;
-          const allDone   = doneCount === steps.length;
-          if (allDone) {
-            // auto-dismiss once everything is done
-            localStorage.setItem(`dv_ob_done_${cafe?.id}`, '1');
-            return null;
-          }
-          return (
-            <div className="bg-brand-50 border border-brand-200 rounded-2xl overflow-hidden">
-              <div className="px-5 py-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-brand-500 flex items-center justify-center text-white flex-shrink-0"><Rocket className="w-4 h-4" /></div>
-                  <div>
-                    <p className="font-semibold text-gray-900 text-sm">Complete your café setup</p>
-                    <p className="text-xs text-gray-500">{doneCount} of {steps.length} done — almost there!</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => { localStorage.setItem(`dv_ob_done_${cafe?.id}`, '1'); setOnboardingDismissed(true); }}
-                  className="text-gray-400 hover:text-gray-600 leading-none flex-shrink-0 p-1 -m-1"
-                  title="Dismiss"
-                ><X className="w-4 h-4" /></button>
-              </div>
-              <div className="h-1 bg-brand-100">
-                <div className="h-1 bg-brand-500 transition-all" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
-              </div>
-              <div className="divide-y divide-brand-100">
-                {steps.map((step) => (
-                  <div key={step.id} className={`flex items-center gap-3 px-5 py-3 ${step.done ? 'opacity-40' : ''}`}>
-                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${step.done ? 'bg-brand-500 border-brand-500' : 'border-gray-300 bg-white'}`}>
-                      {step.done && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
-                    </div>
-                    <span className="text-sm flex-1 text-gray-700 flex items-center gap-2"><step.icon className="w-4 h-4 text-brand-500 flex-shrink-0" />{step.label}</span>
-                    {!step.done && (
-                      step.route
-                        ? <button onClick={() => navigate(step.route)} className="text-xs font-semibold text-brand-600 hover:underline flex-shrink-0">Go →</button>
-                        : <button onClick={handleToggleOpen} disabled={togglingOpen} className="text-xs font-semibold text-green-600 hover:underline flex-shrink-0">{togglingOpen ? '...' : 'Open now →'}</button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })()}
+        {/* One setup checklist: first steps plus bill details (GSTIN, UPI) */}
+        {isOwner && stats && <SetupChecklist cafe={cafe} stats={stats} onboardingDismissed={onboardingDismissed}
+          onDismissOnboarding={() => { localStorage.setItem(`dv_ob_done_${cafe?.id}`, '1'); setOnboardingDismissed(true); }}
+          onOpenNow={handleToggleOpen} togglingOpen={togglingOpen} navigate={navigate} />}
 
         {/* Profile header card */}
         <div className="card flex items-center gap-4">
@@ -195,7 +152,7 @@ export default function DashboardPage() {
                 <span className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-green-700" aria-live="polite"
                   title="Numbers update automatically as orders come in">
                   <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" aria-hidden="true" />
-                  Live · {updatedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                  Live · {fmtClock(updatedAt)}
                 </span>
               )}
             </div>
@@ -218,19 +175,6 @@ export default function DashboardPage() {
                 Edit Profile
               </Link>
             )}
-            <button
-              onClick={handleToggleOpen}
-              disabled={togglingOpen}
-              className={`whitespace-nowrap inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors ${
-                isOpen
-                  ? 'bg-green-50 border-green-200 text-green-700 hover:bg-green-100'
-                  : 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100'
-              }`}
-            >
-              {togglingOpen ? '...' : isOpen
-                ? <><span className="w-2 h-2 rounded-full bg-green-500" aria-hidden="true" />Open</>
-                : <><span className="w-2 h-2 rounded-full bg-red-500" aria-hidden="true" />Closed</>}
-            </button>
           </div>
         </div>
 
@@ -294,7 +238,7 @@ export default function DashboardPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{c(order.final_amount || order.total_amount)}</span>
-                      <span className={`badge ${STATUS_CONFIG[order.status]?.color}`}>{order.status}</span>
+                      <span className={`badge ${STATUS_CONFIG[order.status]?.color}`}>{STATUS_CONFIG[order.status]?.label || order.status}</span>
                     </div>
                   </div>
                 ))}
@@ -309,7 +253,7 @@ export default function DashboardPage() {
               <div className="text-center py-6">
                 <div className="w-10 h-10 mx-auto mb-2 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><Utensils className="w-5 h-5" /></div>
                 <p className="text-gray-400 text-sm">No sales data yet.</p>
-                <Link to="/owner/menu" className="text-xs text-brand-600 hover:underline mt-1 block">Add menu items →</Link>
+                <Link to="/owner/menu" className="text-xs text-brand-600 hover:underline mt-1 block">Add menu items <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></Link>
               </div>
             ) : (
               <div className="space-y-2">
@@ -483,7 +427,7 @@ function StatCard({ label, value, icon: Icon, color, href, pulse, sub }) {
       <p className={`text-2xl font-bold ${color === 'red' ? 'text-red-600' : 'text-gray-900'}`}>{value}</p>
       <p className="text-xs text-gray-500 mt-0.5">{label}</p>
       {sub && <p className="text-[10px] text-gray-400 mt-0.5">{sub}</p>}
-      {href && pulse && <p className="text-xs text-red-500 font-medium mt-1">Needs action →</p>}
+      {href && pulse && <p className="text-xs text-red-500 font-medium mt-1">Needs action <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></p>}
     </>
   );
   if (href) return <Link to={href} className="card hover:shadow-md transition-shadow">{inner}</Link>;
@@ -552,33 +496,86 @@ function DashboardSkeleton() {
   );
 }
 
-// Things a real café must fill in before bills are right: GSTIN (else every
-// bill shows 0% GST) and UPI ID (else customers can't scan to pay). A café
-// that isn't GST-registered can hide the GSTIN line for good.
-function SetupGaps({ cafe }) {
-  const key = `dv_no_gst_${cafe?.id}`;
-  const [noGst, setNoGst] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+// The café's setup checklist. First steps (menu, tables, logo, open) can be
+// dismissed; the bill details stay until filled: GSTIN (else bills show 0%
+// GST; a café that isn't GST-registered can say so) and UPI ID (else
+// customers can't scan to pay). Folds to one line; the choice is remembered.
+function SetupChecklist({ cafe, stats, onboardingDismissed, onDismissOnboarding, onOpenNow, togglingOpen, navigate }) {
+  const gstKey = `dv_no_gst_${cafe?.id}`;
+  const foldKey = `dv_setup_folded_${cafe?.id}`;
+  const [noGst, setNoGst] = useState(() => { try { return localStorage.getItem(gstKey) === '1'; } catch { return false; } });
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem(foldKey) === '1'; } catch { return false; } });
   if (!cafe) return null;
+
+  const first = onboardingDismissed ? [] : ONBOARDING.map((st) => ({ ...st, done: st.check(stats, cafe) }));
+  if (first.length && first.every((st) => st.done)) {
+    try { localStorage.setItem(`dv_ob_done_${cafe.id}`, '1'); } catch { /* private mode */ }
+  }
+  const steps = first.every((st) => st.done) ? [] : first;
   const gaps = [];
-  if (!cafe.gst_number && !noGst) gaps.push('gst');
-  if (!cafe.upi_id) gaps.push('upi');
-  if (!gaps.length) return null;
+  if (!cafe.gst_number && !noGst) gaps.push({ id: 'gst', icon: Receipt, label: 'Add your GSTIN, or your bills show no GST', route: '/owner/profile', action: 'Add GSTIN' });
+  if (!cafe.upi_id) gaps.push({ id: 'upi', icon: QrCode, label: 'Add your UPI ID so customers can scan to pay', route: '/owner/profile', action: 'Add UPI ID' });
+  if (!steps.length && !gaps.length) return null;
+
+  const total = steps.length + gaps.length;
+  const doneCount = steps.filter((st) => st.done).length;
+  const toggleFold = () => {
+    const v = !folded;
+    setFolded(v);
+    try { localStorage.setItem(foldKey, v ? '1' : '0'); } catch { /* private mode */ }
+  };
+
   return (
-    <div className="rounded-xl px-4 py-3 border bg-amber-50 border-amber-200 text-amber-900 text-sm space-y-2" data-testid="setup-gaps">
-      <p className="font-semibold flex items-center gap-2"><AlertTriangle className="w-4 h-4" />Finish your setup</p>
-      {gaps.includes('gst') && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="flex-1 min-w-[12rem]">No GSTIN saved, so your bills show no GST. If you are GST-registered, add it.</span>
-          <Link to="/owner/profile" className="font-semibold underline">Add GSTIN</Link>
-          <button type="button" className="text-amber-700 underline" onClick={() => { try { localStorage.setItem(key, '1'); } catch { /* private mode */ } setNoGst(true); }}>
-            Not registered
-          </button>
-        </div>
-      )}
-      {gaps.includes('upi') && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="flex-1 min-w-[12rem]">No UPI ID saved, so customers can't scan to pay you.</span>
-          <Link to="/owner/profile" className="font-semibold underline">Add UPI ID</Link>
+    <div className="bg-brand-50 border border-brand-200 rounded-2xl overflow-hidden" data-testid="setup-gaps">
+      <div className="px-4 sm:px-5 py-3 flex items-center gap-3">
+        <div className="w-8 h-8 rounded-xl bg-brand-500 flex items-center justify-center text-white flex-shrink-0"><Rocket className="w-4 h-4" /></div>
+        <button type="button" onClick={toggleFold} aria-expanded={!folded} className="flex-1 min-w-0 text-left min-h-[40px]">
+          <p className="font-semibold text-gray-900 text-sm">Finish your café setup</p>
+          <p className="text-xs text-gray-500">{doneCount} of {total} done</p>
+        </button>
+        <button type="button" onClick={toggleFold} aria-label={folded ? 'Show setup steps' : 'Hide setup steps'}
+          className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:bg-brand-100 flex-shrink-0">
+          <ChevronDown className={`w-4 h-4 transition-transform ${folded ? '' : 'rotate-180'}`} />
+        </button>
+      </div>
+      <div className="h-1 bg-brand-100">
+        <div className="h-1 bg-brand-500 transition-all" style={{ width: `${(doneCount / total) * 100}%` }} />
+      </div>
+      {!folded && (
+        <div className="divide-y divide-brand-100">
+          {steps.map((step) => (
+            <div key={step.id} className={`flex items-center gap-3 px-4 sm:px-5 py-2.5 min-h-[48px] ${step.done ? 'opacity-40' : ''}`}>
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${step.done ? 'bg-brand-500 border-brand-500' : 'border-gray-300 bg-white'}`}>
+                {step.done && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
+              </div>
+              <span className="text-sm flex-1 text-gray-700 flex items-center gap-2"><step.icon className="w-4 h-4 text-brand-500 flex-shrink-0" />{step.label}</span>
+              {!step.done && (
+                step.route
+                  ? <button onClick={() => navigate(step.route)} className="text-xs font-semibold text-brand-600 hover:underline flex-shrink-0 inline-flex items-center gap-0.5 min-h-[36px]">Go<ChevronRight className="w-3.5 h-3.5" /></button>
+                  : <button onClick={onOpenNow} disabled={togglingOpen} className="text-xs font-semibold text-green-700 hover:underline flex-shrink-0 inline-flex items-center gap-0.5 min-h-[36px]">{togglingOpen ? 'Opening…' : 'Open now'}<ChevronRight className="w-3.5 h-3.5" /></button>
+              )}
+            </div>
+          ))}
+          {gaps.map((g) => (
+            <div key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 sm:px-5 py-2.5 min-h-[48px]">
+              <div className="w-5 h-5 rounded-full border-2 border-gray-300 bg-white flex-shrink-0" />
+              <span className="text-sm flex-1 min-w-[10rem] text-gray-700 flex items-center gap-2"><g.icon className="w-4 h-4 text-brand-500 flex-shrink-0" />{g.label}</span>
+              <span className="flex items-center gap-3 flex-shrink-0">
+                {g.id === 'gst' && (
+                  <button type="button" className="text-xs text-gray-500 underline min-h-[36px]"
+                    onClick={() => { try { localStorage.setItem(gstKey, '1'); } catch { /* private mode */ } setNoGst(true); }}>
+                    Not registered
+                  </button>
+                )}
+                <Link to={g.route} className="text-xs font-semibold text-brand-600 hover:underline inline-flex items-center gap-0.5 min-h-[36px]">{g.action}<ChevronRight className="w-3.5 h-3.5" /></Link>
+              </span>
+            </div>
+          ))}
+          {steps.length > 0 && (
+            <div className="px-4 sm:px-5 py-2 text-right">
+              <button type="button" onClick={onDismissOnboarding} className="text-xs text-gray-500 hover:text-gray-700 underline min-h-[32px]">I'll do the first steps later</button>
+            </div>
+          )}
         </div>
       )}
     </div>

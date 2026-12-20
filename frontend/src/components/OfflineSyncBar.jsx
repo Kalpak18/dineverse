@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CloudUpload, TriangleExclamationPoint, X } from 'lucide-react';
 import { failedOps, clearFailed } from '../utils/offlineBilling';
+import { fmtClock } from '../utils/formatters';
 
 // What this counter kept while offline: how many changes are still waiting
 // to reach the server, and any the server refused (shown to the manager,
@@ -45,7 +46,7 @@ export default function OfflineSyncBar({ cafeId, waiting, offline, onRetry }) {
                 <li key={i} className="bg-white rounded-lg px-3 py-2 text-xs">
                   <b>{f.kind === 'pay' ? 'Payment' : f.kind === 'add' ? 'Added items' : 'Order'}</b>
                   {f.body?.items ? ` · ${f.body.items.reduce((n, it) => n + it.quantity, 0)} item(s)` : ''}
-                  {f.mode ? ` · ${f.mode}` : ''} · {new Date(f.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                  {f.mode ? ` · ${f.mode}` : ''} · {fmtClock(f.at)}
                   <span className="block text-orange-700">{f.error}</span>
                 </li>
               ))}

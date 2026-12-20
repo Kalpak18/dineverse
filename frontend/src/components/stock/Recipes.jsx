@@ -6,7 +6,10 @@ import { getApiError } from '../../utils/apiError';
 import { costOf } from '../../utils/stockUnits';
 import Sheet from './Sheet';
 
-const money = (n) => `₹${(Math.round(n * 100) / 100).toFixed(2)}`;
+const money = (n) => {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return `₹${Number.isInteger(v) ? v : v.toFixed(2)}`;
+};
 const key = (t) => (t.option ? `o:${t.option}` : `i:${t.item}:${t.variant || ''}`);
 
 // A recipe's food cost and how many can be made from what is in stock

@@ -3,7 +3,7 @@ import { getCustomers, getCustomerOrders } from '../../services/api';
 import { fmtCurrency, fmtToken } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
-import { ClipboardList, Receipt, Repeat, Users, Wallet } from 'lucide-react';
+import { ClipboardList, ReceiptIndianRupee as Receipt, Repeat, Users, Wallet } from 'lucide-react';
 
 const ORDER_TYPE_FILTER = [
   { key: 'all',      label: 'All Types' },

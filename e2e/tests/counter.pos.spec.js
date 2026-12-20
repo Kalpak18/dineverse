@@ -8,7 +8,7 @@ const orderRow = async (where, params) => (await q(
      FROM orders WHERE ${where} ORDER BY created_at DESC LIMIT 1`, params))[0];
 
 async function openPad(page) {
-  await page.getByRole('button', { name: '＋ New order' }).click();
+  await page.getByRole('button', { name: 'New order' }).click();
   return page.getByRole('dialog', { name: 'New order' });
 }
 async function addDish(pad, name) {
@@ -64,7 +64,7 @@ test('an item cancelled after paying asks staff to refund the difference', async
 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
-  const alert = page.getByRole('alert').filter({ hasText: /Refund ₹120\.00/ });
+  const alert = page.getByRole('alert').filter({ hasText: /Refund ₹120/ });
   await expect(alert).toBeVisible();
   await alert.getByRole('button', { name: 'Refunded' }).click();
   await expect(alert).toHaveCount(0);

@@ -12,8 +12,9 @@ test('dashboard checklist and Open/Closed badge reflect the real café', async (
   await signIn(page, c.cafe.email);
   await page.evaluate((id) => localStorage.removeItem(`dv_ob_done_${id}`), c.cafe.id);
   await page.goto('/owner/dashboard');
-  await expect(page.getByRole('button', { name: 'Closed' })).toBeVisible();
-  await expect(page.getByText(/2 of 4 done/)).toBeVisible(); // menu + tables done; logo + open left
+  // One open/closed control: the top bar on phones, the sidebar on laptops
+  await expect(page.getByRole('switch', { name: 'Café open for orders' }).locator('visible=true').first()).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText(/^2 of \d done$/)).toBeVisible(); // menu + tables done; logo, open and bill details left
 });
 
 test('tables labelled "2" show as occupied while that table has an open order', async ({ page }) => {
@@ -61,7 +62,7 @@ test('cash register expects the cash really handed over, including tables that o
   await signIn(page, c.cafe.email);
   await page.goto('/owner/shift');
   await expect(page.getByText('Expected in drawer')).toBeVisible();
-  await expect(page.getByText('₹780.00')).toBeVisible();
+  await expect(page.getByText('₹780')).toBeVisible();
   await page.getByLabel('Closing Cash (₹)').fill('780.00');
   await page.getByRole('button', { name: /Close Shift/ }).click();
   await expect.poll(async () => (await q(`SELECT status, expected_cash FROM shifts WHERE cafe_id = $1`, [c.cafe.id]))[0])
@@ -80,7 +81,7 @@ test('laptop sidebar says when more sections are below, and the login form is la
   await page.goto('/owner/orders');
   const staff = page.locator('aside a[href="/owner/staff"]');
   await expect(staff).not.toBeInViewport();
-  const more = page.getByRole('button', { name: 'More ↓' });
+  const more = page.getByRole('button', { name: 'Scroll to more pages' });
   for (let i = 0; i < 4 && await more.isVisible(); i++) { await more.click(); await page.waitForTimeout(500); }
   await expect(staff).toBeInViewport();
   await expect(more).toBeHidden(); // at the bottom the hint goes away

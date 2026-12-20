@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getCurrentShift, getShifts, openShift, closeShift } from '../../services/api';
 import toast from 'react-hot-toast';
-import { LockOpen, Lock, Coins, ChartColumn, TriangleExclamationPoint, ClipboardList, Banknote, Landmark, Check } from 'lucide-react';
+import { LockOpen, Lock, Coins, ChartColumn, TriangleExclamationPoint, ClipboardList, Banknote, Landmark, Check, ChevronDown } from 'lucide-react';
 import { fmtCurrency, fmtDateTime } from '../../utils/formatters';
 import PageHint from '../../components/PageHint';
 
@@ -160,7 +160,7 @@ export default function ShiftPage() {
         <button onClick={() => setShowHistory(!showHistory)}
           className="w-full flex items-center justify-between text-sm font-semibold text-gray-700">
           <span className="inline-flex items-center gap-1.5"><ChartColumn className="w-4 h-4 text-gray-500" />Shift History</span>
-          <span className="text-gray-400">{showHistory ? '▲' : '▼'}</span>
+          <span className="text-gray-400"><ChevronDown className={`inline-block w-4 h-4 align-[-3px] transition-transform ${showHistory ? 'rotate-180' : ''}`} aria-hidden="true" /></span>
         </button>
         {showHistory && (
           <div className="mt-3 space-y-2">

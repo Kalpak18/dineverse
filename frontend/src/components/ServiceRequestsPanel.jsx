@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Hand, Receipt, Smartphone } from 'lucide-react';
+import { Hand, ReceiptIndianRupee as Receipt, Smartphone } from 'lucide-react';
 import { getServiceRequests, ackServiceRequest, confirmPaidClaim } from '../services/api';
 import { useSocketIO, playNotificationSound } from '../hooks/useSocketIO';
 import { useLatestRequest } from '../hooks/useLatestRequest';

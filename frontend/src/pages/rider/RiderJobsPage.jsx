@@ -8,10 +8,10 @@ import {
 } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { getApiError } from '../../utils/apiError';
-import { fmtCurrency, fmtToken } from '../../utils/formatters';
+import { fmtCurrency, fmtToken, fmtClock } from '../../utils/formatters';
 import DeliveryMap from '../../components/DeliveryMap';
 import { playNotificationSound } from '../../hooks/useSocketIO';
-import { ClipboardList, Package, CheckCircle2, XCircle, Check, ChefHat, Navigation, Phone, Home, StickyNote, Banknote, AlertTriangle, Search, ShoppingBag, Wallet, User, MapPin, Motorbike } from 'lucide-react';
+import { ClipboardList, Package, CheckCircle2, XCircle, Check, ChefHat, Navigation, Phone, Home, StickyNote, Banknote, AlertTriangle, Search, ShoppingBag, Wallet, User, MapPin, Motorbike, ChevronRight, RefreshCw } from 'lucide-react';
 
 const STATUS_LABELS = {
   assigned:        { label: 'Assigned',    color: 'bg-yellow-100 text-yellow-700', icon: ClipboardList },
@@ -332,7 +332,7 @@ export default function RiderJobsPage() {
                   <p className="text-xs text-gray-400 mt-1 mb-4">Browse nearby orders and accept one to get started</p>
                   <button onClick={() => setTab('nearby')}
                     className="px-5 py-2.5 rounded-xl bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition-colors">
-                    Browse Nearby Orders →
+                    Browse Nearby Orders <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
                   </button>
                 </>) : (
                   <p className="text-xs text-gray-400 mt-1">When {rider?.cafe_name || 'the café'} gives you a delivery it shows up here — keep this screen open.</p>
@@ -355,7 +355,7 @@ export default function RiderJobsPage() {
                     <div className="px-4 py-3 flex items-center justify-between border-b border-gray-100">
                       <div>
                         <p className="font-black text-gray-900">Order {fmtToken(job.order_number, 'delivery')}</p>
-                        <p className="text-xs text-gray-400">{new Date(job.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
+                        <p className="text-xs text-gray-400">{fmtClock(job.created_at)}</p>
                       </div>
                       <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-bold ${badge.color}`}><BadgeIcon className="w-3.5 h-3.5" />{badge.label}</span>
                     </div>
@@ -492,7 +492,7 @@ export default function RiderJobsPage() {
               </p>
               <button onClick={loadNearby} disabled={loadingNearby}
                 className="text-xs text-orange-600 font-bold hover:text-orange-700 disabled:opacity-50 flex items-center gap-1">
-                {loadingNearby ? <span className="w-3 h-3 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" /> : '↻'} Refresh
+                {loadingNearby ? <span className="w-3 h-3 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} Refresh
               </button>
             </div>
 

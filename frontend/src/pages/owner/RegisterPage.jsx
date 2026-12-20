@@ -9,7 +9,7 @@ import PhoneInput from '../../components/PhoneInput';
 import OtpInput from '../../components/OtpInput';
 import MapPicker from '../../components/MapPicker';
 import { getApiError } from '../../utils/apiError';
-import { Ban, Check, Lock, X, Zap } from 'lucide-react';
+import { Ban, Check, Lock, X, Zap, ChevronLeft } from 'lucide-react';
 import { appUrl } from '../../utils/appOrigins';
 
 // ── Password strength indicator ───────────────────────────────
@@ -596,7 +596,7 @@ export default function RegisterPage() {
                 >
                   {step1Loading
                     ? (otpSent ? 'Verifying…' : 'Sending code…')
-                    : (otpSent ? 'Verify & Create Account →' : 'Register →')}
+                    : (otpSent ? 'Verify & Create Account' : 'Register')}
                 </button>
               </div>
 
@@ -813,14 +813,14 @@ export default function RegisterPage() {
                   onClick={() => setStep(1)}
                   className={accountCreated ? 'hidden' : 'btn-secondary flex-shrink-0'}
                 >
-                  ← Back
+                  <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back
                 </button>
                 <button
                   type="submit"
                   disabled={loading || !agreedToTerms || slugStatus === 'taken' || slugStatus === 'checking'}
                   className="btn-primary flex-1 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {loading ? 'Setting up your café…' : 'Complete Setup →'}
+                  {loading ? 'Setting up your café…' : 'Complete Setup'}
                 </button>
               </div>
 
@@ -846,7 +846,7 @@ export default function RegisterPage() {
         >
           {step1Loading
             ? (otpSent ? 'Verifying…' : 'Sending code…')
-            : (otpSent ? 'Verify & Create Account →' : 'Register →')}
+            : (otpSent ? 'Verify & Create Account' : 'Register')}
         </button>
       </div>
     )}
@@ -861,7 +861,7 @@ export default function RegisterPage() {
             onClick={() => setStep(1)}
             className={accountCreated ? 'hidden' : 'btn-secondary flex-shrink-0'}
           >
-            ← Back
+            <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back
           </button>
           <button
             type="submit"
@@ -869,7 +869,7 @@ export default function RegisterPage() {
             disabled={loading || !agreedToTerms || slugStatus === 'taken' || slugStatus === 'checking'}
             className="btn-primary flex-1 disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {loading ? 'Setting up your café…' : 'Complete Setup →'}
+            {loading ? 'Setting up your café…' : 'Complete Setup'}
           </button>
         </div>
       </div>

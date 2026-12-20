@@ -8,9 +8,13 @@ import UpiQr from '../../components/UpiQr';
 import { Link } from 'react-router-dom';
 import { loadRazorpayScript } from '../../utils/razorpayLoader';
 import { Banknote, Check, CircleCheck, CreditCard, Gift, Landmark, Lightbulb, Mail, Send, Smartphone, Zap } from 'lucide-react';
+import { fmtToken } from '../../utils/formatters';
 
+// Same rule as the rest of the app: ₹8 for whole rupees, ₹8.50 otherwise
 function fmt(n) {
-  return Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const v = Number(n || 0);
+  const whole = Math.abs(v - Math.round(v)) < 0.005;
+  return v.toLocaleString('en-IN', whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 function fmtInt(n) {
   return Number(n || 0).toLocaleString('en-IN');
@@ -525,7 +529,7 @@ export default function BillingPage() {
               <div key={o.id} className="flex items-center justify-between py-3 gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-semibold text-gray-800 text-sm">#{o.daily_order_number}</p>
+                    <p className="font-semibold text-gray-800 text-sm">{fmtToken(o.daily_order_number, o.order_type)}</p>
                     <span className="text-xs text-gray-400 capitalize">{o.order_type?.replace('-', ' ')}</span>
                     <span className="text-xs text-gray-400">{MODE_LABEL[o.payment_mode] || o.payment_mode || ''}</span>
                   </div>

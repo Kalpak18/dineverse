@@ -5,7 +5,7 @@ const { seedCafe, signIn, login, api, q } = require('../support');
 
 async function openPad(page) {
   await page.goto('/owner/orders');
-  await page.getByRole('button', { name: '＋ New order' }).click();
+  await page.getByRole('button', { name: 'New order' }).click();
   return page.getByRole('dialog', { name: 'New order' });
 }
 

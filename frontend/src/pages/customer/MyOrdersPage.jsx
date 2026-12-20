@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import SOCKET_URL from '../../utils/socketUrl';
-import { fmtToken, fmtPrice, fmtTime, fmtCurrency, groupByDate } from '../../utils/formatters';
+import { fmtToken, fmtPrice, fmtTime, fmtCurrency, groupByDate, fmtHHMM } from '../../utils/formatters';
 import { itemRemainingMins, orderEtaMins, orderHasPrepTime, fmtMins } from '../../utils/prepTime';
 import { useCart } from '../../context/CartContext';
 import { loadOrders, upsertOrder, removeOrder } from '../../utils/cafeOrderStorage';
@@ -16,8 +16,7 @@ import { getOrderStatus, cancelOrder, getCafeBySlug, getCustomerMessages, postCu
 import toast from 'react-hot-toast';
 import {
   Hourglass, CircleCheck, ChefHat, BellRing, UtensilsCrossed, BadgeCheck, CircleX, Clock, CircleQuestionMark,
-  HandHeart, ClipboardList, CalendarDays, Receipt, ShoppingBag, Timer, Check, Motorbike, RotateCcw, MapPin, MessageCircle,
-} from 'lucide-react';
+  HandHeart, ClipboardList, CalendarDays, ReceiptIndianRupee as Receipt, ShoppingBag, Timer, Check, Motorbike, RotateCcw, MapPin, MessageCircle, ChevronDown } from 'lucide-react';
 import { pushNotification } from '../../utils/customerNotifications';
 import { isInclusiveTax, feeLabel } from '../../utils/billDisplay';
 import DiscountLines from '../../components/DiscountLines';
@@ -134,7 +133,7 @@ export default function MyOrdersPage() {
       refreshRes();
       if (updated.status === 'confirmed') {
         toast.success('Table reservation confirmed!', { duration: 6000 });
-        pushNotification(slug, { title: 'Reservation Confirmed', body: `Your table is confirmed for ${updated.reserved_time ? updated.reserved_time.slice(0, 5) : 'your slot'}.`, type: 'reservation' });
+        pushNotification(slug, { title: 'Reservation confirmed', body: `Your table is confirmed for ${updated.reserved_time ? fmtHHMM(updated.reserved_time) : 'your slot'}`, type: 'reservation' });
       }
       if (updated.status === 'cancelled') {
         toast.error('Reservation cancelled by café.');
@@ -414,7 +413,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
         <div className="flex items-start justify-between mb-3">
           <div>
             <p className="text-xs text-gray-400 font-medium tracking-wide">
-              {order.order_type === 'takeaway' ? 'PICKUP TOKEN' : 'TABLE TOKEN'}
+              {order.order_type === 'takeaway' ? 'PICKUP TOKEN' : order.order_type === 'delivery' ? 'DELIVERY TOKEN' : 'TABLE TOKEN'}
             </p>
             <p className="font-black text-gray-900 text-xl leading-none tracking-tight">
               {fmtToken(order.daily_order_number, order.order_type)}
@@ -423,7 +422,9 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
           <div className="text-right">
             <p className="text-xs text-gray-400">{fmtTime(order.created_at)}</p>
             <p className="text-xs font-medium text-gray-600 mt-0.5 inline-flex items-center gap-1">
-              {order.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : <><UtensilsCrossed className="w-3.5 h-3.5" />{order.table_number}</>}
+              {order.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</>
+                : order.order_type === 'delivery' ? <><Motorbike className="w-3.5 h-3.5" />Delivery</>
+                : <><UtensilsCrossed className="w-3.5 h-3.5" />{order.table_number}</>}
             </p>
           </div>
         </div>
@@ -649,7 +650,7 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
                 <span>{new Date(receiptOrder.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
               </div>
               <div className="flex justify-between text-xs text-gray-500">
-                <span className="inline-flex items-center gap-1">{receiptOrder.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : <><UtensilsCrossed className="w-3.5 h-3.5" />{receiptOrder.table_number}</>}</span>
+                <span className="inline-flex items-center gap-1">{receiptOrder.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : receiptOrder.order_type === 'delivery' ? <><Motorbike className="w-3.5 h-3.5" />Delivery</> : <><UtensilsCrossed className="w-3.5 h-3.5" />{receiptOrder.table_number}</>}</span>
                 <span>Customer: {receiptOrder.customer_name}</span>
               </div>
 
@@ -748,7 +749,7 @@ function ReservationCard({ res, onDismiss }) {
   const dateStr = res.reserved_date
     ? new Date(String(res.reserved_date).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long' })
     : '';
-  const timeStr = res.reserved_time ? res.reserved_time.slice(0, 5) : '';
+  const timeStr = res.reserved_time ? fmtHHMM(res.reserved_time) : '';
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -863,7 +864,7 @@ function CustomerChatInline({ order, slug, socketRef, open, onToggle }) {
         {unread > 0 && (
           <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{unread}</span>
         )}
-        <span className="ml-auto text-gray-300">{open ? '▲' : '▼'}</span>
+        <span className="ml-auto text-gray-300"><ChevronDown className={`inline-block w-4 h-4 align-[-3px] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" /></span>
       </button>
 
       {open && (

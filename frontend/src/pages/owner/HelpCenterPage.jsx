@@ -3,7 +3,7 @@ import { createTicket, getMyTickets } from '../../services/api';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
-import { Inbox, PartyPopper } from 'lucide-react';
+import { Inbox, PartyPopper, ChevronDown } from 'lucide-react';
 
 const STATUS_STYLES = {
   open:        'bg-yellow-100 text-yellow-700',
@@ -111,7 +111,7 @@ export default function HelpCenterPage() {
                     <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${STATUS_STYLES[ticket.status]}`}>
                       {STATUS_LABELS[ticket.status]}
                     </span>
-                    <span className="text-gray-400 text-xs">{expanded === ticket.id ? '▲' : '▼'}</span>
+                    <span className="text-gray-400 text-xs"><ChevronDown className={`inline-block w-4 h-4 align-[-3px] transition-transform ${expanded === ticket.id ? 'rotate-180' : ''}`} aria-hidden="true" /></span>
                   </div>
                 </button>
 

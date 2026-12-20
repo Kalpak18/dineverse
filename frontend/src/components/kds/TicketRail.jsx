@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { KitchenBadges, KitchenNote } from './KitchenFlags';
 import { rushFirst } from '../../utils/kitchenFlags';
 import { fmtToken } from '../../utils/formatters';
@@ -109,7 +109,7 @@ function Ticket({ order, lane, now, station, compact, selected, dimmed, getNext,
         </div>
         <div className="mt-1 empty:hidden"><TableStatusBadge order={order} dark /></div>
         <div className="mt-1 empty:hidden"><KitchenBadges order={order} compact={compact} /></div>
-        {hint && <div className="mt-1 text-[11px] font-bold uppercase tracking-wider opacity-80">{hint} →</div>}
+        {hint && <div className="mt-1 text-[11px] font-bold uppercase tracking-wider opacity-80">{hint} <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></div>}
         {station && lane === 'ready' && <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider opacity-80">Done here <Check className="w-3 h-3" strokeWidth={3} /></div>}
       </button>
 

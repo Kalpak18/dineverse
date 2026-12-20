@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { riderSendOtp, riderVerifyOtp } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { getApiError } from '../../utils/apiError';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export default function RiderLoginPage() {
   const navigate = useNavigate();
@@ -120,7 +121,7 @@ export default function RiderLoginPage() {
                 onClick={() => { setStage('email'); setOtp(''); }}
                 className="w-full text-xs text-gray-500 hover:text-gray-700"
               >
-                ← Use a different email
+                <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Use a different email
               </button>
             </form>
           )}
@@ -130,7 +131,7 @@ export default function RiderLoginPage() {
         {/*
         <div className="mt-4 text-center">
           <button className="text-xs text-gray-400 hover:text-gray-600">
-            Or log in with phone OTP →
+            Or log in with phone OTP <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
           </button>
         </div>
         */}

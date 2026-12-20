@@ -58,7 +58,7 @@ test('a tap during a network blip is retried until it lands', async ({ page }) =
 
   let failures = 2;
   await page.route('**/api/orders/*/status', (r) => (failures-- > 0 ? r.abort('internetdisconnected') : r.continue()));
-  await page.getByRole('button', { name: 'Mark as Served →' }).click();
+  await page.getByRole('button', { name: 'Mark as Served' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Not saved yet|Saving/ })).toBeVisible();
   await expect.poll(() => statusOf(order.id), { timeout: 15_000 }).toBe('served');
   await expect(page.getByRole('status').filter({ hasText: /Not saved yet|Saving/ })).toHaveCount(0);
@@ -77,7 +77,7 @@ test('a tap whose reply was lost is not reported as a clash', async ({ page }) =
     await r.fetch();                 // the server applies it…
     await r.abort('connectionreset'); // …but the reply never arrives
   });
-  await page.getByRole('button', { name: 'Mark as Served →' }).click();
+  await page.getByRole('button', { name: 'Mark as Served' }).click();
   await expect.poll(() => statusOf(order.id)).toBe('served');
   await expect(page.getByText('Asha').filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText(/Already changed on another screen/)).toHaveCount(0);
@@ -91,7 +91,7 @@ test('two screens: the slower one is told and shows the latest, no error', async
   await signIn(page, c.cafe.email);
   const link = await liveLink(page);
   await page.goto('/owner/kitchen');
-  await expect(page.getByRole('button', { name: 'Mark as Served →' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mark as Served' })).toBeVisible();
   await link.cut();
 
   // Screen A serves it
@@ -99,12 +99,12 @@ test('two screens: the slower one is told and shows the latest, no error', async
   const a = await ctxA.newPage();
   await signIn(a, c.cafe.email);
   await a.goto('/owner/kitchen');
-  await a.getByRole('button', { name: 'Mark as Served →' }).click();
+  await a.getByRole('button', { name: 'Mark as Served' }).click();
   await expect.poll(() => statusOf(order.id)).toBe('served');
 
   // Screen B taps the same order
   link.restore();
-  await page.getByRole('button', { name: 'Mark as Served →' }).click();
+  await page.getByRole('button', { name: 'Mark as Served' }).click();
   // B wanted it served and it is — no error, no double action
   await expect(page.getByText(/→ Served/).first()).toBeVisible();
   await expect(page.getByText(/Couldn't|Failed/)).toHaveCount(0);

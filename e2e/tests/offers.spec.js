@@ -32,7 +32,7 @@ test('owner creates an offer; the customer picks one offer — café offer or Di
   await page.getByRole('button', { name: /View Cart/ }).click();
   const confirm = page.getByRole('button', { name: 'Confirm & Continue' });
   if (await confirm.waitFor({ timeout: 2000 }).then(() => true, () => false)) await confirm.click();
-  await page.getByText('₹15.00 off your first order').click();
+  await page.getByText('₹15 off your first order').click();
   await page.getByLabel('Email').fill(email);
   await page.getByRole('textbox', { name: 'Mobile number' }).fill('9877700099');
   await page.getByLabel('Password').fill('secret123');
@@ -41,17 +41,17 @@ test('owner creates an offer; the customer picks one offer — café offer or Di
 
   // Best one is applied: café's ₹20 beats the ₹15 reward; no stacking
   const placeBtn = page.getByRole('button', { name: /^Place Order/ });
-  await expect(placeBtn).toContainText('₹260.00');             // ₹280 − ₹20
+  await expect(placeBtn).toContainText('₹260');             // ₹280 − ₹20
   await expect(page.getByTestId('reward-line')).toHaveCount(0);
   await expect(page.getByText('One offer per order')).toBeVisible();
 
   // Customer taps Apply on the DineVerse reward instead
   await page.getByTestId('apply-reward').click();
   await expect(page.getByTestId('reward-applied')).toBeVisible();
-  await expect(placeBtn).toContainText('₹265.00');             // ₹280 − ₹15 only
+  await expect(placeBtn).toContainText('₹265');             // ₹280 − ₹15 only
   // ...and back to the café's offer
   await page.getByTestId('reward-applied').getByRole('button', { name: 'Remove' }).click();
-  await expect(placeBtn).toContainText('₹260.00');
+  await expect(placeBtn).toContainText('₹260');
 
   await placeBtn.click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
@@ -77,14 +77,14 @@ test('reward used up after the cart opened: the cart shows the new total and the
   await page.getByRole('button', { name: /View Cart/ }).click();
   const confirm = page.getByRole('button', { name: 'Confirm & Continue' });
   if (await confirm.waitFor({ timeout: 2000 }).then(() => true, () => false)) await confirm.click();
-  await page.getByText('₹15.00 off your first order').click();
+  await page.getByText('₹15 off your first order').click();
   await page.getByLabel('Email').fill(email);
   await page.getByRole('textbox', { name: 'Mobile number' }).fill(phone);
   await page.getByLabel('Password').fill('secret123');
   await finishSignup(page, email);
   await page.waitForURL(/\/cart/);
   const placeBtn = page.getByRole('button', { name: /^Place Order/ });
-  await expect(placeBtn).toContainText('₹265.00');             // ₹280 − ₹15 reward
+  await expect(placeBtn).toContainText('₹265');             // ₹280 − ₹15 reward
 
   // Meanwhile the same phone number used its first-visit reward elsewhere
   const { order } = await placeOrder(other.slug, [other.item['Cold Coffee'].id], { customer_phone: phone, table_token: other.tables['1'].qr_token });
@@ -92,8 +92,8 @@ test('reward used up after the cart opened: the cart shows the new total and the
 
   await placeBtn.click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
-  await expect(page.getByText(/The total changed to ₹280.00/).first()).toBeVisible();
-  await expect(placeBtn).toContainText('₹280.00');             // bill now shows the real total
+  await expect(page.getByText(/The total changed to ₹280/).first()).toBeVisible();
+  await expect(placeBtn).toContainText('₹280');             // bill now shows the real total
   await placeBtn.click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);

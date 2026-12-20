@@ -3,7 +3,7 @@
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
-  QrCode, MapPin, ShoppingBag, Bike, UtensilsCrossed, BellRing, Receipt, CalendarCheck,
+  QrCode, MapPin, ShoppingBag, Motorbike, UtensilsCrossed, BellRing, ReceiptIndianRupee as Receipt, CalendarCheck,
   Gift, Smartphone, Wallet, ChevronRight, Store, ChevronDown,
 } from 'lucide-react';
 import DineLogo from '../../components/DineLogo';
@@ -197,7 +197,7 @@ export default function CustomerHome() {
             <ChevronRight className="w-5 h-5 text-gray-400 group-hover:translate-x-1 transition-transform" />
           </a>
           <a href={appUrl('rider', '/')} className="group rounded-2xl p-6 bg-brand-500 text-white flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0"><Bike className="w-6 h-6" /></div>
+            <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0"><Motorbike className="w-6 h-6" /></div>
             <div className="flex-1">
               <h3 className="font-bold text-lg">Deliver with DineVerse</h3>
               <p className="text-sm text-white/85">Pick up and deliver orders near you. Earn on your own schedule.</p>

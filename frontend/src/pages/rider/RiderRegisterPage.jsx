@@ -5,7 +5,7 @@ import { riderRegisterSendOtp, riderRegisterVerify } from '../../services/api';
 import { useRiderAuth } from '../../context/RiderAuthContext';
 import { useGoogleMaps } from '../../hooks/useGoogleMaps';
 import { getApiError } from '../../utils/apiError';
-import { Motorbike, Scooter, Bike, Car, Check, Mail, MapPin } from 'lucide-react';
+import { Motorbike, Scooter, Bike, Car, Check, Mail, MapPin, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const VEHICLE_OPTIONS = [
   { value: 'bike',    label: 'Bike',    icon: Motorbike },
@@ -259,7 +259,7 @@ export default function RiderRegisterPage() {
               )}
               <button type="submit" disabled={busy}
                 className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold text-sm transition-colors mt-2">
-                {busy ? 'Sending code…' : 'Continue →'}
+                {busy ? 'Sending code…' : 'Continue'}
               </button>
               <p className="text-xs text-gray-400 text-center">
                 Already registered?{' '}
@@ -287,11 +287,11 @@ export default function RiderRegisterPage() {
               </div>
               <button type="submit" disabled={otp.length !== 6}
                 className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-bold text-sm transition-colors">
-                Verify & Continue →
+                Verify & Continue <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
               </button>
               <button type="button" onClick={() => { setStep('details'); setOtp(''); }}
                 className="w-full text-xs text-gray-400 hover:text-gray-600">
-                ← Change email
+                <ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Change email
               </button>
             </form>
           )}

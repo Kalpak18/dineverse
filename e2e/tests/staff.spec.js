@@ -92,7 +92,7 @@ test('KOT and bill open an in-app preview: Print, WhatsApp, Back/Close stay in t
   await expect(doc.locator('body')).not.toContainText('ORDER TOKEN');
   const wa = await bill.getByRole('link', { name: /WhatsApp/ }).getAttribute('href');
   expect(wa).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
-  expect(decodeURIComponent(wa)).toContain('Total ₹340.00');
+  expect(decodeURIComponent(wa)).toContain('Total ₹340');
   // The number is shown and can be fixed: WhatsApp then opens that chat
   const num = bill.getByLabel('Customer WhatsApp number');
   await expect(num).toHaveValue('9876543210');
@@ -122,7 +122,7 @@ test('kitchen: a mistaken "Served" can be undone (toast and toolbar)', async ({ 
 
   const asha = page.getByText('Asha').filter({ visible: true }).first();
   await expect(asha).toBeVisible();
-  await page.getByRole('button', { name: 'Mark as Served →' }).first().click();
+  await page.getByRole('button', { name: 'Mark as Served' }).first().click();
   await expect.poll(() => Promise.all([status(a.id), status(b.id)])).toContain('served');
   const servedId = (await status(a.id)) === 'served' ? a.id : b.id;
 
@@ -132,7 +132,7 @@ test('kitchen: a mistaken "Served" can be undone (toast and toolbar)', async ({ 
   await expect(page.getByText(servedId === a.id ? 'Asha' : 'Ravi').filter({ visible: true }).first()).toBeVisible();
 
   // …or later from the toolbar, after the toast has gone
-  await page.getByRole('button', { name: 'Mark as Served →' }).first().click();
+  await page.getByRole('button', { name: 'Mark as Served' }).first().click();
   await expect.poll(() => Promise.all([status(a.id), status(b.id)])).toContain('served');
   await page.getByRole('button', { name: 'Undo last change' }).click();
   await expect.poll(() => Promise.all([status(a.id), status(b.id)])).toEqual(['ready', 'ready']);

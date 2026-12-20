@@ -9,7 +9,7 @@ test('customer is asked to pay at the counter, never online', async ({ page }) =
   const order = await orderViaUi(page, c, { items: ['Paneer Tikka'] });
   const { token } = await login(c.cafe.email);
   await advance(token, order.id, 'served');
-  await expect(page.getByText(/Please pay ₹220\.00 at the counter/)).toBeVisible(); // dine-in: no app fee
+  await expect(page.getByText(/Please pay ₹220 at the counter/)).toBeVisible(); // dine-in: no app fee
   await expect(page.getByRole('button', { name: /via UPI/ })).toHaveCount(0);
 });
 
@@ -27,16 +27,16 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
 
   await signIn(page, c.cafe.email);
   await page.goto('/owner/billing');
-  await expect(page.getByText('₹8.00 platform fee to remit')).toBeVisible();
+  await expect(page.getByText('₹8 platform fee to remit')).toBeVisible();
   // Small amounts wait for month-end; paying early is still possible
   await expect(page.getByTestId('small-balance')).toBeVisible();
   await page.getByRole('button', { name: 'Pay now anyway' }).click();
   // Phone: tap to open the UPI app. Laptop: a QR to scan with the phone.
   const phone = (page.viewportSize()?.width || 0) < 640;
   const upi = phone
-    ? page.getByRole('link', { name: /Pay ₹8\.00 with any UPI app/ })
+    ? page.getByRole('link', { name: /Pay ₹8 with any UPI app/ })
     : page.getByTestId('upi-qr').locator('a[href^="upi:"]'); // hidden button on laptops, same link
-  if (!phone) await expect(page.getByRole('img', { name: 'UPI QR to pay ₹8.00 to dineverse@okaxis' })).toBeVisible();
+  if (!phone) await expect(page.getByRole('img', { name: 'UPI QR to pay ₹8 to dineverse@okaxis' })).toBeVisible();
   const href = await upi.getAttribute('href');
   expect(href).toMatch(/^upi:\/\/pay\?/);
   expect(new URLSearchParams(href.split('?')[1]).get('am')).toBe('8.00');
@@ -61,7 +61,7 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
   await expect(page.getByTestId('claim-waiting')).toContainText('Waiting for DineVerse to confirm');
   expect((await q('SELECT proof_key FROM balance_claims WHERE cafe_id = $1', [c.cafe.id]))[0].proof_key).toBe(proofKey);
   const [ticket] = await q('SELECT subject, message FROM support_tickets WHERE cafe_id = $1', [c.cafe.id]);
-  expect(ticket.subject).toContain('₹8.00');
+  expect(ticket.subject).toContain('₹8');
   expect(ticket.message).toContain('UTR998877');
 
   const collect = await api('POST', '/admin/commission/collect', { token: adminToken(), body: { cafe_id: c.cafe.id, payment_reference: 'UTR998877' } });
@@ -69,7 +69,7 @@ test('café remits the platform fee by UPI and the admin confirms it', async ({ 
   await page.reload();
   await expect(page.getByText('All platform fees remitted')).toBeVisible();
   await page.getByTestId('balance-history').locator('summary').click();
-  await expect(page.getByTestId('balance-history')).toContainText('You paid ₹8.00');
+  await expect(page.getByTestId('balance-history')).toContainText('You paid ₹8');
 });
 
 test('payout (Razorpay) onboarding is hidden from owners in counter mode', async ({ page }) => {

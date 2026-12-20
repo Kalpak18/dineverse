@@ -10,7 +10,7 @@ import { loadReservations, upsertReservation, removeReservation } from '../../ut
 import { loadWaitlist, upsertWaitlist, removeWaitlist } from '../../utils/cafeWaitlistStorage';
 import { trackVisit } from '../../utils/visitedCafes';
 import { getScheduleStatus, getTodayHours } from '../../utils/scheduleUtils';
-import { fmtCurrency } from '../../utils/formatters';
+import { fmtCurrency, fmtHHMM } from '../../utils/formatters';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import PhoneInput from '../../components/PhoneInput';
 import toast from 'react-hot-toast';
@@ -21,8 +21,7 @@ import RatingPill from '../../components/RatingPill';
 import { getCustomer } from '../../utils/customerAccount';
 import {
   Hourglass, CircleCheck, CircleX, UtensilsCrossed, Clock, SearchX, CircleExclamationPoint as CircleAlert, TriangleExclamationPoint as AlertTriangle,
-  Motorbike, Gift, ShoppingBag, Check, CalendarDays, MapPin, X,
-} from 'lucide-react';
+  Motorbike, Gift, ShoppingBag, Check, CalendarDays, MapPin, X, ChevronRight } from 'lucide-react';
 
 const RESERVATION_STATUS = {
   pending:   { label: 'Pending Confirmation', color: 'bg-yellow-100 text-yellow-800', icon: Hourglass },
@@ -334,7 +333,7 @@ export default function CafeEntry() {
       setMyBookings(loadReservations(slug));
       if (updated.status === 'confirmed') {
         toast.success('Your table reservation has been confirmed!', { duration: 6000 });
-        pushNotification(slug, { title: 'Reservation Confirmed', body: `Your table is confirmed for ${updated.reserved_time ? updated.reserved_time.slice(0, 5) : 'your slot'}.`, type: 'reservation' });
+        pushNotification(slug, { title: 'Reservation confirmed', body: `Your table is confirmed for ${updated.reserved_time ? fmtHHMM(updated.reserved_time) : 'your slot'}`, type: 'reservation' });
       } else if (updated.status === 'cancelled') {
         toast.error('Your reservation was cancelled by the café.', { duration: 6000 });
         pushNotification(slug, { title: 'Reservation Cancelled', body: 'Your table reservation was cancelled by the café.', type: 'reservation' });
@@ -586,7 +585,7 @@ export default function CafeEntry() {
                 then {fmtCurrency(cafe.growth.ladder.unlock_amount, cafe?.currency)} off your 3rd visit and every {cafe.growth.ladder.stamp_every}th visit, at any DineVerse café
               </span>
             </span>
-            <span className="text-sm font-bold text-green-700 flex-shrink-0">Sign up →</span>
+            <span className="text-sm font-bold text-green-700 flex-shrink-0">Sign up <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></span>
           </Link>
         )}
 
@@ -657,7 +656,7 @@ export default function CafeEntry() {
                   <div className="text-xs text-green-800 leading-relaxed">
                     <p className="font-semibold">Reservation found for today!</p>
                     <p>
-                      {reservationHint.reserved_time?.slice(0, 5)} · Party of {reservationHint.party_size}
+                      {fmtHHMM(reservationHint.reserved_time)} · Party of {reservationHint.party_size}
                       {reservationHint.table_label ? ` · Table ${reservationHint.table_label}` : ''}
                     </p>
                     <p className="text-green-600 mt-0.5">Your table is ready — go ahead and order.</p>
@@ -781,7 +780,7 @@ export default function CafeEntry() {
               const dateStr = r.reserved_date
                 ? new Date(String(r.reserved_date).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
                 : '';
-              const timeStr = r.reserved_time ? r.reserved_time.slice(0, 5) : '';
+              const timeStr = r.reserved_time ? fmtHHMM(r.reserved_time) : '';
               return (
                 <div key={r.id} className="rounded-xl border border-gray-200 bg-white p-3 flex items-start justify-between gap-3 shadow-sm">
                   <div className="min-w-0">
@@ -839,7 +838,7 @@ export default function CafeEntry() {
                 rel="noopener noreferrer"
                 className="inline-block py-2 text-xs text-brand-600 hover:underline font-medium"
               >
-                Open in Google Maps →
+                Open in Google Maps <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
               </a>
             )}
           </div>

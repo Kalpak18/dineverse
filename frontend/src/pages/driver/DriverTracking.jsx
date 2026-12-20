@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { updateDriverLocation, getDriverOrderInfo } from '../../services/api';
 import DeliveryMap from '../../components/DeliveryMap';
 import { Hourglass, ClipboardList, Package, CheckCircle2, XCircle, Ban, StickyNote, Navigation, Phone, MapPin, Motorbike } from 'lucide-react';
+import { fmtToken } from '../../utils/formatters';
 
 const PING_INTERVAL_MS = 10_000;
 
@@ -99,7 +100,7 @@ export default function DriverTracking() {
         <p className="text-[11px] font-semibold opacity-75 uppercase tracking-widest mb-0.5">Driver Tracking</p>
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-black leading-tight">Order #{order.daily_order_number}</h1>
+            <h1 className="text-xl font-black leading-tight">Order {fmtToken(order.daily_order_number, 'delivery')}</h1>
             <p className="text-sm opacity-85 mt-0.5">{order.customer_name}</p>
           </div>
           <span className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full ${statusCfg.color}`}>

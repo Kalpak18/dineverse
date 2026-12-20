@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import SOCKET_URL from '../../utils/socketUrl';
-import { fmtToken, fmtTime, fmtCurrency } from '../../utils/formatters';
+import { fmtToken, fmtTime, fmtCurrency, fmtClock } from '../../utils/formatters';
 import { getOrderStatus, cancelOrder, getCafeBySlug, submitRating, createOrderPayment, verifyOrderPayment, getCustomerMessages, postCustomerMessage, getTableBill } from '../../services/api';
 import DeliveryMap from '../../components/DeliveryMap';
 import { loadRazorpayScript } from '../../utils/razorpayLoader';
@@ -19,9 +19,8 @@ import DiscountLines from '../../components/DiscountLines';
 import { getCustomer } from '../../utils/customerAccount';
 import {
   Hourglass, CircleCheck, ChefHat, BellRing, UtensilsCrossed, BadgeCheck, CircleX, Check, X, PartyPopper, Timer,
-  TriangleExclamationPoint as AlertTriangle, Receipt, HandHeart, Motorbike, Package, Lock, CreditCard, Smartphone,
-  Banknote, Coins, Star, ShoppingBag, MessageCircle, Phone, Divide,
-} from 'lucide-react';
+  TriangleExclamationPoint as AlertTriangle, ReceiptIndianRupee as Receipt, HandHeart, Motorbike, Package, Lock, CreditCard, Smartphone,
+  Banknote, Coins, Star, ShoppingBag, MessageCircle, Phone, Divide, ChevronDown } from 'lucide-react';
 
 // "Chicken Rice (Half) + Extra cheese": the size and add-ons the customer
 // picked, the same as on the bill and the kitchen ticket
@@ -838,7 +837,11 @@ export default function OrderConfirmation() {
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-gray-900 pt-2 border-t border-gray-100">
-                  <span>{order.status === 'paid' ? 'Total paid' : 'Total amount due'}</span>
+                  {/* Paid ahead (e.g. a delivery paid at the counter) counts as paid
+                      even while the order is still on its way */}
+                  <span>{order.status === 'paid' || order.payment_verified
+                    || parseFloat(order.amount_paid || 0) >= parseFloat(order.final_amount || order.total_amount) - 0.004
+                    ? 'Total paid' : 'Total amount due'}</span>
                   <span className={order.status === 'cancelled' ? 'line-through text-gray-400' : ''}>
                     {c(order.final_amount || order.total_amount)}
                   </span>
@@ -1149,7 +1152,7 @@ export default function OrderConfirmation() {
                 <span>{new Date(receiptOrder.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
               </div>
               <div className="flex justify-between text-xs text-gray-500">
-                <span className="inline-flex items-center gap-1">{receiptOrder.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : <><UtensilsCrossed className="w-3.5 h-3.5" />{receiptOrder.table_number}</>}</span>
+                <span className="inline-flex items-center gap-1">{receiptOrder.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : receiptOrder.order_type === 'delivery' ? <><Motorbike className="w-3.5 h-3.5" />Delivery</> : <><UtensilsCrossed className="w-3.5 h-3.5" />{receiptOrder.table_number}</>}</span>
                 <span>Customer: {receiptOrder.customer_name}</span>
               </div>
 
@@ -1454,7 +1457,7 @@ function CustomerChatWidget({ order, slug, socketRef }) {
             {unread}
           </span>
         )}
-        <span className="text-gray-300">{open ? '▲' : '▼'}</span>
+        <span className="text-gray-300"><ChevronDown className={`inline-block w-4 h-4 align-[-3px] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" /></span>
       </button>
 
       {open && (
@@ -1555,7 +1558,7 @@ function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredA
         {deliveryStatus === 'assigned' ? 'Rider assigned — will pick up your order soon'
           : deliveryStatus === 'pending' ? 'Finding a rider…'
           : deliveryStatus === 'delivered'
-          ? `Delivered${deliveredAt ? ` at ${new Date(deliveredAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}!`
+          ? `Delivered${deliveredAt ? ` at ${fmtClock(deliveredAt)}` : ''}!`
           : DELIVERY_STEPS[currentIdx]?.label || deliveryStatus}
       </p>
 

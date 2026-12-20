@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { User, MailCheck } from 'lucide-react';
+import { User, MailCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import PhoneInput from '../../components/PhoneInput';
 import {
   customerLogin, customerRegister, customerForgot, customerReset, customerSignupCode, customerVerifySend, customerVerify,
@@ -12,9 +12,10 @@ import {
 import { getCustomer, saveCustomer, clearCustomer, deviceOrders } from '../../utils/customerAccount';
 import { upsertOrder } from '../../utils/cafeOrderStorage';
 import { fmtToken } from '../../utils/formatters';
+import { fmtCurrency } from '../../utils/formatters';
 
 const errMsg = (e, fallback) => e?.response?.data?.message || (e?.response ? fallback : 'No internet — please try again');
-const rupees = (n) => `₹${(parseFloat(n) || 0).toFixed(2)}`;
+const rupees = (n) => fmtCurrency(parseFloat(n) || 0);
 
 function statusOf(o) {
   if (o.status === 'cancelled') return { text: 'Cancelled', tone: 'text-red-600 bg-red-50', live: false };
@@ -116,7 +117,7 @@ export default function AccountPage() {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="flex items-center gap-2 px-4 py-3 bg-white border-b border-gray-100">
-        <Link to={back} className="min-h-[44px] flex items-center pr-3 text-gray-600 font-medium">← Back</Link>
+        <Link to={back} className="min-h-[44px] flex items-center pr-3 text-gray-600 font-medium"><ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back</Link>
         <span className="font-bold text-brand-600">DineVerse</span>
       </header>
       <main className="flex-1 w-full max-w-md mx-auto px-4 py-6">
@@ -192,11 +193,11 @@ export default function AccountPage() {
               <button type="button" disabled={busy} onClick={async () => {
                 try { await customerSignupCode(form.email.trim()); toast.success('New code sent'); } catch (e2) { setErr(errMsg(e2, 'Could not send the code')); }
               }} className="min-h-[40px] font-semibold text-brand-600">Send a new code</button>
-              <p><button type="button" onClick={() => { setErr(''); setMode('signup'); }} className="min-h-[40px] font-semibold text-gray-600">← Change email</button></p>
+              <p><button type="button" onClick={() => { setErr(''); setMode('signup'); }} className="min-h-[40px] font-semibold text-gray-600"><ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Change email</button></p>
             </>
           )}
           {(mode === 'forgot' || mode === 'reset') && (
-            <p><button type="button" onClick={() => { setErr(''); setMode('login'); }} className="min-h-[40px] font-semibold text-gray-600">← Back to log in</button></p>
+            <p><button type="button" onClick={() => { setErr(''); setMode('login'); }} className="min-h-[40px] font-semibold text-gray-600"><ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back to log in</button></p>
           )}
         </div>
 
@@ -274,7 +275,7 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="flex items-center gap-2 px-4 py-3 bg-white border-b border-gray-100">
-        <Link to={back} className="min-h-[44px] flex items-center pr-3 text-gray-600 font-medium">← Back</Link>
+        <Link to={back} className="min-h-[44px] flex items-center pr-3 text-gray-600 font-medium"><ChevronLeft className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />Back</Link>
         <span className="font-bold text-gray-900">My account</span>
       </header>
       <main className="flex-1 w-full max-w-md mx-auto px-4 py-5 space-y-5">
@@ -348,7 +349,7 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
             <p className="text-sm text-gray-400">Loading…</p>
           ) : orders.length === 0 ? (
             <div className="card text-center text-sm text-gray-500">
-              No orders yet. <Link to="/explore" className="font-semibold text-brand-600">Find a café →</Link>
+              No orders yet. <Link to="/explore" className="font-semibold text-brand-600">Find a café <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></Link>
             </div>
           ) : (
             <ul className="space-y-2">
@@ -372,7 +373,7 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
                       {st.live ? (
                         <button type="button" onClick={() => track(o)} className="btn-primary min-h-[40px] px-4 text-sm">Track</button>
                       ) : (
-                        <Link to={`/cafe/${o.cafe_slug}`} className="min-h-[40px] flex items-center px-3 text-sm font-semibold text-brand-600">Order again →</Link>
+                        <Link to={`/cafe/${o.cafe_slug}`} className="min-h-[40px] flex items-center px-3 text-sm font-semibold text-brand-600">Order again <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></Link>
                       )}
                     </div>
                   </li>

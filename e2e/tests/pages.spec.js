@@ -66,7 +66,7 @@ test('public and customer screens', async ({ page }) => {
   await check('entry');
   await openMenu(page);
   await check('menu');
-  await page.getByRole('button', { name: /^ADD / }).first().click();
+  await page.getByRole('button', { name: /^Add / }).first().click();
   await page.getByRole('button', { name: /View Cart/ }).click();
   await check('cart');
   await page.getByRole('button', { name: /^Place Order/ }).click();

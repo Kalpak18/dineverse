@@ -33,7 +33,7 @@ test('counter keeps billing with no internet, then syncs everything exactly once
   await expect(kot).toBeVisible();
   await expect(kot.frameLocator('iframe').locator('body')).toContainText('Paneer Tikka');
   await kot.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('button', { name: 'Table 2 — ₹440.00 due' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Table 2 — ₹440 due' })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Offline sync' })).toContainText('1 change saved on this device');
 
   // Table 1 asks for a coffee: a round on the server order, kept offline
@@ -44,10 +44,10 @@ test('counter keeps billing with no internet, then syncs everything exactly once
   await more.getByRole('button', { name: 'Send to kitchen' }).click();
   await expect(page.getByText(/round saved on this device/)).toBeVisible({ timeout: 10000 });
   await page.getByRole('dialog', { name: 'KOT preview' }).getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('button', { name: 'Table 1 — ₹400.00 due' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Table 1 — ₹400 due' })).toBeVisible();
 
   // Both tables settle and leave
-  for (const [t, amount] of [['Table 2', '₹440.00'], ['Table 1', '₹400.00']]) {
+  for (const [t, amount] of [['Table 2', '₹440'], ['Table 1', '₹400']]) {
     await page.getByRole('button', { name: `${t} — ${amount} due` }).click();
     await page.getByRole('dialog', { name: t }).getByRole('button', { name: 'Settle bill' }).click();
     await page.getByRole('button', { name: /Mark Paid/ }).click();

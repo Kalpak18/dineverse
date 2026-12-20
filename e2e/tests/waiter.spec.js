@@ -71,7 +71,7 @@ test('waiter takes an order at the table on the phone, then adds more — no til
   const c = await seedCafe({ staff: ['waiter'] });
   await signIn(page, c.staff.waiter.email);
   await page.goto('/owner/waiter');
-  await page.getByRole('button', { name: '＋ Take an order' }).click();
+  await page.getByRole('button', { name: 'Take an order' }).click();
   const pad = page.getByRole('dialog', { name: 'New order' });
   await expect(pad.getByRole('button', { name: 'Dine-in' })).toHaveAttribute('aria-pressed', 'true');
   await pad.getByRole('group', { name: 'Table' }).getByRole('button', { name: 'Table 2' }).click();
@@ -100,7 +100,7 @@ test('waiter takes an order at the table on the phone, then adds more — no til
   await more.getByRole('button', { name: 'Send to kitchen' }).click();
   await expect.poll(async () => (await q('SELECT count(*)::int AS n FROM orders WHERE added_to_order_id = $1', [o.id]))[0].n).toBe(1);
   await expect(page.getByText('Added to Table 2 — sent to the kitchen')).toBeVisible();
-  await expect(page.getByText(/＋ More items/)).toBeVisible();
+  await expect(page.getByText(/More items/)).toBeVisible();
   // One card for the table, both rounds inside it
   await expect(page.getByRole('button', { name: 'Add items to Table 2' })).toHaveCount(1);
   // Orders I placed myself raise no "new order" alert or saved notification
@@ -115,7 +115,7 @@ test('owner and manager can take an order from the waiter screen too', async ({ 
   for (const who of [c.cafe.email, c.staff.manager.email]) {
     await signIn(page, who);
     await page.goto('/owner/waiter');
-    await page.getByRole('button', { name: '＋ Take order' }).click();
+    await page.getByRole('button', { name: 'Take order' }).click();
     await expect(page.getByRole('dialog', { name: 'New order' })).toBeVisible();
     await page.getByRole('dialog', { name: 'New order' }).getByRole('button', { name: 'Close' }).click();
   }

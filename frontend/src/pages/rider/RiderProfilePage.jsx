@@ -165,7 +165,7 @@ export default function RiderProfilePage() {
           </button>
           <h1 className="font-black text-gray-900 text-base flex-1">My Profile</h1>
           {!editing && (
-            <button onClick={() => setEditing(true)} className="text-xs font-bold text-orange-600 hover:text-orange-700 px-3 py-1.5 rounded-xl hover:bg-orange-50 transition-colors">
+            <button onClick={() => setEditing(true)} className="text-xs font-bold text-orange-600 hover:text-orange-700 px-3 min-h-[40px] rounded-xl hover:bg-orange-50 transition-colors">
               Edit
             </button>
           )}

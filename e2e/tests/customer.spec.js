@@ -49,10 +49,10 @@ test('menu switches to Hindi and the choice sticks', async ({ page }) => {
   await page.goto(`/cafe/${c.slug}?table=1&t=${c.tables['1'].qr_token}`);
   await page.getByRole('combobox', { name: 'Language' }).selectOption({ label: 'हिन्दी' });
   await expect(page.getByRole('button', { name: 'पहले से टेबल बुक करें' })).toBeVisible();
-  await expect(page.getByRole('navigation').getByText('बुकिंग')).toBeVisible();
+  await expect(page.getByRole('navigation').getByText('ऑर्डर')).toBeVisible();
   await page.locator('#entry-name').fill('Asha');
   await page.locator('#entry-phone').fill('9876543210');
-  await page.getByRole('button', { name: 'मेन्यू देखें →' }).click();
+  await page.getByRole('button', { name: 'मेन्यू देखें' }).click();
   await expect(page.getByRole('button', { name: /^शाकाहारी/ })).toBeVisible();
   await page.getByRole('textbox').first().fill('पनीर');
   await expect(page.getByText('पनीर टिक्का').first()).toBeVisible();
@@ -101,7 +101,7 @@ test('cart survives a reload and quantities/totals stay consistent', async ({ pa
   await expect(page.getByRole('button', { name: /View Cart/ })).toContainText('₹360');
   await page.getByRole('button', { name: /View Cart/ }).click();
   await page.getByRole('button', { name: 'Remove one' }).click();
-  await expect(page.getByText(/Total amount due\s*₹240\.00/)).toBeVisible(); // dine-in: menu price, no fee
+  await expect(page.getByText(/Total amount due\s*₹240/)).toBeVisible(); // dine-in: menu price, no fee
 });
 
 test('call waiter and request bill reach floor staff live', async ({ page, browser }) => {

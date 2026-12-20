@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX, BadgePercent, Clock, Motorbike, ArrowUpDown, X, UtensilsCrossed } from 'lucide-react';
+import { MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX, BadgePercent, Clock, Motorbike, ArrowUpDown, X, ChevronLeft, ChevronRight,
+  Pizza, Coffee, Soup, CookingPot, Hamburger, Sandwich, CakeSlice, IceCreamCone, Salad, CupSoda } from 'lucide-react';
+import { VegMark } from '../../components/ui/Icon';
+import { fmtCurrency } from '../../utils/formatters';
 import { getNearbyCafes } from '../../services/api';
 import RatingPill from '../../components/RatingPill';
 import { getCustomer } from '../../utils/customerAccount';
@@ -51,14 +54,16 @@ const km = (d) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`);
 
 // Food-app style card: big photo, rating pill, cuisines, price for two,
 // distance and open state on one quiet line, and the DineVerse offer strip.
-function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
+function CafeCard({ cafe, query, offer, onOpen, onReviews, onDish }) {
   const closed = cafe.is_open === false;
   const rated = parseInt(cafe.rating_count) > 0;
   const cuisines = (cafe.cuisines || []).filter(Boolean).join(', ');
   return (
     <article data-testid="cafe-card" onClick={onOpen}
       className="group cursor-pointer rounded-2xl bg-white overflow-hidden ring-1 ring-gray-100 hover:ring-gray-200 hover:shadow-lg transition-all">
-      <div className="relative aspect-[16/10] bg-gray-100 overflow-hidden">
+      {/* No photo: a shorter tinted tile with the café's initial (the name and
+          food type are already printed under it) */}
+      <div className={`relative ${cafe.cover_image_url || cafe.logo_url ? 'aspect-[16/10]' : 'aspect-[16/6]'} bg-gray-100 overflow-hidden`}>
         {cafe.cover_image_url ? (
           <img src={cafe.cover_image_url} alt="" loading="lazy"
             className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ${closed ? 'grayscale' : ''}`} />
@@ -67,18 +72,15 @@ function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
             <img src={cafe.logo_url} alt="" loading="lazy" className={`w-20 h-20 rounded-2xl object-cover shadow-md ${closed ? 'grayscale' : ''}`} />
           </div>
         ) : (
-          // No photo yet: a calm patterned tile with the café's name and food
-          // type, instead of one huge letter
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-6 text-center bg-gradient-to-br from-brand-50 via-orange-50 to-amber-100"
+          <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br from-brand-50 via-orange-50 to-amber-100 ${closed ? 'grayscale' : ''}`}
             style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(234,88,12,0.12) 1px, transparent 0)', backgroundSize: '14px 14px' }}>
-            <span className="w-12 h-12 rounded-2xl bg-white/90 shadow-sm flex items-center justify-center text-brand-500">
-              <UtensilsCrossed className="w-6 h-6" aria-hidden="true" />
+            <span className="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-brand-600 text-2xl font-black" aria-hidden="true">
+              {cafe.name?.trim()?.[0]?.toUpperCase() || 'C'}
             </span>
-            <span className="text-sm font-bold text-gray-700 line-clamp-2">{cafe.name}</span>
-            {cuisines && <span className="text-[11px] text-gray-500 truncate max-w-full">{cuisines}</span>}
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
+        {/* Shade only over real photos, so the badges stay readable */}
+        {cafe.cover_image_url && <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />}
         {offer && !closed && (
           <div data-testid="card-offer" className="absolute left-0 bottom-3 flex items-center gap-1.5 bg-blue-600 text-white text-[11px] font-bold pl-3 pr-2.5 py-1 rounded-r-md shadow">
             <BadgePercent className="w-3.5 h-3.5" />₹{offer.first_amount} OFF your first order{offer.first_min > 0 ? ` of ₹${offer.first_min}+` : ''}
@@ -103,6 +105,23 @@ function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
           <span className="truncate">{cuisines || cafe.description || cafe.city || 'Café'}</span>
           {cafe.cost_for_two > 0 && <span className="flex-shrink-0">₹{cafe.cost_for_two} for two</span>}
         </div>
+        {cafe.matched_dishes?.length > 0 && (
+          <ul className="mt-2.5 space-y-1.5" data-testid="matched-dishes" aria-label={`Dishes matching ${query}`}>
+            {cafe.matched_dishes.map((d) => (
+              <li key={d.id}>
+                <button type="button" onClick={(e) => { e.stopPropagation(); onDish(d); }}
+                  className="w-full flex items-center gap-2.5 rounded-xl bg-gray-50 hover:bg-orange-50 px-2.5 py-2 text-left min-h-[44px] transition-colors">
+                  {d.image_url
+                    ? <img src={d.image_url} alt="" loading="lazy" className="w-9 h-9 rounded-lg object-cover flex-shrink-0" />
+                    : <VegMark veg={!!d.is_veg} size={14} decorative />}
+                  <span className="flex-1 min-w-0 text-sm font-medium text-gray-800 truncate">{highlight(d.name, query)}</span>
+                  <span className="text-sm font-semibold text-gray-900 tabular-nums flex-shrink-0">{fmtCurrency(d.price)}</span>
+                  <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mt-2 pt-2 border-t border-dashed border-gray-200 flex items-center gap-2 text-xs text-gray-500 min-w-0">
           <span className={`flex items-center gap-1 font-medium ${closed ? 'text-red-600' : 'text-emerald-700'}`}>
             <Clock className="w-3.5 h-3.5" />{closed ? 'Closed' : 'Open now'}
@@ -115,6 +134,13 @@ function CafeCard({ cafe, query, offer, onOpen, onReviews }) {
     </article>
   );
 }
+
+// "What are you craving?": one tap searches every café's menu for it
+const CRAVINGS = [
+  { q: 'Pizza', Icon: Pizza }, { q: 'Burger', Icon: Hamburger }, { q: 'Coffee', Icon: Coffee },
+  { q: 'Biryani', Icon: CookingPot }, { q: 'Momos', Icon: Soup }, { q: 'Sandwich', Icon: Sandwich },
+  { q: 'Shake', Icon: CupSoda }, { q: 'Salad', Icon: Salad }, { q: 'Cake', Icon: CakeSlice }, { q: 'Ice cream', Icon: IceCreamCone },
+];
 
 const FILTERS = [
   { key: 'rating4', label: 'Rating 4.0+', test: (c) => parseInt(c.rating_count) > 0 && Number(c.avg_rating) >= 4 },
@@ -252,6 +278,12 @@ export default function ExplorePage() {
     return () => clearTimeout(debounceRef.current);
   }, [query, userLat, userLng, committed, fetchCafes]);
 
+  // Open the café with its menu already searched for the dish
+  const openDish = (slug, name) => {
+    try { sessionStorage.setItem(`dv_menu_q:${slug}`, name); } catch { /* private mode */ }
+    navigate(`/cafe/${slug}`);
+  };
+
   const commit = (q) => {
     const lat = userLat ?? FALLBACK_LAT;
     const lng = userLng ?? FALLBACK_LNG;
@@ -284,7 +316,9 @@ export default function ExplorePage() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (activeIdx >= 0 && suggestions[activeIdx]) {
-        navigate(`/cafe/${suggestions[activeIdx].slug}`);
+        const sg = suggestions[activeIdx];
+        if (sg.matched_dishes?.length) openDish(sg.slug, sg.matched_dishes[0].name);
+        else navigate(`/cafe/${sg.slug}`);
       } else {
         commit();
       }
@@ -322,9 +356,10 @@ export default function ExplorePage() {
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center gap-3">
           <button
             onClick={() => navigate(-1)}
+            aria-label="Back"
             className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 flex-shrink-0"
           >
-            ←
+            <ChevronLeft className="w-5 h-5" />
           </button>
 
           {/* Search input + dropdown wrapper */}
@@ -332,8 +367,8 @@ export default function ExplorePage() {
             <input
               ref={inputRef}
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-300 bg-gray-50 pr-8"
-              placeholder="Café or city…"
-              aria-label="Search cafés by name or city"
+              placeholder="Search cafés, dishes or city"
+              aria-label="Search cafés, dishes or city"
               value={query}
               onChange={handleQueryChange}
               onKeyDown={handleKeyDown}
@@ -359,7 +394,7 @@ export default function ExplorePage() {
                     key={cafe.id}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()} // keep input focused
-                    onClick={() => navigate(`/cafe/${cafe.slug}`)}
+                    onClick={() => (cafe.matched_dishes?.length ? openDish(cafe.slug, cafe.matched_dishes[0].name) : navigate(`/cafe/${cafe.slug}`))}
                     onMouseEnter={() => setActiveIdx(i)}
                     className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
                       activeIdx === i ? 'bg-brand-50' : 'hover:bg-gray-50'
@@ -376,6 +411,12 @@ export default function ExplorePage() {
                       <p className="text-sm font-semibold text-gray-900 truncate">
                         {highlight(cafe.name, query.trim())}
                       </p>
+                      {cafe.matched_dishes?.length > 0 && (
+                        <p className="text-xs text-gray-700 truncate">
+                          {highlight(cafe.matched_dishes[0].name, query.trim())} · {fmtCurrency(cafe.matched_dishes[0].price)}
+                          {cafe.matched_dishes.length > 1 && <span className="text-gray-400"> +{cafe.matched_dishes.length - 1} more</span>}
+                        </p>
+                      )}
                       <p className="text-xs text-gray-400 truncate">
                         {highlight(cafe.city || cafe.address || '', query.trim())}
                         {cafe.distance_km != null && (
@@ -387,7 +428,7 @@ export default function ExplorePage() {
                         )}
                       </p>
                     </div>
-                    <span className="text-gray-300 text-sm flex-shrink-0">→</span>
+                    <ChevronRight className="w-4 h-4 text-gray-300 flex-shrink-0" aria-hidden="true" />
                   </button>
                 ))}
                 {/* "See all results" row */}
@@ -417,7 +458,7 @@ export default function ExplorePage() {
               <rect x="14" y="14" width="2" height="2" rx="0.5" fill="currentColor" stroke="none" /><rect x="18" y="14" width="2" height="2" rx="0.5" fill="currentColor" stroke="none" />
               <rect x="14" y="18" width="2" height="2" rx="0.5" fill="currentColor" stroke="none" /><rect x="18" y="18" width="2" height="2" rx="0.5" fill="currentColor" stroke="none" />
             </svg>
-            <span className="hidden sm:inline">Scan</span>
+            <span>Scan</span>
           </Link>
           <Link
             to="/account"
@@ -503,11 +544,27 @@ export default function ExplorePage() {
                   {query.trim() ? `No cafés found for "${query.trim()}"` : 'No cafés near you yet'}
                 </h2>
                 <p className="text-gray-500 text-sm">
-                  {query.trim() ? 'Try a different name or city' : 'DineVerse is expanding — check back soon'}
+                  {query.trim() ? 'Try a café name, a dish like "pizza", or a city' : 'DineVerse is expanding, check back soon'}
                 </p>
               </div>
             ) : (
               <>
+                {!query.trim() && (
+                  <section className="mb-5" aria-label="What are you craving?">
+                    <h2 className="text-base font-bold text-gray-900 mb-2.5">What are you craving?</h2>
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
+                      {CRAVINGS.map(({ q, Icon }) => (
+                        <button key={q} type="button" onClick={() => { setQuery(q); commit(q); }}
+                          className="flex-shrink-0 w-[68px] flex flex-col items-center gap-1.5 group">
+                          <span className="w-14 h-14 rounded-full bg-orange-50 text-brand-600 flex items-center justify-center ring-1 ring-orange-100 group-hover:bg-orange-100 group-active:scale-95 transition">
+                            <Icon className="w-6 h-6" aria-hidden="true" />
+                          </span>
+                          <span className="text-xs font-medium text-gray-700">{q}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
                 <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1 mb-4" data-testid="explore-filters">
                   <Chip on={sort !== 'near'} testid="sort-chip"
                     onClick={() => setSort(SORTS[(SORTS.findIndex((o) => o.key === sort) + 1) % SORTS.length].key)}>
@@ -539,6 +596,7 @@ export default function ExplorePage() {
                     {shown.map((cafe) => (
                       <CafeCard key={cafe.id} cafe={cafe} query={query.trim()} offer={offer}
                         onOpen={() => navigate(`/cafe/${cafe.slug}`)}
+                        onDish={(d) => openDish(cafe.slug, d.name)}
                         onReviews={() => navigate(`/cafe/${cafe.slug}/reviews`)} />
                     ))}
                   </div>

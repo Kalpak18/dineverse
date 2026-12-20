@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import toast from 'react-hot-toast';
-import { Download, Share2 } from 'lucide-react';
+import { Download, Share2, ChevronRight, ChevronDown } from 'lucide-react';
 
 export default function CafeQRCard({ url, cafeName }) {
   const canvasRef = useRef(null);  // single canvas, always in DOM
@@ -67,9 +67,9 @@ export default function CafeQRCard({ url, cafeName }) {
         <button
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="whitespace-nowrap flex-shrink-0 text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition-colors"
+          className="whitespace-nowrap flex-shrink-0 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition-colors"
         >
-          {expanded ? '▲ Hide QR' : '▼ Show QR'}
+          {expanded ? 'Hide QR' : 'Show QR'}<ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       </div>
 
@@ -107,7 +107,7 @@ export default function CafeQRCard({ url, cafeName }) {
           Print this and place it on every table — customers scan to order
         </p>
         <button onClick={handleDownload} className="text-xs font-semibold text-brand-600 hover:underline">
-          Download as PNG →
+          Download as PNG <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" />
         </button>
       </div>
 

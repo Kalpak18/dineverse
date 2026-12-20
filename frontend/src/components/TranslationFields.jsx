@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LANGS } from '../i18n';
-import { Globe } from 'lucide-react';
+import { Globe, ChevronDown } from 'lucide-react';
 
 // Owner-side: optional name/description per customer language. Customers who
 // pick that language see these; anything left blank shows the English text.
@@ -21,7 +21,7 @@ export default function TranslationFields({ value = {}, onChange, withDescriptio
         className="w-full min-h-[44px] flex items-center justify-between px-3 text-sm font-semibold text-gray-700"
       >
         <span className="inline-flex items-center gap-1.5"><Globe className="w-4 h-4 text-gray-500 flex-shrink-0" />Translations {filled ? `(${filled}/${OTHER_LANGS.length})` : <span className="font-normal text-gray-400">— optional</span>}</span>
-        <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {open && (
         <div className="px-3 pb-3 space-y-3">

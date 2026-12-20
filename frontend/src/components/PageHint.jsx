@@ -40,7 +40,11 @@ export default function PageHint({ storageKey, title, items = [], tip }) {
     return (
       <div className="bg-brand-50 border border-brand-200 rounded-xl pl-3 pr-1 py-1 mb-2 flex items-center gap-2">
         <span className="w-5 h-5 rounded-full bg-brand-500 text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0" aria-hidden="true">?</span>
-        <p className="flex-1 min-w-0 text-sm text-brand-900 truncate">{title}</p>
+        {/* Phones: just the page name ("Tips for Orders"), so nothing is cut off */}
+        <p className="flex-1 min-w-0 text-sm text-brand-900 truncate">
+          <span className="sm:hidden">Tips for {String(title).split(' — ')[0]}</span>
+          <span className="hidden sm:inline">{title}</span>
+        </p>
         <button
           onClick={() => setExpanded(true)}
           aria-expanded="false"

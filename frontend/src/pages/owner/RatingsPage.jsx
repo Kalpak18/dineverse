@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { getRatings, replyToReview } from '../../services/api';
 import { fmtToken, fmtTime } from '../../utils/formatters';
 import toast from 'react-hot-toast';
-import { ShoppingBag, Star, Truck, Utensils, Reply, Store } from 'lucide-react';
+import { ShoppingBag, Star, Motorbike, Utensils, Reply, Store } from 'lucide-react';
 
 function Stars({ value, size = 'sm' }) {
   const sizes = { sm: 'w-3.5 h-3.5', lg: 'w-6 h-6' };
@@ -136,7 +136,7 @@ export default function RatingsPage() {
                 </div>
                 <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1 flex-wrap">
                   Token {fmtToken(r.daily_order_number, r.order_type)} ·{' '}
-                  <span className="inline-flex items-center gap-1">{r.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : r.order_type === 'delivery' ? <><Truck className="w-3.5 h-3.5" />Delivery</> : <><Utensils className="w-3.5 h-3.5" />{r.table_number}</>}</span>
+                  <span className="inline-flex items-center gap-1">{r.order_type === 'takeaway' ? <><ShoppingBag className="w-3.5 h-3.5" />Takeaway</> : r.order_type === 'delivery' ? <><Motorbike className="w-3.5 h-3.5" />Delivery</> : <><Utensils className="w-3.5 h-3.5" />{r.table_number}</>}</span>
                 </p>
                 {r.comment && (
                   <p className="text-sm text-gray-700 mt-2 leading-relaxed">"{r.comment}"</p>

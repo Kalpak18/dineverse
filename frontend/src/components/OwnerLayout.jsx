@@ -9,7 +9,7 @@ import NotificationCenter from './NotificationCenter';
 import NavIcon from './NavIcon';
 import DineLogo from './DineLogo';
 import { startOfflineSync, saveCopy } from '../utils/offlineBilling';
-import { Check, Settings } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Settings } from 'lucide-react';
 
 // All nav items — filtered by role below
 // Sidebar sections (order = display order)
@@ -168,6 +168,8 @@ function OwnerLayoutInner() {
     : baseNav;
 
   const [navItems, setNavItems] = useState(visibleNav);
+  const onKitchen = location.pathname.startsWith('/owner/kitchen');
+
   // A one-screen role (e.g. kitchen) gets the slim sidebar by default — on a
   // kitchen tablet the full one only wasted a fifth of the width.
   useEffect(() => {
@@ -315,30 +317,10 @@ function OwnerLayoutInner() {
                   <NavLink to="/owner/profile" onClick={() => setMobileOpen(false)} title={cafe?.name}>
                     <Avatar size="sm" />
                   </NavLink>
-                  <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${isOpen ? 'bg-green-500' : 'bg-red-500'}`} />
+                  <button type="button" onClick={handleToggleOpen} disabled={togglingOpen} role="switch" aria-checked={isOpen}
+                    aria-label="Café open for orders" title={isOpen ? 'Open: click to close' : 'Closed: click to open'}
+                    className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${isOpen ? 'bg-green-500' : 'bg-red-500'}`} />
                 </div>
-              )}
-              {!isStaff && (
-                <button
-                  onClick={handleToggleOpen}
-                  disabled={togglingOpen}
-                  role="switch"
-                  aria-checked={isOpen}
-                  aria-label="Café open for orders"
-                  title={isOpen ? 'Open — click to close' : 'Closed — click to open'}
-                  style={{ width: 36, height: 20 }}
-                  className={`relative rounded-full transition-colors duration-200 flex-shrink-0 focus:outline-none ${isOpen ? 'bg-green-500' : 'bg-gray-300'}`}
-                >
-                  <span
-                    style={{
-                      width: 14, height: 14,
-                      transform: isOpen ? 'translateX(18px)' : 'translateX(3px)',
-                      top: 3, position: 'absolute',
-                      transition: 'transform 200ms',
-                    }}
-                    className="rounded-full bg-white shadow block"
-                  />
-                </button>
               )}
             </div>
           ) : (
@@ -386,16 +368,15 @@ function OwnerLayoutInner() {
                 </div>
               )}
 
-              {/* Open/Closed toggle — owner only */}
+              {/* Open/Closed: on laptops it lives here; phones use the top bar */}
               {!isStaff && (
-                <div className={`flex items-center justify-between px-3 py-2 rounded-lg border ${isOpen ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+                <div className={`hidden md:flex items-center justify-between px-3 py-2 rounded-lg border ${isOpen ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
                   <div className="flex items-center gap-2">
                     <span className={`w-2 h-2 rounded-full flex-shrink-0 ${isOpen ? 'bg-green-500' : 'bg-red-400'}`} />
                     <span className={`text-xs font-semibold ${isOpen ? 'text-green-800' : 'text-red-700'}`}>
-                      {togglingOpen ? 'Updating…' : isOpen ? 'Open' : 'Closed'}
+                      {togglingOpen ? 'Updating…' : isOpen ? 'Open for orders' : 'Closed'}
                     </span>
                   </div>
-                  {/* Toggle switch */}
                   <button
                     onClick={handleToggleOpen}
                     disabled={togglingOpen}
@@ -426,7 +407,7 @@ function OwnerLayoutInner() {
                     className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs text-gray-600 font-medium transition-colors"
                   >
                     <span>{outlets.find((o) => o.id === cafe?.id)?.parent_cafe_id ? 'Outlet' : 'Main branch'}</span>
-                    <span className="text-gray-400">{outletOpen ? '▲' : '▼'}</span>
+                    <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${outletOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </button>
                   {outletOpen && (
                     <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden">
@@ -495,8 +476,8 @@ function OwnerLayoutInner() {
                     <div className="relative flex-shrink-0"><NavIcon name={item.icon} /></div>
                     <span className="flex-1 text-sm font-medium">{item.label}</span>
                     <div className="flex flex-col gap-0 ml-auto">
-                      <button onClick={() => moveItem(idx, -1)} disabled={idx === 0} className="text-gray-300 hover:text-gray-600 leading-none px-1 disabled:opacity-20 text-xs">▲</button>
-                      <button onClick={() => moveItem(idx, 1)} disabled={idx === navItems.length - 1} className="text-gray-300 hover:text-gray-600 leading-none px-1 disabled:opacity-20 text-xs">▼</button>
+                      <button onClick={() => moveItem(idx, -1)} disabled={idx === 0} className="text-gray-300 hover:text-gray-600 leading-none px-1 disabled:opacity-20" aria-label="Move up"><ChevronUp className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => moveItem(idx, 1)} disabled={idx === navItems.length - 1} className="text-gray-300 hover:text-gray-600 leading-none px-1 disabled:opacity-20" aria-label="Move down"><ChevronDown className="w-3.5 h-3.5" /></button>
                     </div>
                   </div>
                 ) : (
@@ -537,16 +518,18 @@ function OwnerLayoutInner() {
               </div>
             );
           })}
-          {moreBelow && (
-            <div className="sticky bottom-0 -mb-3 pt-6 pb-2 bg-gradient-to-t from-white via-white/90 to-transparent pointer-events-none flex justify-center">
-              <button type="button"
-                onClick={() => navRef.current?.scrollBy({ top: navRef.current.clientHeight - 60, behavior: 'smooth' })}
-                className="pointer-events-auto text-[11px] font-semibold text-gray-500 bg-white border border-gray-200 rounded-full px-3 py-1 shadow-sm hover:text-gray-800">
-                {collapsed ? '↓' : 'More ↓'}
-              </button>
-            </div>
-          )}
         </nav>
+        {/* "More" sits under the list, not on top of it, so it never hides a page */}
+        {moreBelow && (
+          <div className="flex-shrink-0 flex justify-center border-t border-gray-100 py-1">
+            <button type="button"
+              onClick={() => navRef.current?.scrollBy({ top: navRef.current.clientHeight - 60, behavior: 'smooth' })}
+              aria-label="Scroll to more pages"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 rounded-full px-3 min-h-[28px] hover:text-gray-800 hover:bg-gray-50">
+              {!collapsed && 'More'}<ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {/* Bottom: Reorder + Profile + Logout + Collapse */}
         <div className={`pb-3 pt-2 border-t border-gray-100 flex-shrink-0 space-y-0.5 ${collapsed ? 'px-1.5' : 'px-3'}`}>
@@ -604,13 +587,13 @@ function OwnerLayoutInner() {
           )}
           <button
             onClick={handleLogout}
-            title={collapsed ? 'Logout' : undefined}
+            title={collapsed ? 'Log out' : undefined}
             className={`w-full flex items-center rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors ${
               collapsed ? 'justify-center p-2.5 [@media(max-height:820px)]:p-2' : 'gap-3 px-3 py-2.5 [@media(max-height:820px)]:py-1.5'
             }`}
           >
             <NavIcon name="logout" />
-            {!collapsed && <span>Logout</span>}
+            {!collapsed && <span>Log out</span>}
           </button>
 
           {/* Collapse toggle — desktop only */}
@@ -642,12 +625,14 @@ function OwnerLayoutInner() {
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Top bar (mobile) — a normal row above the scrolling <main>; the
             dvh-sized root keeps it in view on iOS without position:fixed */}
-        <header className="md:hidden flex-shrink-0 z-40 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+        {/* On the Kitchen screen (dark) the bar goes dark too */}
+        <header className={`md:hidden flex-shrink-0 z-40 border-b px-4 py-3 flex items-center justify-between gap-2 ${
+          onKitchen ? 'bg-gray-950 border-gray-800 text-gray-100' : 'bg-white border-gray-200'}`}>
 
           <button
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
-            className="p-2 rounded-lg hover:bg-gray-100"
+            className={`p-2 rounded-lg ${onKitchen ? 'hover:bg-gray-800' : 'hover:bg-gray-100'}`}
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -656,7 +641,7 @@ function OwnerLayoutInner() {
           <div className="flex items-center gap-2 min-w-0">
             <img src="/icons/header_logo_round_192x192.png" alt="DineVerse" data-testid="topbar-brand"
               className="w-7 h-7 rounded-full flex-shrink-0" />
-            <span className="font-semibold text-gray-800 text-sm">
+            <span className={`font-semibold text-sm truncate ${onKitchen ? 'text-gray-100' : 'text-gray-800'}`}>
               {isStaff ? (staffInfo?.name || 'Staff') : cafe?.name}
             </span>
             {isStaff && (
@@ -670,18 +655,23 @@ function OwnerLayoutInner() {
               <button
                 onClick={handleToggleOpen}
                 disabled={togglingOpen}
-                title={isOpen ? 'Open — tap to close' : 'Closed — tap to open'}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
-                  isOpen ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'
+                role="switch"
+                aria-checked={isOpen}
+                aria-label="Café open for orders"
+                title={isOpen ? 'Open: tap to close' : 'Closed: tap to open'}
+                className={`px-2.5 min-h-[36px] rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                  onKitchen
+                    ? (isOpen ? 'bg-green-950 border-green-800 text-green-300' : 'bg-red-950 border-red-800 text-red-300')
+                    : (isOpen ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700')
                 }`}
               >
                 <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle ${isOpen ? 'bg-green-500' : 'bg-red-500'}`} />
-                {isOpen ? 'Open' : 'Closed'}
+                {togglingOpen ? 'Updating…' : isOpen ? 'Open' : 'Closed'}
               </button>
             )}
             {!isStaff && <NotificationCenter cafeId={cafe?.id} />}
             {!isStaff && (
-              <NavLink to="/owner/profile" className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-700 inline-flex items-center justify-center" aria-label="Settings" title="Settings">
+              <NavLink to="/owner/profile" className={`p-2 rounded-lg inline-flex items-center justify-center ${onKitchen ? 'text-gray-300 hover:bg-gray-800' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'}`} aria-label="Settings" title="Settings">
                 <Settings className="w-4 h-4" />
               </NavLink>
             )}

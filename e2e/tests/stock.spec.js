@@ -29,7 +29,7 @@ test('owner adds milk, gives Cold Coffee a recipe, a sale takes it out', async (
   await sheet.getByRole('button', { name: 'Add a material' }).click();
   await sheet.getByLabel('Material').selectOption({ label: 'Milk' });
   await sheet.getByLabel('Amount').fill('200');
-  await expect(sheet).toContainText('cost ₹12.00 (10% of price)');
+  await expect(sheet).toContainText('cost ₹12 (10% of price)');
   await expect(sheet).toContainText('can make 10');
   await sheet.getByRole('button', { name: 'Save recipe' }).click();
   await expect(sheet).toHaveCount(0);
@@ -56,7 +56,7 @@ test('owner adds milk, gives Cold Coffee a recipe, a sale takes it out', async (
   await page.getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('tab', { name: 'Stock report' }).click();
-  await expect(page.getByLabel('Spent on stock')).toHaveText('₹65.00');
+  await expect(page.getByLabel('Spent on stock')).toHaveText('₹65');
   await expect(page.getByRole('table', { name: 'Stock movement' })).toContainText('400 ml');
 });
 

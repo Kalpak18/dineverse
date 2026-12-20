@@ -68,7 +68,7 @@ test('rider: job arrives quickly, waits for the kitchen, cash on delivery closes
 
   await page.getByRole('button', { name: 'Mark Delivered' }).click();
   const sheet = page.getByRole('dialog', { name: 'Mark delivered' });
-  await expect(sheet).toContainText(`₹${Number(o.final_amount).toFixed(2)}`);
+  await expect(sheet).toContainText(`₹${Number(o.final_amount)}`);
   const [{ delivery_code: code }] = await q('SELECT delivery_code FROM orders WHERE id = $1', [o.id]);
   const done = sheet.getByRole('button', { name: 'Delivered' });
   await expect(done).toBeDisabled();                            // needs the code and how they paid

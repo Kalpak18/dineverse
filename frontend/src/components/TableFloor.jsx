@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { Plus, Banknote, X, Armchair, CloudOff } from 'lucide-react';
 import { getCafeTables } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { fmtCurrency } from '../utils/formatters';
+import { fmtCurrency, fmtClock } from '../utils/formatters';
 import { tableName } from '../utils/tableName';
 import { readCopy, saveCopy } from '../utils/offlineBilling';
 
@@ -86,16 +86,21 @@ export default function TableFloor({ orders, paidInFull, owed, onStart, onAddIte
       {floor.map((a) => (
         <section key={a.id || a.name} aria-label={a.name || 'Tables'}>
           {multiArea && <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">{a.name || 'Tables'}</p>}
-          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-2.5 lg:gap-3">
             {a.tables.map((t) => (
               <button key={t.id} type="button"
                 onClick={() => (t.state === 'free' ? onStart(t) : setOpenId(t.id))}
                 aria-label={`${t.name} — ${t.state === 'free' ? 'free' : t.unpaid.length ? `${c(t.due)} due` : LABEL[t.state].toLowerCase()}`}
                 title={t.list.some((o) => o._offline || o._offlinePaid) ? 'Saved on this device — not synced yet' : undefined}
-                className={`relative min-h-[88px] rounded-2xl border-2 p-2.5 text-left touch-manipulation transition-transform active:scale-[0.97] ${STYLE[t.state]}`}>
-                <p className="font-bold text-base leading-tight truncate">{t.name}</p>
-                <p className="text-[11px] font-semibold mt-0.5 opacity-80">{LABEL[t.state]}{t.since ? ` · ${mins(t.since)}m` : ''}</p>
-                {t.unpaid.length > 0 && <p className="text-sm font-bold tabular-nums mt-1">{c(t.due)}</p>}
+                className={`relative min-h-[88px] lg:min-h-[116px] rounded-2xl border-2 p-2.5 lg:p-3.5 text-left touch-manipulation transition-transform active:scale-[0.97] ${STYLE[t.state]}`}>
+                <p className="font-bold text-base lg:text-lg leading-tight truncate">{t.name}</p>
+                <p className="text-[11px] lg:text-xs font-semibold mt-0.5 opacity-80">{LABEL[t.state]}{t.since ? ` · ${mins(t.since)} min` : ''}</p>
+                {t.unpaid.length > 0 && <p className="text-sm lg:text-lg font-bold tabular-nums mt-1">{c(t.due)}</p>}
+                {t.list.length > 0 && (
+                  <p className="hidden lg:block text-[11px] opacity-70 mt-0.5">
+                    {t.list.length} order{t.list.length === 1 ? '' : 's'}{t.since ? ` · since ${fmtClock(t.since)}` : ''}
+                  </p>
+                )}
                 {t.state === 'free' && <Plus className="w-4 h-4 absolute bottom-2 right-2 text-gray-400" aria-hidden="true" />}
                 {t.list.some((o) => o._offline || o._offlinePaid) && (
                   <CloudOff className="absolute top-2 right-2 w-4 h-4 text-gray-500" aria-label="Not synced yet" />

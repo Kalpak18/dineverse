@@ -5,7 +5,7 @@ import { useSocketIO } from '../../hooks/useSocketIO';
 import { useLatestRequest, isStale } from '../../hooks/useLatestRequest';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
-import { Armchair, CalendarDays, MapPin, Phone, Trash2, Users } from 'lucide-react';
+import { Armchair, CalendarDays, MapPin, Phone, Trash2, Users, RefreshCw } from 'lucide-react';
 
 const STATUS_CONFIG = {
   pending:   { label: 'Pending',   color: 'bg-yellow-100 text-yellow-700' },
@@ -103,7 +103,7 @@ export default function ReservationsPage() {
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
-          <button onClick={load} className="btn-secondary text-sm">↻</button>
+          <button onClick={load} aria-label="Refresh" className="btn-secondary text-sm inline-flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">Refresh</span></button>
         </div>
       </div>
 
