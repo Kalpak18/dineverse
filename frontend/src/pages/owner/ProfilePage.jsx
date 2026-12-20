@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, THEMES } from '../../context/ThemeContext';
-import { subscribeToPush, unsubscribeFromPush, getPushPermission } from '../../utils/webPush';
-import { SOUND_TUNES, playNotificationSound } from '../../hooks/useSocketIO';
+import { subscribeToPush, unsubscribeFromPush, getPushPermission, sendTestPush, isIosBrowser } from '../../utils/webPush';
+import { SOUND_TUNES, playNotificationSound, RING_PREF_KEY } from '../../hooks/useSocketIO';
 import { updateProfile, getOutlets, createOutlet, switchOutlet, deleteCafe, getRouteStatus, connectRoute,
   getRiders, createRider, updateRider, deleteRider,
   getDeliveryPlatforms, saveDeliveryPlatform, deleteDeliveryPlatform } from '../../services/api';
@@ -143,6 +143,14 @@ export default function ProfilePage() {
   const [pushPerm, setPushPerm]   = useState('default');
   const [pushLoading, setPushLoading] = useState(false);
   const [selectedTune, setSelectedTune] = useState(() => localStorage.getItem('dv_sound_tune') || 'classic');
+  const [keepRinging, setKeepRinging] = useState(() => localStorage.getItem(RING_PREF_KEY) === 'true');
+  const [testing, setTesting] = useState(false);
+  const handleTestPush = async () => {
+    setTesting(true);
+    const err = await sendTestPush();
+    setTesting(false);
+    if (err) toast.error(err); else toast.success('Test alert sent. Lock the phone to see how it shows');
+  };
 
   // Delivery — riders + platforms
   const [riders, setRiders]           = useState([]);
@@ -422,13 +430,13 @@ export default function ProfilePage() {
               <div className="flex items-center gap-3">
                 <span className="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0"><Bell className="w-5 h-5" /></span>
                 <div>
-                  <p className="text-sm font-medium text-gray-900">New order alerts</p>
+                  <p className="text-sm font-medium text-gray-900">Phone alerts for new orders</p>
                   <p className="text-xs text-gray-400">
                     {pushPerm === 'denied'
                       ? 'Blocked in browser settings — click to open instructions'
                       : pushPerm === 'unsupported'
-                      ? 'Not supported in this browser'
-                      : 'Get a notification when a new order arrives'}
+                      ? (isIosBrowser() ? 'On iPhone: tap Share, then Add to Home Screen, and open DineVerse from there' : 'Not supported in this browser')
+                      : 'Alerts this phone even when it is locked or the app is closed'}
                   </p>
                 </div>
               </div>
@@ -449,6 +457,16 @@ export default function ProfilePage() {
                 </button>
               )}
             </div>
+
+            {pushPerm === 'granted' && (
+              <div className="flex items-center justify-between gap-3 py-2.5 px-4 rounded-xl bg-gray-50 border border-gray-200">
+                <p className="text-xs text-gray-600">Lock the phone after tapping, to see the alert as it will come.</p>
+                <button type="button" onClick={handleTestPush} disabled={testing}
+                  className="min-h-[40px] px-3 rounded-lg bg-gray-900 text-white text-xs font-semibold flex-shrink-0 disabled:opacity-60">
+                  {testing ? 'Sending…' : 'Send test alert'}
+                </button>
+              </div>
+            )}
 
             {/* Sound alert tune selector */}
             <div className="py-3 px-4 rounded-xl border bg-white border-gray-200 space-y-3">
@@ -477,6 +495,7 @@ export default function ProfilePage() {
                   >
                     <Volume2 className="w-4 h-4 flex-shrink-0 opacity-70" />
                     <span className="truncate">{tune.label}</span>
+                    {tune.fresh && selectedTune !== id && <span className="ml-auto text-[10px] font-bold uppercase text-brand-600 bg-brand-50 rounded px-1">New</span>}
                     {selectedTune === id && (
                       <span className="ml-auto text-brand-500">
                         <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
@@ -488,6 +507,14 @@ export default function ProfilePage() {
                 ))}
               </div>
               <p className="text-xs text-gray-400">Tap any tune to preview it. Selection is saved on this device.</p>
+              <label className="flex items-center justify-between gap-3 pt-2 border-t border-gray-100 cursor-pointer">
+                <span>
+                  <span className="block text-sm font-medium text-gray-900">Keep ringing until someone looks</span>
+                  <span className="block text-xs text-gray-400">Repeats every 5 seconds, for up to a minute, until the screen is touched</span>
+                </span>
+                <input type="checkbox" role="switch" className="w-5 h-5 accent-brand-500 flex-shrink-0" checked={keepRinging}
+                  onChange={(e) => { setKeepRinging(e.target.checked); localStorage.setItem(RING_PREF_KEY, e.target.checked ? 'true' : 'false'); }} />
+              </label>
             </div>
           </div>
         </div>

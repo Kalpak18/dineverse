@@ -13,6 +13,7 @@ import { useReliableAction, SavingPill, useLiveStatus, OfflineBanner } from '../
 import OrderPad from '../../components/OrderPad';
 import TableFloor from '../../components/TableFloor';
 import OfflineSyncBar from '../../components/OfflineSyncBar';
+import PhoneAlertPrompt from '../../components/PhoneAlertPrompt';
 import { isNetworkError, isLocalId, localOrders, pending, readCopy, saveCopy, saveOfflinePayment, requestSync, offlineKot } from '../../utils/offlineBilling';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import DeliveryMap from '../../components/DeliveryMap';
@@ -600,6 +601,7 @@ export default function OrdersPage() {
     <div className="max-w-4xl space-y-5 pb-32">
       <OfflineBanner show={showOffline && !waiting} onRetry={loadOrders} offlineBilling />
       <OfflineSyncBar cafeId={cafe?.id} waiting={waiting} offline={showOffline || syncStuck || navigator.onLine === false} onRetry={runSync} />
+      <PhoneAlertPrompt />
       <SavingPill saving={saving} retrying={retrying} />
       <PageHint
         storageKey="dv_hint_orders"

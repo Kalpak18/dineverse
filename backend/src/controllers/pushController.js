@@ -56,6 +56,34 @@ exports.unsubscribe = asyncHandler(async (req, res) => {
   ok(res, {}, 'Unsubscribed');
 });
 
+// High urgency wakes a phone that is asleep (Android's battery saver would
+// otherwise hold the alert back); an order alert older than 10 minutes is no
+// use, so it is dropped instead of arriving late.
+const PUSH_OPTS = { TTL: 600, urgency: 'high' };
+
+// "Send a test alert" from this device: only to this device's subscription
+exports.sendTest = asyncHandler(async (req, res) => {
+  if (!process.env.VAPID_PUBLIC_KEY) return fail(res, 'Phone alerts are not set up on the server', 503);
+  const { endpoint } = req.body || {};
+  if (!endpoint) return fail(res, 'endpoint required');
+  const { rows: [row] } = await db.query(
+    'SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = $1 AND cafe_id = $2', [endpoint, req.cafeId]);
+  if (!row) return fail(res, 'This device is not signed up for alerts yet', 404);
+  try {
+    await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+      JSON.stringify({ kind: 'order', tag: 'dv-test', title: 'Test alert — DineVerse', body: 'This is how a new order will show on this phone.', url: '/owner/orders' }),
+      PUSH_OPTS);
+  } catch (err) {
+    if (err.statusCode === 410 || err.statusCode === 404) {
+      await db.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [row.endpoint]);
+      return fail(res, 'This device\'s sign-up expired. Turn alerts off and on again', 410);
+    }
+    logger.warn('Test push failed: %s', err.message);
+    return fail(res, 'Could not send the test alert', 502);
+  }
+  ok(res, { sent: true });
+});
+
 // Internal helper: send push to all owner subscriptions for a café
 exports.sendToOwners = async (cafeId, payload) => {
   if (!process.env.VAPID_PUBLIC_KEY) return;
@@ -68,7 +96,8 @@ exports.sendToOwners = async (cafeId, payload) => {
     const sends = result.rows.map((row) =>
       webpush.sendNotification(
         { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
-        JSON.stringify(payload)
+        JSON.stringify(payload),
+        PUSH_OPTS
       ).catch(async (err) => {
         // 410 Gone = subscription expired; clean it up
         if (err.statusCode === 410) {

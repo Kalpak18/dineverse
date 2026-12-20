@@ -986,6 +986,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
 
       // Web Push to owner devices (fire-and-forget, outside transaction)
       sendToOwners(cafeId, {
+        kind: 'order', tag: `order-${fullOrder.id}`,
         title: `New Order — ${orderLabel}`,
         body:  `${customer_name} · ${itemCount} item${itemCount !== 1 ? 's' : ''} · ₹${fullOrder.final_amount}`,
         url:   '/owner/orders',
@@ -1260,6 +1261,7 @@ async function announceAdvance({ io, id, cafeId, how, actorType = 'system', acto
     refId: id,
   }).catch(() => {});
   sendToOwners(cafeId, {
+    kind: 'order', tag: `order-${id}`,
     title: 'New Order — Takeaway',
     body: `${o.customer_name} · advance ₹${o.advance_amount} ${how}`,
     url: '/owner/orders',

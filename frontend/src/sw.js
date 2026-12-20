@@ -63,14 +63,22 @@ self.addEventListener('push', (event) => {
   try { data = event.data.json(); } catch { data = { title: 'DineVerse', body: event.data.text() }; }
 
   const title   = data.title || 'DineVerse';
+  // A new order stays on the lock screen until someone opens or clears it,
+  // with a long buzz, and each order is its own notification (two orders
+  // close together don't replace each other)
+  const isOrder = data.kind === 'order';
   const options = {
     body:    data.body || '',
     icon:    APP_ICON,
     badge:   '/icons/android-icon-96x96.png',
     data:    { url: data.url || APP_HOME },
-    vibrate: [200, 100, 200],
+    vibrate: isOrder ? [600, 250, 600, 250, 600, 250, 1000] : [200, 100, 200],
     tag:     data.tag || 'dineverse-notification',
     renotify: true,
+    requireInteraction: isOrder,
+    silent:  false,
+    timestamp: Date.now(),
+    ...(isOrder && { actions: [{ action: 'open', title: 'Open orders' }] }),
   };
 
   event.waitUntil(self.registration.showNotification(title, options));

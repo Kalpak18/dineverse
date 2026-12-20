@@ -16,10 +16,9 @@ export async function subscribeToPush() {
     if (!vapidKey) return null;
 
     const reg = await navigator.serviceWorker.ready;
-    const existing = await reg.pushManager.getSubscription();
-    if (existing) return existing;
-
-    const subscription = await reg.pushManager.subscribe({
+    // Already signed up on this phone: sign it up with the server again too
+    // (the server may have dropped it, or the café changed)
+    const subscription = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(vapidKey),
     });
@@ -49,3 +48,23 @@ export async function getPushPermission() {
   if (!('Notification' in window)) return 'unsupported';
   return Notification.permission; // 'default' | 'granted' | 'denied'
 }
+
+// This phone's sign-up, if any (null when alerts are off here)
+export async function currentPushSubscription() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+  try { return await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch { return null; }
+}
+
+// Sends a test alert to this phone only. Returns '' when sent, else a message.
+export async function sendTestPush() {
+  const sub = await currentPushSubscription();
+  if (!sub) return 'Turn on phone alerts first';
+  try { await api.post('/push/test', { endpoint: sub.endpoint }); return ''; } catch (err) {
+    return err?.response?.data?.message || 'Could not send the test alert';
+  }
+}
+
+// iPhone: alerts only work once DineVerse is added to the Home Screen
+export const isIosBrowser = () => /iP(hone|ad|od)/.test(navigator.userAgent)
+  && !window.matchMedia?.('(display-mode: standalone)').matches && !navigator.standalone;
+export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

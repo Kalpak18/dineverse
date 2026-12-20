@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { playTune } from '../utils/orderTunes';
 import { io } from 'socket.io-client';
 import SOCKET_URL from '../utils/socketUrl';
 import { ownerSocketAuth } from '../utils/socketAuth';
@@ -138,40 +139,7 @@ export function useSocketIO(cafeId, onNewOrder, onOrderUpdated, onNewReservation
   return { connected };
 }
 
-// Each tune: array of [freq, startSec, stopSec, waveType?]
-// waveType defaults to 'sine'. Gain is set per tune.
-export const SOUND_TUNES = {
-  classic: {
-    label: 'Classic Beep',
-    gain: 0.3,
-    notes: [[800, 0, 0.15], [600, 0.2, 0.35], [400, 0.4, 0.55]],
-  },
-  double_ping: {
-    label: 'Double Ping',
-    gain: 0.25,
-    notes: [[1046, 0, 0.08], [1046, 0.18, 0.26]],
-  },
-  ascending: {
-    label: 'Ascending Chime',
-    gain: 0.28,
-    notes: [[400, 0, 0.14], [600, 0.16, 0.3], [800, 0.32, 0.5]],
-  },
-  bell: {
-    label: 'Bell',
-    gain: 0.35,
-    notes: [[523, 0, 0.08, 'triangle'], [523, 0.02, 0.7, 'sine']],
-  },
-  ding: {
-    label: 'Single Ding',
-    gain: 0.3,
-    notes: [[880, 0, 0.04, 'sine'], [880, 0.04, 0.5, 'triangle']],
-  },
-  triple_up: {
-    label: 'Triple Up',
-    gain: 0.25,
-    notes: [[500, 0, 0.1], [700, 0.15, 0.25], [900, 0.3, 0.42]],
-  },
-};
+export { SOUND_TUNES } from '../utils/orderTunes';
 
 const TUNE_KEY = 'dv_sound_tune';
 // Single on/off preference for every new-order sound (bell menu + KDS toggle)
@@ -190,28 +158,31 @@ export function playNotificationSound(tuneId, { preview = false } = {}) {
   try {
     const ctx = getAudioContext();
     const id = tuneId || localStorage.getItem(TUNE_KEY) || 'classic';
-    const tune = SOUND_TUNES[id] || SOUND_TUNES.classic;
-
-    const doPlay = () => {
-      const gain = ctx.createGain();
-      gain.connect(ctx.destination);
-      gain.gain.setValueAtTime(tune.gain, ctx.currentTime);
-      tune.notes.forEach(([freq, start, stop, type = 'sine']) => {
-        const osc = ctx.createOscillator();
-        osc.type = type;
-        osc.connect(gain);
-        osc.frequency.value = freq;
-        osc.start(ctx.currentTime + start);
-        osc.stop(ctx.currentTime + stop);
-      });
-    };
-
-    if (ctx.state === 'suspended') {
-      ctx.resume().then(doPlay).catch(() => {});
-    } else {
-      doPlay();
-    }
+    const doPlay = () => playTune(ctx, id);
+    if (ctx.state === 'suspended') ctx.resume().then(doPlay).catch(() => {});
+    else doPlay();
+    if (!preview) startRinging(id);
   } catch (err) {
     console.warn('Could not play notification sound:', err);
   }
+}
+
+// "Keep ringing until someone looks": the tune repeats every 5 s, for up to
+// a minute, until anyone touches the screen or presses a key
+export const RING_PREF_KEY = 'dv_sound_repeat';
+let ringTimer = null;
+export function stopRinging() {
+  if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+  window.removeEventListener('pointerdown', stopRinging, true);
+  window.removeEventListener('keydown', stopRinging, true);
+}
+function startRinging(id) {
+  if (localStorage.getItem(RING_PREF_KEY) !== 'true' || ringTimer) return;
+  const until = Date.now() + 60000;
+  ringTimer = setInterval(() => {
+    if (Date.now() > until) return stopRinging();
+    try { playTune(getAudioContext(), id); } catch { stopRinging(); }
+  }, 5000);
+  window.addEventListener('pointerdown', stopRinging, true);
+  window.addEventListener('keydown', stopRinging, true);
 }
