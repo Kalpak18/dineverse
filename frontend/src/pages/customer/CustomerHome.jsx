@@ -1,6 +1,6 @@
 // DineVerse home (www.dine-verse.com/): the page customers find on Google.
 // Café owners and riders have their own homes on business. and rider.
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
   QrCode, MapPin, ShoppingBag, Motorbike, UtensilsCrossed, BellRing, ReceiptIndianRupee as Receipt, CalendarCheck,
@@ -9,6 +9,7 @@ import {
 import DineLogo from '../../components/DineLogo';
 import SiteFooter from '../../components/SiteFooter';
 import { appUrl } from '../../utils/appOrigins';
+import { getCustomer } from '../../utils/customerAccount';
 
 const SEO_TITLE = 'DineVerse | Scan, Order & Track Food at Cafés Near You';
 const SEO_DESC  = 'Scan the QR on your table, order from your phone and track it live. '
@@ -40,6 +41,9 @@ const FAQ = [
 ];
 
 export default function CustomerHome() {
+  // Signed-in customers come to order, not to read about DineVerse:
+  // straight to the cafés near them (the installed apps already start there)
+  if (getCustomer()) return <Navigate to="/explore" replace />;
   return (
     <div className="min-h-screen bg-white font-sans">
       <Helmet>

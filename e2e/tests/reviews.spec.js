@@ -32,13 +32,18 @@ test('explore: rating pill, filters, and reviews from the card; owner replies', 
   await expect(cards.last()).toContainText(`${tag} Shut`); // closed places sit below the open ones
   await expect(cards.filter({ hasText: `${tag} Shut` }).getByTestId('rating-pill')).toHaveText('New');
 
+  // Filters are a dropdown of tick boxes; sort is a dropdown list
+  await page.getByTestId('filter-button').click();
   await page.getByTestId('filter-rating4').click();
   await expect(cards).toHaveCount(1);
+  await expect(page.getByTestId('filter-button')).toContainText('1');
   await page.getByTestId('filter-rating4').click();
   await page.getByTestId('filter-open').click();
   await expect(cards).toHaveCount(2);
   await page.getByTestId('filter-open').click();
-  await page.getByTestId('sort-chip').click(); // Top rated
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByTestId('filter-menu')).toHaveCount(0);
+  await page.getByTestId('sort-select').selectOption('rating'); // Top rated
   await expect(cards.first()).toContainText(`${tag} Good`);
 
   // Rating pill → the café's public reviews

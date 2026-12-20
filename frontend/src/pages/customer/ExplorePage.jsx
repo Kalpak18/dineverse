@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX, BadgePercent, Clock, Motorbike, ArrowUpDown, X, ChevronLeft, ChevronRight,
+import { MapPin, Search, TriangleExclamationPoint as AlertTriangle, SearchX, BadgePercent, Clock, Motorbike, ArrowUpDown, X, ChevronLeft, ChevronRight, ChevronDown, SlidersHorizontal, Check, LocateFixed,
   Pizza, Coffee, Soup, CookingPot, Hamburger, Sandwich, CakeSlice, IceCreamCone, Salad, CupSoda } from 'lucide-react';
 import { VegMark } from '../../components/ui/Icon';
 import { fmtCurrency } from '../../utils/formatters';
@@ -24,6 +24,14 @@ const savedLoc = () => {
   const l = readJSON(localStorage, LOC_KEY);
   return l && Date.now() - l.at < LOC_FRESH_MS ? l : null;
 };
+// The last real fix from this phone, even if old: a far better stand-in than
+// a fixed city when the phone is slow to answer or location is off
+const LAST_LOC_MS = 30 * 24 * 60 * 60 * 1000;
+const lastLoc = () => {
+  const l = readJSON(localStorage, LOC_KEY);
+  return l && Date.now() - l.at < LAST_LOC_MS ? l : null;
+};
+const sameSpot = (a, b) => a && b && Math.abs(a.lat - b.lat) < 0.003 && Math.abs(a.lng - b.lng) < 0.003;
 
 function CardSkeleton() {
   return (
@@ -153,13 +161,67 @@ const SORTS = [
   { key: 'price',  label: 'Cost: low to high' },
 ];
 
-function Chip({ on, onClick, children, testid }) {
+// Sort: a plain dropdown (the phone's own picker on mobile)
+function SortSelect({ value, onChange }) {
   return (
-    <button type="button" onClick={onClick} data-testid={testid} aria-pressed={on}
-      className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap transition-colors ${
-        on ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300'}`}>
-      {children}
-    </button>
+    <label className="relative flex-shrink-0">
+      <span className="sr-only">Sort by</span>
+      <ArrowUpDown className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" aria-hidden="true" />
+      <select value={value} onChange={(e) => onChange(e.target.value)} data-testid="sort-select"
+        className="appearance-none bg-white border border-gray-200 rounded-full pl-8 pr-8 py-2 text-xs font-semibold text-gray-800 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+        {SORTS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+      </select>
+      <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" aria-hidden="true" />
+    </label>
+  );
+}
+
+// Filters: one button that drops down a list of tick boxes
+function FilterMenu({ filters, toggle, clear }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const n = filters.length;
+  return (
+    <div className="flex-shrink-0" ref={ref}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" data-testid="filter-button"
+        className={`flex items-center gap-1.5 pl-3 pr-2.5 py-2 rounded-full border text-xs font-semibold transition-colors ${
+          n ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-800 border-gray-200 hover:border-gray-300'}`}>
+        <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+        Filters{n > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-gray-900 text-[11px] leading-[18px] text-center">{n}</span>}
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div role="group" aria-label="Filters" data-testid="filter-menu"
+          className="absolute left-0 top-full mt-2 z-40 w-full sm:w-72 bg-white rounded-2xl border border-gray-100 shadow-xl p-2">
+          {FILTERS.map((f) => {
+            const on = filters.includes(f.key);
+            return (
+              <label key={f.key} data-testid={`filter-${f.key}`}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 cursor-pointer text-sm text-gray-800">
+                <input type="checkbox" checked={on} onChange={() => toggle(f.key)} className="sr-only peer" />
+                <span aria-hidden="true" className={`w-5 h-5 rounded-md border flex items-center justify-center flex-shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500/50 ${
+                  on ? 'bg-brand-500 border-brand-500 text-white' : 'border-gray-300 bg-white'}`}>
+                  {on && <Check className="w-3.5 h-3.5" />}
+                </span>
+                {f.label}
+              </label>
+            );
+          })}
+          <div className="flex items-center justify-between gap-2 border-t border-gray-100 mt-1 pt-2 px-1">
+            <button type="button" onClick={clear} disabled={!n} className="px-3 py-2 text-sm font-semibold text-gray-500 disabled:opacity-40">Clear</button>
+            <button type="button" onClick={() => setOpen(false)} className="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-semibold">Done</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -172,7 +234,9 @@ export default function ExplorePage() {
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false); // API failed — don't pretend there are no cafés
   const [locLoading, setLocLoading] = useState(!cached);
-  const [approxLoc, setApproxLoc] = useState(false); // location off/denied: showing cafés anyway
+  const [approxLoc, setApproxLoc] = useState(false); // no location at all: no distances
+  const [lastKnown, setLastKnown] = useState(false);  // showing the phone's last known spot
+  const [locDenied, setLocDenied] = useState(false);  // the phone said no to location
   const [committed, setCommitted] = useState(!!cached); // true after Enter/click — shows result pane
   const [userLat, setUserLat] = useState(null);
   const [userLng, setUserLng] = useState(null);
@@ -215,46 +279,58 @@ export default function ExplorePage() {
   }, []);
 
   // Location → nearby cafés. Back/refresh: the last list shows at once and a
-  // remembered location is reused, so it never starts from zero again. The
-  // phone's location is still asked for in the background (a cached fix is
-  // fine) and the list updates quietly if they moved.
-  useEffect(() => {
-    let done = false;
-    const onCoords = (lat, lng, { approx = false, quiet = false } = {}) => {
+  // remembered location (30 min) is reused. The phone is then asked twice: a
+  // quick fix (cached or network) and a precise GPS fix; whichever answers
+  // replaces what's on screen, however late it comes. Until then, or if
+  // location is off, the last real spot from this phone stands in; only a
+  // phone that never shared its location gets no distances at all.
+  const locate = useCallback(() => {
+    let alive = true;
+    let onScreen = null;          // { lat, lng, kind: 'real' | 'last' | 'none' }
+    const hadList = !!cached;
+    const show = (lat, lng, kind) => {
+      const quiet = hadList || !!onScreen;     // replace the list without a spinner
+      onScreen = { lat, lng, kind };
       setUserLat(lat);
       setUserLng(lng);
-      setApproxLoc(approx);
+      setApproxLoc(kind === 'none');
+      setLastKnown(kind === 'last');
       setLocLoading(false);
       setCommitted(true);
       fetchCafes('', lat, lng, true, quiet);
     };
-    const loc = savedLoc();
-    const hadList = !!cached;
-    if (loc) onCoords(loc.lat, loc.lng, { quiet: hadList });
+    const fresh = savedLoc();
+    if (fresh) show(fresh.lat, fresh.lng, 'real');
     else if (hadList) setCommitted(true);
 
-    const finish = (lat, lng, approx) => {
-      if (done) return;
-      done = true;
-      clearTimeout(safety);
-      if (!approx) writeJSON(localStorage, LOC_KEY, { lat, lng, at: Date.now() });
-      // Already showing this spot? Nothing to redo.
-      if (loc && !approx && Math.abs(loc.lat - lat) < 0.005 && Math.abs(loc.lng - lng) < 0.005) return;
-      if (loc && approx) return;                 // keep the remembered spot
-      onCoords(lat, lng, { approx, quiet: hadList || !!loc });
+    const real = (pos) => {
+      if (!alive) return;
+      const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      writeJSON(localStorage, LOC_KEY, { ...p, at: Date.now() });
+      if (onScreen?.kind === 'real' && sameSpot(onScreen, p)) return;   // already showing this spot
+      show(p.lat, p.lng, 'real');
     };
-    // The phone may never answer (location prompt ignored): show cafés anyway
-    const safety = setTimeout(() => finish(FALLBACK_LAT, FALLBACK_LNG, true), 8000);
-    if (!navigator.geolocation) finish(FALLBACK_LAT, FALLBACK_LNG, true);
+    const standIn = () => {
+      if (!alive || onScreen) return;
+      const last = lastLoc();
+      if (last) show(last.lat, last.lng, 'last');
+      else show(FALLBACK_LAT, FALLBACK_LNG, 'none');
+    };
+    // The phone may be slow to answer (prompt not tapped yet): show something
+    // after a few seconds, and still take its answer when it comes
+    const safety = setTimeout(standIn, 6000);
+    if (!navigator.geolocation) standIn();
     else {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => finish(pos.coords.latitude, pos.coords.longitude, false),
-        ()    => finish(FALLBACK_LAT, FALLBACK_LNG, true),
-        { timeout: 7000, maximumAge: 10 * 60 * 1000, enableHighAccuracy: false }
-      );
+      navigator.geolocation.getCurrentPosition(real, () => {}, { enableHighAccuracy: false, timeout: 6000, maximumAge: 5 * 60 * 1000 });
+      navigator.geolocation.getCurrentPosition(real, (err) => {
+        if (err?.code === 1) setLocDenied(true);
+        standIn();
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60 * 1000 });
     }
-    return () => { done = true; clearTimeout(safety); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { alive = false; clearTimeout(safety); };
+  }, [fetchCafes]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => locate(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Debounced suggestion fetch as user types
   useEffect(() => {
@@ -343,6 +419,13 @@ export default function ExplorePage() {
         return rb - ra || (parseInt(b.rating_count) || 0) - (parseInt(a.rating_count) || 0);
       }
       if (sort === 'price') return (a.cost_for_two || 1e9) - (b.cost_for_two || 1e9);
+      // No location from this phone: distance would be from a stand-in city,
+      // so "nearest" means best rated, then by name
+      if (approxLoc) {
+        const ra = parseInt(a.rating_count) > 0 ? Number(a.avg_rating) : -1;
+        const rb = parseInt(b.rating_count) > 0 ? Number(b.avg_rating) : -1;
+        return rb - ra || String(a.name).localeCompare(String(b.name));
+      }
       return (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9);
     })
     // Location off: distances would be measured from a stand-in spot, not
@@ -570,26 +653,31 @@ export default function ExplorePage() {
                     </div>
                   </section>
                 )}
-                <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1 mb-4" data-testid="explore-filters">
-                  <Chip on={sort !== 'near'} testid="sort-chip"
-                    onClick={() => setSort(SORTS[(SORTS.findIndex((o) => o.key === sort) + 1) % SORTS.length].key)}>
-                    <ArrowUpDown className="w-3.5 h-3.5" />{SORTS.find((o) => o.key === sort).label}
-                  </Chip>
-                  {FILTERS.map((f) => (
-                    <Chip key={f.key} on={filters.includes(f.key)} onClick={() => toggle(f.key)} testid={`filter-${f.key}`}>
-                      {f.label}{filters.includes(f.key) && <X className="w-3 h-3" />}
-                    </Chip>
-                  ))}
+                <div className="relative flex items-center gap-2 mb-4" data-testid="explore-filters">
+                  <SortSelect value={sort} onChange={setSort} />
+                  <FilterMenu filters={filters} toggle={toggle} clear={() => setFilters([])} />
+                  {filters.length > 0 && (
+                    <button type="button" onClick={() => setFilters([])} className="ml-auto text-xs font-semibold text-brand-600 px-2 py-2 whitespace-nowrap">Clear all</button>
+                  )}
                 </div>
                 <p className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-3">
                   {shown.length} {shown.length === 1 ? 'place' : 'places'}
                   {query.trim() ? <> for “{query.trim()}”</>
                     : approxLoc ? '' : parseFloat(shown[0]?.distance_km) <= 30 ? ' around you' : ' nearest to you'}
                 </p>
-                {approxLoc && !query.trim() && (
-                  <p className="text-xs text-gray-500 -mt-2 mb-3 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5" />Location is off, so these aren't sorted by distance. Turn it on for cafés nearest you.
-                  </p>
+                {(approxLoc || lastKnown) && !query.trim() && (
+                  <div className="text-xs text-gray-600 -mt-2 mb-3 flex items-start gap-2 bg-white border border-gray-100 rounded-xl px-3 py-2.5" data-testid="location-note">
+                    <MapPin className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-brand-600" aria-hidden="true" />
+                    <span className="flex-1">
+                      {lastKnown ? 'Showing cafés near your last location.'
+                        : locDenied ? "Location is blocked, so these aren't sorted by distance. Allow location for DineVerse in your phone's settings."
+                        : "Location is off, so these aren't sorted by distance."}
+                    </span>
+                    <button type="button" onClick={() => { setLocDenied(false); locate(); }}
+                      className="flex items-center gap-1 font-semibold text-brand-600 flex-shrink-0">
+                      <LocateFixed className="w-3.5 h-3.5" aria-hidden="true" />Use my location
+                    </button>
+                  </div>
                 )}
                 {shown.length === 0 ? (
                   <div className="text-center py-14">
