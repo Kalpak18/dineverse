@@ -315,10 +315,14 @@ exports.getNearbyOrders = asyncHandler(async (req, res) => {
   }
 
   const radius = Math.min(parseFloat(service_radius_km) || 10, 10);
+  // A job nobody took for a few minutes reaches riders a little further away
+  const cfg = await require('../services/dvDelivery').config();
+  const WIDEN_KM = 5;
+  const outer = radius + WIDEN_KM;
 
   // Haversine bounding box pre-filter then exact calc in WHERE
-  const latDelta = radius / 111.0;
-  const lngDelta = radius / (111.0 * Math.cos((parseFloat(base_lat) * Math.PI) / 180));
+  const latDelta = outer / 111.0;
+  const lngDelta = outer / (111.0 * Math.cos((parseFloat(base_lat) * Math.PI) / 180));
 
   const result = await db.query(
     `SELECT
@@ -327,6 +331,7 @@ exports.getNearbyOrders = asyncHandler(async (req, res) => {
        -- No customer name, phone or full address until the rider takes the
        -- job: the area and the trip length are enough to decide
        o.delivery_city, o.delivery_zipcode, o.delivery_fee, o.status AS order_status,
+       o.rider_pay, o.tip_amount, (o.rider_pay + COALESCE(o.tip_amount, 0)) AS you_earn,
        o.final_amount, o.payment_mode, o.payment_verified, o.created_at,
        CASE WHEN o.delivery_lat IS NOT NULL THEN ROUND(
          6371 * 2 * ASIN(SQRT(
@@ -355,6 +360,8 @@ exports.getNearbyOrders = asyncHandler(async (req, res) => {
        AND o.rider_id IS NULL
        -- only once the café has accepted the order
        AND o.status IN ('confirmed', 'preparing', 'ready')
+       -- only cafés that use DineVerse riders (own-rider cafés assign their own)
+       AND o.dv_delivery
        AND c.delivery_enabled = TRUE
        AND c.latitude  IS NOT NULL
        AND c.latitude::FLOAT  BETWEEN $3 AND $4
@@ -363,14 +370,14 @@ exports.getNearbyOrders = asyncHandler(async (req, res) => {
              POWER(SIN((RADIANS($1) - RADIANS(c.latitude::FLOAT)) / 2), 2) +
              COS(RADIANS($1)) * COS(RADIANS(c.latitude::FLOAT)) *
              POWER(SIN((RADIANS($2) - RADIANS(c.longitude::FLOAT)) / 2), 2)
-           )) <= $7
+           )) <= CASE WHEN COALESCE(o.advance_paid_at, o.created_at) < NOW() - make_interval(mins => $8::int) THEN $9::float ELSE $7::float END
      ORDER BY distance_km ASC, o.created_at ASC
      LIMIT 50`,
     [
       parseFloat(base_lat), parseFloat(base_lng),
       parseFloat(base_lat) - latDelta, parseFloat(base_lat) + latDelta,
       parseFloat(base_lng) - lngDelta, parseFloat(base_lng) + lngDelta,
-      radius,
+      radius, Math.round(cfg.search_mins), outer,
     ]
   );
 
@@ -393,15 +400,17 @@ exports.acceptNearbyOrder = asyncHandler(async (req, res) => {
 
   // Fetch order and validate it's still claimable
   const orderRes = await db.query(
-    `SELECT o.id, o.cafe_id, o.delivery_status, o.rider_id, o.delivery_lat, o.delivery_lng, o.status,
+    `SELECT o.id, o.cafe_id, o.delivery_status, o.rider_id, o.delivery_lat, o.delivery_lng, o.status, o.dv_delivery,
+            COALESCE(o.advance_paid_at, o.created_at) < NOW() - make_interval(mins => $2::int) AS widened,
             c.latitude AS cafe_lat, c.longitude AS cafe_lng,
             c.delivery_enabled
      FROM orders o
      JOIN cafes c ON c.id = o.cafe_id
      WHERE o.id = $1 AND o.order_type = 'delivery'`,
-    [id]
+    [id, Math.round((await require('../services/dvDelivery').config()).search_mins)]
   );
   if (!orderRes.rows.length)          return fail(res, 'Order not found', 404);
+  if (!orderRes.rows[0].dv_delivery)  return fail(res, 'This café uses its own riders', 403);
   const order = orderRes.rows[0];
   if (!order.delivery_enabled)        return fail(res, 'Café delivery is not enabled', 403);
   if (order.rider_id)                 return fail(res, 'Order already claimed by another rider', 409);
@@ -414,7 +423,7 @@ exports.acceptNearbyOrder = asyncHandler(async (req, res) => {
       parseFloat(rider.base_lat), parseFloat(rider.base_lng),
       parseFloat(order.cafe_lat), parseFloat(order.cafe_lng)
     );
-    const radius = Math.min(parseFloat(rider.service_radius_km) || 10, 10);
+    const radius = Math.min(parseFloat(rider.service_radius_km) || 10, 10) + (order.widened ? 5 : 0);
     if (dist > radius) {
       return fail(res, `This order is ${dist.toFixed(1)} km away — outside your ${radius} km radius.`, 403);
     }

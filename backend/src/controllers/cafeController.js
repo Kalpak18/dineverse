@@ -15,6 +15,11 @@ const withPaymentMode = async (cafe) => ({
     const s = await growth.settings();
     return growth.publicView(s, await growth.offersOn(db, s));
   })(),
+  // DineVerse riders deliver for this café: DineVerse's price list
+  dv_delivery: cafe.delivery_mode === 'dineverse' ? await (async () => {
+    const d = await require('../services/dvDelivery').config();
+    return { base_fee: d.base_fee, base_km: d.base_km, per_km: d.per_km, max_km: d.max_km, handling: d.handling, platform: d.platform, first_free: d.first_free };
+  })() : null,
 });
 
 // Public: get café by slug (for customer-facing pages)
@@ -46,6 +51,7 @@ exports.getCafeBySlug = asyncHandler(async (req, res) => {
             COALESCE(c.delivery_enabled, false)       AS delivery_enabled,
             c.delivery_fee_base, c.delivery_fee_per_km, c.delivery_min_order,
             c.delivery_est_mins, c.delivery_radius_km,
+            COALESCE(c.delivery_mode, 'self')         AS delivery_mode,
             ROUND(AVG(r.rating)::numeric, 1)          AS avg_rating,
             COUNT(r.id)::int                          AS rating_count
      FROM cafes c

@@ -34,6 +34,7 @@ router.get('/cafes',           requireAdmin, getCafes);
 const adminRiders = require('../controllers/adminRidersController');
 router.get  ('/riders',            requireAdmin, adminRiders.listRiders);
 router.patch('/riders/:id/review', requireAdmin, adminRiders.reviewRider);
+router.post ('/riders/:id/paid',   requireAdmin, adminRiders.markRiderPaid);
 
 router.patch('/cafes/:id',     requireAdmin, updateCafe);
 router.get('/cafes/:id/stats',  requireAdmin, getCafeStats);

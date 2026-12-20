@@ -30,8 +30,9 @@ export function isInclusiveTax(order) {
  *   - 'add' / 'subtract' → contributes to total
  *   - 'info' → informational (e.g. "GST included") doesn't contribute
  */
-// Old orders: "Platform charge (2%)". App orders now: a flat "App fee".
-export const feeLabel = (rate) => (parseFloat(rate) > 0 ? `Platform charge (${parseFloat(rate)}%)` : 'App fee');
+// Old orders: "Platform charge (2%)". App orders now: a flat "App fee";
+// DineVerse deliveries: a flat "Platform fee".
+export const feeLabel = (rate, dv = false) => (parseFloat(rate) > 0 ? `Platform charge (${parseFloat(rate)}%)` : dv ? 'Platform fee' : 'App fee');
 
 export function buildBillRows(order) {
   if (!order) return [];
@@ -77,7 +78,11 @@ export function buildBillRows(order) {
   if (credits > 0)    rows.push({ label: 'DineVerse credits',        amount: credits,     kind: 'subtract' });
   if (tip > 0)      rows.push({ label: 'Tip',                       amount: tip,         kind: 'add' });
   if (delivery > 0) rows.push({ label: 'Delivery fee',              amount: delivery,    kind: 'add' });
-  if (platformFee > 0) rows.push({ label: feeLabel(platformRate), amount: platformFee, kind: 'add' });
+  const waived   = parseFloat(order.dv_fee_waived || 0);
+  const handling = parseFloat(order.handling_fee || 0);
+  if (waived > 0)   rows.push({ label: 'First DineVerse delivery free', amount: waived, kind: 'subtract' });
+  if (handling > 0) rows.push({ label: 'Handling charge',           amount: handling,    kind: 'add' });
+  if (platformFee > 0) rows.push({ label: feeLabel(platformRate, order.dv_delivery), amount: platformFee, kind: 'add' });
 
   rows.push({ label: 'Total', amount: finalAmt, kind: 'total' });
   return rows;

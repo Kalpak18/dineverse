@@ -1,5 +1,6 @@
 // One balance between DineVerse and a café, the same on both screens.
-//   + café owes DineVerse: app fees it collected at the counter, platform charge
+//   + café owes DineVerse: app fees it collected at the counter, platform charge,
+//     and DineVerse riders' pay it collected on DineVerse deliveries
 //   − DineVerse owes the café: DineVerse rewards on its bills (counter or online)
 // "Clear balance" settles everything up to now; a new count starts at zero and
 // the settlement is kept as history.
@@ -15,6 +16,7 @@ async function balances(q, cafeIds = null) {
   const { rows } = await q.query(
     `SELECT c.id, c.name, c.email, c.upi_id,
             COALESCE(SUM(o.commission_amount) FILTER (WHERE o.commission_status = 'cash_due'), 0)::float AS fees_held,
+            COALESCE(SUM(o.dv_due) FILTER (WHERE o.commission_status = 'cash_due'), 0)::float AS delivery_held,
             COALESCE(SUM(o.platform_discount_amount) FILTER (WHERE o.commission_status = 'cash_due'), 0)::float AS rewards_counter,
             COALESCE(SUM(o.platform_discount_amount) FILTER (WHERE o.commission_status = 'auto_deducted'
                                                              AND o.commission_collected_at IS NULL), 0)::float AS rewards_online,
@@ -35,10 +37,11 @@ async function balances(q, cafeIds = null) {
     [ids]
   );
   return rows.map((r) => {
-    const net = r2(r.fees_held - r.rewards_counter - r.rewards_online + r.charges);
+    const net = r2(r.fees_held + r.delivery_held - r.rewards_counter - r.rewards_online + r.charges);
     return {
       cafe_id: r.id, name: r.name, email: r.email, upi_id: r.upi_id,
-      fees_held: r2(r.fees_held), rewards: r2(r.rewards_counter + r.rewards_online), charges: r2(r.charges),
+      fees_held: r2(r.fees_held), delivery_held: r2(r.delivery_held),
+      rewards: r2(r.rewards_counter + r.rewards_online), charges: r2(r.charges),
       orders: r.orders,
       net,                                    // + café pays DineVerse, − DineVerse pays the café
       cafe_owes: Math.max(0, net), dineverse_owes: Math.max(0, -net),
@@ -72,6 +75,7 @@ async function settle(client, cafeId, { method = 'upi', reference = null, notes 
   const from = orders.length ? orders.reduce((m, o) => (o.created_at < m ? o.created_at : m), orders[0].created_at) : new Date();
   const detail = [
     b.fees_held > 0 && `App fees ₹${b.fees_held.toFixed(2)}`,
+    b.delivery_held > 0 && `DineVerse delivery ₹${b.delivery_held.toFixed(2)}`,
     b.charges > 0 && `Platform charge ₹${b.charges.toFixed(2)}`,
     b.rewards > 0 && `Rewards credited −₹${b.rewards.toFixed(2)}`,
   ].filter(Boolean).join(' · ');

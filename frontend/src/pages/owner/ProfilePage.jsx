@@ -10,8 +10,8 @@ import { getApiError } from '../../utils/apiError';
 import ImageUpload from '../../components/ImageUpload';
 import MapPicker from '../../components/MapPicker';
 import toast from 'react-hot-toast';
-import { updateReviewLink } from '../../services/api';
-import { AlertTriangle, Bell, Motorbike, Check, KeyRound, Lock, Mail, Package, Phone, Shuffle, Smartphone, Volume2, X } from 'lucide-react';
+import { updateReviewLink, getDeliveryMode, setDeliveryMode } from '../../services/api';
+import { AlertTriangle, Bell, Motorbike, Check, KeyRound, Lock, Mail, Package, Phone, Shuffle, Smartphone, Volume2, X, Store, BadgeCheck } from 'lucide-react';
 import { appUrl } from '../../utils/appOrigins';
 
 const toSlug = (str) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
@@ -765,45 +765,10 @@ export default function ProfilePage() {
           <div className="card space-y-4">
             <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Delivery Settings</h2>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-800">Accept delivery orders</p>
-                <p className="text-xs text-gray-400 mt-0.5">Customers can choose Delivery at checkout</p>
-              </div>
-              <button type="button" role="switch" aria-checked={!!form.delivery_enabled} aria-label="Accept delivery orders"
-                onClick={() => setForm((f) => ({ ...f, delivery_enabled: !f.delivery_enabled }))}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${form.delivery_enabled ? 'bg-brand-500' : 'bg-gray-200'}`}>
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${form.delivery_enabled ? 'translate-x-6' : 'translate-x-1'}`} />
-              </button>
-            </div>
+            <DeliveryWho form={form} setForm={setForm} updateCafe={updateCafe} />
 
             {form.delivery_enabled && (
               <div className="space-y-4 border-t border-gray-100 pt-4">
-                {/* Delivery mode */}
-                <div>
-                  <label className="label">Who handles delivery?</label>
-                  <div className="grid grid-cols-1 gap-2">
-                    {[
-                      { value: 'self',        icon: Motorbike, title: 'My own riders',         desc: 'You assign your own delivery staff to each order' },
-                      { value: 'third_party', icon: Package, title: 'Third-party courier',    desc: 'Dispatch to Dunzo, Porter, Shadowfax, Wefast, etc.' },
-                      { value: 'both',        icon: Shuffle, title: 'Both',                   desc: 'Use your own riders or dispatch to a courier — your choice per order' },
-                    ].map(({ value, icon: Icon, title, desc }) => (
-                      <label key={value}
-                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          form.delivery_mode === value ? 'border-brand-500 bg-brand-50' : 'border-gray-200 hover:border-gray-300'
-                        }`}>
-                        <input type="radio" name="delivery_mode" value={value} checked={form.delivery_mode === value}
-                          onChange={() => setForm((f) => ({ ...f, delivery_mode: value }))} className="mt-0.5" />
-                        <span className="w-8 h-8 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center flex-shrink-0"><Icon className="w-4 h-4" /></span>
-                        <div>
-                          <p className="text-sm font-medium text-gray-800">{title}</p>
-                          <p className="text-xs text-gray-400">{desc}</p>
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="label">Radius (km)</label>
@@ -815,6 +780,7 @@ export default function ProfilePage() {
                     <input type="number" min="5" step="5" className="input" value={form.delivery_est_mins}
                       onChange={(e) => setForm((f) => ({ ...f, delivery_est_mins: parseInt(e.target.value) || 30 }))} />
                   </div>
+                  {form.delivery_mode !== 'dineverse' && <>
                   <div>
                     <label className="label">Base Fee (₹)</label>
                     <input type="number" min="0" step="1" className="input" value={form.delivery_fee_base}
@@ -825,6 +791,7 @@ export default function ProfilePage() {
                     <input type="number" min="0" step="0.5" className="input" value={form.delivery_fee_per_km}
                       onChange={(e) => setForm((f) => ({ ...f, delivery_fee_per_km: parseFloat(e.target.value) || 0 }))} />
                   </div>
+                  </>}
                 </div>
                 <div>
                   <label className="label">Min. Order for Delivery (₹)</label>
@@ -840,7 +807,7 @@ export default function ProfilePage() {
 
             {/* ── Readiness warning ── */}
             {form.delivery_enabled && (() => {
-              const needsRiders    = ['self', 'both'].includes(form.delivery_mode) && riders.filter(r => r.is_active).length === 0;
+              const needsRiders    = form.delivery_mode === 'self' && riders.filter(r => r.is_active).length === 0;
               const needsPlatforms = ['third_party', 'both'].includes(form.delivery_mode) && platforms.filter(p => p.is_active && p.has_api_key).length === 0;
               const selfOnly       = form.delivery_mode === 'self'        && needsRiders;
               const thirdOnly      = form.delivery_mode === 'third_party' && needsPlatforms;
@@ -867,7 +834,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Rider pool — shown for self / both modes */}
-          {form.delivery_enabled && ['self', 'both'].includes(form.delivery_mode) && (
+          {form.delivery_enabled && form.delivery_mode !== 'dineverse' && (
             <div className="card space-y-3">
               <div>
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Your Riders</h2>
@@ -1330,6 +1297,68 @@ function ReviewLinkField({ cafe, updateCafe }) {
         className="btn-secondary w-full min-h-[44px]">
         {saving ? 'Saving…' : 'Save review link'}
       </button>
+    </div>
+  );
+}
+
+// Who delivers: the café's own riders or DineVerse riders. Two switches;
+// turning one on turns the other off, so both can never be on.
+function DeliveryWho({ form, setForm, updateCafe }) {
+  const [info, setInfo] = useState(null);
+  const [busy, setBusy] = useState(null);
+  useEffect(() => { getDeliveryMode().then(({ data }) => setInfo(data)).catch(() => {}); }, []);
+  const on = (mode) => !!form.delivery_enabled && (form.delivery_mode || 'self') === mode;
+  const flip = async (mode) => {
+    const enable = !on(mode);
+    setBusy(mode);
+    try {
+      const { data } = await setDeliveryMode(enable ? { delivery_enabled: true, delivery_mode: mode } : { delivery_enabled: false });
+      const message = data.message;
+      setInfo(data);
+      setForm((f) => ({ ...f, delivery_enabled: data.delivery_enabled, delivery_mode: data.delivery_mode }));
+      updateCafe?.({ delivery_enabled: data.delivery_enabled, delivery_mode: data.delivery_mode });
+      toast.success(message || 'Saved');
+    } catch (err) { toast.error(getApiError(err)); }
+    finally { setBusy(null); }
+  };
+  const dv = info?.dineverse;
+  const r = dv?.rates;
+  const Row = ({ mode, Icon, title, desc, children }) => (
+    <div className={`rounded-xl border p-3 ${on(mode) ? 'border-brand-500 bg-brand-50' : 'border-gray-200'}`} data-testid={`delivery-${mode}`}>
+      <div className="flex items-start gap-3">
+        <span className="w-9 h-9 rounded-lg bg-white border border-gray-100 text-gray-700 flex items-center justify-center flex-shrink-0"><Icon className="w-4 h-4" /></span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-gray-800">{title}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{desc}</p>
+        </div>
+        <button type="button" role="switch" aria-checked={on(mode)} aria-label={title} disabled={!!busy}
+          onClick={() => flip(mode)}
+          className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${on(mode) ? 'bg-brand-500' : 'bg-gray-200'}`}>
+          <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${on(mode) ? 'translate-x-6' : 'translate-x-1'}`} />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium text-gray-800">Who delivers your orders?</p>
+      <p className="text-xs text-gray-500 -mt-1">Pick one. Both off means no delivery.</p>
+      <Row mode="self" Icon={Store} title="My own riders" desc="Your staff deliver. You set the delivery fee and keep it." />
+      <Row mode="dineverse" Icon={BadgeCheck} title="DineVerse riders"
+        desc="DineVerse finds a nearby rider for every order. No riders to hire; customers pay DineVerse's low delivery price.">
+        {r && (
+          <div className="mt-3 pl-12 text-xs text-gray-600 space-y-1">
+            <p>Customer pays: delivery ₹{r.base_fee} up to {r.base_km} km, then ₹{r.per_km}/km · handling ₹{r.handling} · platform ₹{r.platform}. Up to {dv.radius_km} km from you.</p>
+            <p>Customers pay your UPI before cooking starts. The rider's part (delivery + handling + tip) is added to your DineVerse balance; you keep the food money.</p>
+            <p className={dv.riders_nearby ? 'text-green-700 font-semibold' : 'text-amber-700 font-semibold'} data-testid="dv-riders-nearby">
+              {dv.riders_nearby ? `${dv.riders_nearby} DineVerse ${dv.riders_nearby === 1 ? 'rider' : 'riders'} near you` : 'No DineVerse riders near you yet'}
+            </p>
+            {!dv.has_upi && <p className="text-amber-700">Add your UPI ID in Tax &amp; Billing first.</p>}
+            {!dv.has_location && <p className="text-amber-700">Set your café location on the map first.</p>}
+          </div>
+        )}
+      </Row>
     </div>
   );
 }

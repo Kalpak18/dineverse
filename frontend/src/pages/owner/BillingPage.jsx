@@ -281,7 +281,7 @@ export default function BillingPage() {
                 {platformCredit > 0 && <span className="ml-2 text-sm font-normal text-purple-600">(after ₹{fmt(platformCredit)} rewards credited)</span>}
               </p>
               <p className="text-sm text-orange-700 mt-0.5">
-                App fees customers paid at your counter{data.platform_charge?.due > 0 ? ` plus your platform charge (₹${fmt(data.platform_charge.due)})` : ''}, minus DineVerse rewards credited to you.
+                App fees customers paid at your counter{data.balance?.delivery_held > 0 ? `, DineVerse riders' pay you collected on DineVerse deliveries (₹${fmt(data.balance.delivery_held)})` : ''}{data.platform_charge?.due > 0 ? ` plus your platform charge (₹${fmt(data.platform_charge.due)})` : ''}, minus DineVerse rewards credited to you.
                 {owedEarlier > 0 && <> Includes ₹{fmt(owedEarlier)} from earlier months, before the current fees.</>}
               </p>
               {isSmall && (

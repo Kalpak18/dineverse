@@ -12,6 +12,10 @@ const ordersAuth = [authenticate, checkSubscription, requireRole('manager', 'cas
 // ─── Public: inbound webhook from delivery partner ────────────
 router.post('/webhook', webhook.verifyWebhookSignature, webhook.receiveWebhook);
 
+// ─── Who delivers: own riders or DineVerse riders ─────────────
+router.get('/mode', ...auth, riders.getDeliveryMode);
+router.put('/mode', ...auth, riders.setDeliveryMode);
+
 // ─── Rider pool ───────────────────────────────────────────────
 router.get('/riders',          ...ordersAuth, riders.getRiders);
 router.post('/riders',         ...auth, riders.createRider);

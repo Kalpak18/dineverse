@@ -9,7 +9,7 @@ let srv, cafe, owner, dish;
 before(async () => {
   srv = await startServer();
   cafe = await createCafe(srv.db);
-  await srv.db.query(`UPDATE cafes SET delivery_enabled = true, latitude = 18.52, longitude = 73.85 WHERE id = $1`, [cafe.id]);
+  await srv.db.query(`UPDATE cafes SET delivery_enabled = true, delivery_mode = 'dineverse', latitude = 18.52, longitude = 73.85 WHERE id = $1`, [cafe.id]);
   owner = (await login(srv.base, cafe.email)).token;
   dish = await createMenuItem(srv.db, cafe.id, 'Biryani', 200);
 });
@@ -18,8 +18,10 @@ after(async () => { await srv.stop(); });
 const deliveryOrder = async () => {
   const { rows: [o] } = await srv.db.query(
     `INSERT INTO orders (cafe_id, customer_name, customer_phone, order_type, total_amount, final_amount, delivery_fee, tip_amount,
-                         delivery_address, delivery_city, delivery_lat, delivery_lng, delivery_status, status, customer_token)
-     VALUES ($1, 'Meera', '9800000001', 'delivery', 230, 230, 30, 10, '12 MG Road', 'Pune', 18.53, 73.86, 'pending', 'pending', 'tok')
+                         delivery_address, delivery_city, delivery_lat, delivery_lng, delivery_status, status, customer_token,
+                         dv_delivery, handling_fee, rider_pay, dv_due)
+     VALUES ($1, 'Meera', '9800000001', 'delivery', 230, 230, 30, 10, '12 MG Road', 'Pune', 18.53, 73.86, 'pending', 'pending', 'tok',
+             true, 3, 33, 43)
      RETURNING id, delivery_code`, [cafe.id]);
   return o;
 };
@@ -84,14 +86,31 @@ test('a new rider signs up with an ID, waits for approval, then works a delivery
   const { rows: [paid] } = await srv.db.query('SELECT status, payment_mode, delivery_status FROM orders WHERE id = $1', [o.id]);
   assert.deepEqual(paid, { status: 'paid', payment_mode: 'upi', delivery_status: 'delivered' });
 
-  // Earnings: delivery fee + tip
+  // Earnings: delivery fee + handling (rider_pay) + tip, owed by DineVerse
   const e = await R('GET', '/rider/earnings');
-  assert.equal(Number(e.body.summary.total_earnings), 40);
+  assert.equal(Number(e.body.summary.total_earnings), 43);
   assert.equal(Number(e.body.summary.today_count), 1);
   assert.equal(e.body.ledger[0].order_id, o.id);
   const p = await R('GET', '/rider/profile');
   assert.equal(p.body.rider.total_deliveries, 1);
-  assert.equal(Number(p.body.rider.today_earnings), 40);
+  assert.equal(Number(p.body.rider.today_earnings), 43);
+
+  // Admin sees what DineVerse owes the rider and marks it paid
+  let adm = await api(srv.base, 'GET', '/admin/riders?status=active', { token: adminToken() });
+  assert.equal(adm.body.riders.find((r) => r.id === mine.id).owed, 43);
+  assert.equal((await api(srv.base, 'POST', `/admin/riders/${mine.id}/paid`, { token: adminToken(), body: { reference: 'UTR1' } })).status, 200);
+  adm = await api(srv.base, 'GET', '/admin/riders?status=active', { token: adminToken() });
+  assert.equal(adm.body.riders.find((r) => r.id === mine.id).owed, 0);
+  assert.equal((await api(srv.base, 'POST', `/admin/riders/${mine.id}/paid`, { token: adminToken() })).status, 409);
+
+  // A café that uses its own riders: its orders never go to DineVerse riders
+  await srv.db.query(`UPDATE cafes SET delivery_mode = 'self' WHERE id = $1`, [cafe.id]);
+  const own = await deliveryOrder();
+  await srv.db.query(`UPDATE orders SET status = 'confirmed', dv_delivery = false WHERE id = $1`, [own.id]);
+  near = await R('GET', '/rider/nearby-orders');
+  assert.ok(!near.body.orders.some((x) => x.id === own.id));
+  assert.equal((await R('POST', `/rider/nearby-orders/${own.id}/accept`)).status, 403);
+  await srv.db.query(`UPDATE cafes SET delivery_mode = 'dineverse' WHERE id = $1`, [cafe.id]);
 
   // Paused: offline at once, no more orders
   await api(srv.base, 'PATCH', `/admin/riders/${mine.id}/review`, { token: adminToken(), body: { status: 'suspended' } });

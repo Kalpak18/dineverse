@@ -485,7 +485,9 @@ exports.updateSetting = asyncHandler(async (req, res) => {
   }
 
   // Store value as JSONB; PostgreSQL handles JSON encoding
-  const valueToStore = typeof value === 'object' ? value : JSON.parse(value);
+  let valueToStore = typeof value === 'object' ? value : JSON.parse(value);
+  // DineVerse delivery rates: keep them sane (no negative fees, sensible limits)
+  if (key === 'dv_delivery') valueToStore = require('../services/dvDelivery').normalise(valueToStore);
 
   const result = await db.query(
     `INSERT INTO platform_settings (key, value, description, is_public, updated_by, updated_at)
@@ -735,7 +737,7 @@ exports.getCommissionReport = asyncHandler(async (req, res) => {
     const b = bal.get(r.id);
     if (!b) continue;
     r.net_balance = b.net; r.cash_commission_owed = b.cafe_owes; r.pending_claim = b.pending_claim;
-    r.rewards_credit = b.rewards; r.fees_held = b.fees_held;
+    r.rewards_credit = b.rewards; r.fees_held = b.fees_held; r.delivery_held = b.delivery_held;
     if (b.pending_claim?.proof_key) r.pending_claim.proof_url = await require('../services/paymentProofs').viewUrl(b.pending_claim.proof_key);
   }
   const totals = rows.rows.reduce((acc, r) => ({

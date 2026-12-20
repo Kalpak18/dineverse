@@ -89,12 +89,26 @@ export default function RiderJobsPage() {
     } finally { setLoadingJobs(false); }
   }, []);
 
-  const loadNearby = useCallback(async () => {
-    setLoadingNearby(true);
+  const knownNearby = useRef(null);
+  const loadNearby = useCallback(async (quiet = false) => {
+    if (!quiet) setLoadingNearby(true);
     try {
       const { data } = await riderGetNearbyOrders();
-      setNearby(data.orders || []);
+      const list = data.orders || [];
+      // A new DineVerse job near you: ring, so a rider waiting nearby grabs it
+      if (knownNearby.current) {
+        const fresh = list.filter((j) => !knownNearby.current.has(j.id));
+        if (fresh.length) {
+          playNotificationSound();
+          navigator.vibrate?.([400, 150, 400, 150, 400]);
+          const pay = Number(fresh[0].you_earn) || 0;
+          toast(`New job nearby${pay > 0 ? ` · earn ${fmtCurrency(pay, 'INR')}` : ''}`, { id: 'rider-new-nearby', duration: 6000 });
+        }
+      }
+      knownNearby.current = new Set(list.map((j) => j.id));
+      setNearby(list);
     } catch (err) {
+      if (quiet) return;
       const msg = getApiError(err);
       if (msg.includes('base location')) {
         toast('Set your base location in profile to see nearby orders');
@@ -129,6 +143,15 @@ export default function RiderJobsPage() {
   useEffect(() => {
     if (tab === 'nearby' && rider) loadNearby();
   }, [tab, rider, loadNearby]);
+
+  // DineVerse riders who are online: look for new jobs every 10 s on any tab
+  const findsJobs = !!(profile?.is_self_registered && profile?.is_online);
+  useEffect(() => {
+    if (!rider || !findsJobs) return undefined;
+    loadNearby(true);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') loadNearby(true); }, 10_000);
+    return () => clearInterval(t);
+  }, [rider, findsJobs, loadNearby]);
 
   // GPS
   const stopGps = useCallback(() => {
@@ -541,9 +564,9 @@ export default function RiderJobsPage() {
                       <div className="flex items-center gap-1 text-xs text-gray-500">
                         <Wallet className="w-3.5 h-3.5" /><span>{fmt(order.final_amount)}</span>
                       </div>
-                      {order.delivery_fee > 0 && (
-                        <div className="flex items-center gap-1 text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
-                          <Motorbike className="w-3.5 h-3.5" /><span>+{fmt(order.delivery_fee)}</span>
+                      {(Number(order.you_earn) || Number(order.delivery_fee)) > 0 && (
+                        <div className="flex items-center gap-1 text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full" data-testid="job-earn">
+                          <Motorbike className="w-3.5 h-3.5" /><span>You earn {fmt(Number(order.you_earn) || order.delivery_fee)}</span>
                         </div>
                       )}
                       {!order.payment_verified && order.payment_mode !== 'online' && (

@@ -52,7 +52,7 @@ function ClearBalance({ cafe, history, onClose, onDone }) {
           <div className="text-center">
             <p className={`text-3xl font-black ${weOwe ? 'text-purple-300' : 'text-orange-300'}`}>₹{fmt(amount)}</p>
             <p className="text-xs text-gray-400 mt-1">
-              App fees ₹{fmt(cafe.fees_held)}{cafe.platform_charge_due > 0 ? ` + charge ₹${fmt(cafe.platform_charge_due)}` : ''} − rewards ₹{fmt(cafe.rewards_credit)}
+              App fees ₹{fmt(cafe.fees_held)}{cafe.delivery_held > 0 ? ` + riders ₹${fmt(cafe.delivery_held)}` : ''}{cafe.platform_charge_due > 0 ? ` + charge ₹${fmt(cafe.platform_charge_due)}` : ''} − rewards ₹{fmt(cafe.rewards_credit)}
             </p>
           </div>
 

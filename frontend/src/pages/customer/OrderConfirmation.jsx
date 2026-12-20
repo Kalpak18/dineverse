@@ -866,9 +866,21 @@ export default function OrderConfirmation() {
                     <span>{c(order.delivery_fee)}</span>
                   </div>
                 )}
+                {parseFloat(order.dv_fee_waived || 0) > 0 && (
+                  <div className="flex justify-between text-gray-500 text-xs text-green-700">
+                    <span>First DineVerse delivery free</span>
+                    <span>−{c(order.dv_fee_waived)}</span>
+                  </div>
+                )}
+                {parseFloat(order.handling_fee || 0) > 0 && (
+                  <div className="flex justify-between text-gray-500 text-xs">
+                    <span>Handling charge</span>
+                    <span>{c(order.handling_fee)}</span>
+                  </div>
+                )}
                 {parseFloat(order.platform_fee || 0) > 0 && (
                   <div className="flex justify-between text-gray-500 text-xs">
-                    <span>{feeLabel(order.platform_fee_rate)}</span>
+                    <span>{feeLabel(order.platform_fee_rate, order.dv_delivery)}</span>
                     <span>{c(order.platform_fee)}</span>
                   </div>
                 )}
@@ -1249,9 +1261,21 @@ export default function OrderConfirmation() {
                     <span>{c(receiptOrder.tip_amount)}</span>
                   </div>
                 )}
+                {parseFloat(receiptOrder.dv_fee_waived || 0) > 0 && (
+                  <div className="flex justify-between text-gray-500 text-green-700">
+                    <span>First DineVerse delivery free</span>
+                    <span>−{c(receiptOrder.dv_fee_waived)}</span>
+                  </div>
+                )}
+                {parseFloat(receiptOrder.handling_fee || 0) > 0 && (
+                  <div className="flex justify-between text-gray-500">
+                    <span>Handling charge</span>
+                    <span>{c(receiptOrder.handling_fee)}</span>
+                  </div>
+                )}
                 {parseFloat(receiptOrder.platform_fee || 0) > 0 && (
                   <div className="flex justify-between text-gray-500">
-                    <span>{feeLabel(receiptOrder.platform_fee_rate)}</span>
+                    <span>{feeLabel(receiptOrder.platform_fee_rate, receiptOrder.dv_delivery)}</span>
                     <span>{c(receiptOrder.platform_fee)}</span>
                   </div>
                 )}
@@ -1352,9 +1376,21 @@ export default function OrderConfirmation() {
                         <span>{c(order.delivery_fee)}</span>
                       </div>
                     )}
+                    {parseFloat(order.dv_fee_waived || 0) > 0 && (
+                      <div className="flex justify-between text-gray-500 text-xs text-green-700">
+                        <span>First DineVerse delivery free</span>
+                        <span>−{c(order.dv_fee_waived)}</span>
+                      </div>
+                    )}
+                    {parseFloat(order.handling_fee || 0) > 0 && (
+                      <div className="flex justify-between text-gray-500 text-xs">
+                        <span>Handling charge</span>
+                        <span>{c(order.handling_fee)}</span>
+                      </div>
+                    )}
                     {parseFloat(order.platform_fee || 0) > 0 && (
                       <div className="flex justify-between text-gray-500 text-xs">
-                        <span>{feeLabel(order.platform_fee_rate)}</span>
+                        <span>{feeLabel(order.platform_fee_rate, order.dv_delivery)}</span>
                         <span>{c(order.platform_fee)}</span>
                       </div>
                     )}

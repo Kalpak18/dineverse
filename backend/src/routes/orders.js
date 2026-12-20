@@ -32,7 +32,7 @@ router.get('/cafe/:slug/table-bill/:tableNumber', getTableBill);
 
 // Public: customer places order
 router.post('/cafe/:slug/orders', orderLimiter, optionalCustomer, validateOrder, createOrder);
-router.post('/cafe/:slug/delivery-quote', publicLimiter, getDeliveryQuote);
+router.post('/cafe/:slug/delivery-quote', publicLimiter, optionalCustomer, getDeliveryQuote);
 router.post('/cafe/:slug/move-table', publicLimiter, customerMoveTable);
 router.post('/cafe/:slug/orders/:id/service-request', publicLimiter, svc.createServiceRequest);
 router.post('/cafe/:slug/orders/:id/paid-claim', publicLimiter, svc.createPaidClaim);

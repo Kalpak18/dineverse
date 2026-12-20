@@ -434,6 +434,10 @@ server.listen(PORT, () => {
         const { expireUnpaidAdvances } = require('./controllers/orderController');
         setInterval(() => expireUnpaidAdvances(io).catch((e) => logger.warn('advance expiry failed: %s', e.message)),
           parseInt(process.env.ADVANCE_SWEEP_MS, 10) || 2 * 60 * 1000).unref();
+        // DineVerse deliveries no rider has taken yet: alert the café
+        const { alertUntaken } = require('./services/dvDelivery');
+        setInterval(() => alertUntaken(io).catch((e) => logger.warn('dv rider alert failed: %s', e.message)),
+          parseInt(process.env.DV_SWEEP_MS, 10) || 60 * 1000).unref();
       }
     })
     .catch((err) => {

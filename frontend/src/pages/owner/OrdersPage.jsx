@@ -104,6 +104,7 @@ function newBill(o) {
     customer_name: o.customer_name,
     orders: [],
     total: 0, subtotal: 0, taxAmount: 0, discountAmount: 0, tipAmount: 0, deliveryFee: 0,
+    handlingFee: 0, feeWaived: 0, dv: !!o.dv_delivery,
     platformFee: 0, platformFeeRate: parseFloat(o.platform_fee_rate) || 0,
     taxRate: parseFloat(o.tax_rate) || 0,
     itemMap: {},
@@ -119,6 +120,8 @@ function addOrderToBill(bill, o) {
   bill.tipAmount      += parseFloat(o.tip_amount)      || 0;
   bill.deliveryFee    += parseFloat(o.delivery_fee)    || 0;
   bill.platformFee    += parseFloat(o.platform_fee)    || 0;
+  bill.handlingFee    += parseFloat(o.handling_fee)    || 0;
+  bill.feeWaived      += parseFloat(o.dv_fee_waived)   || 0;
   bill.total          += parseFloat(o.final_amount || o.total_amount) || 0;
   o.items?.forEach((item) => {
     if (item.item_status === 'cancelled') return; // not charged
@@ -907,7 +910,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
   const [dropCode, setDropCode]       = useState('');
 
   useEffect(() => {
-    if (['self', 'both'].includes(cafeDeliveryMode)) {
+    if (['self', 'both', 'dineverse'].includes(cafeDeliveryMode)) {
       sharedFetch('riders', () => getRiders().then(r => r.data.riders.filter(x => x.is_active))).then(setRiders).catch(() => {});
     }
     if (['third_party', 'both'].includes(cafeDeliveryMode)) {
@@ -920,6 +923,18 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
   // A failed delivery can go to another rider (or the same one again)
   const canAssign = !order.delivery_status || ['pending', 'failed'].includes(order.delivery_status);
   const isSelfManaged = order.delivery_partner === 'self' || (!order.delivery_partner && ['self', 'both'].includes(cafeDeliveryMode));
+  // DineVerse riders: the café waits while DineVerse finds a rider; if none
+  // comes within 8 minutes it may deliver this one itself
+  const dvWaiting = !!order.dv_delivery && !order.driver_name && order.delivery_status === 'pending';
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!dvWaiting) return undefined;
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, [dvWaiting]);
+  const dvWaitMins = dvWaiting ? Math.max(0, Math.floor((Date.now() - new Date(order.advance_paid_at || order.created_at)) / 60000)) : 0;
+  const dvLate = dvWaiting && (order.dv_no_rider || dvWaitMins >= 8);
+  const ownRidersHere = ['self', 'both'].includes(cafeDeliveryMode) || (order.dv_delivery && dvLate);
 
   const handleAssign = async () => {
     const riderId    = selectedRider && selectedRider !== '__manual' ? selectedRider : null;
@@ -999,8 +1014,19 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
         </div>
       )}
 
+      {dvWaiting && (
+        <div className={`flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs ${dvLate ? 'bg-amber-50 border border-amber-200 text-amber-800' : 'bg-blue-50 border border-blue-100 text-blue-800'}`} data-testid="dv-waiting">
+          <Motorbike className="w-4 h-4 flex-shrink-0 mt-px" />
+          <p className="leading-relaxed flex-1">
+            {dvLate
+              ? `No DineVerse rider has taken this yet (${dvWaitMins} min). We are still looking. You can deliver it with your own staff below, or call the customer.`
+              : `Finding a DineVerse rider near you… The rider's name shows here when someone accepts.`}
+          </p>
+        </div>
+      )}
+
       {/* ── No-fulfillment warning ── */}
-      {canAssign && (() => {
+      {canAssign && !order.dv_delivery && (() => {
         const wantsOwnRiders  = ['self', 'both'].includes(cafeDeliveryMode);
         const wantsPlatforms  = ['third_party', 'both'].includes(cafeDeliveryMode);
         const hasRiders       = riders.length > 0;
@@ -1025,7 +1051,9 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
       {/* Actions */}
       <div className="space-y-2">
         {/* Self-managed: assign rider */}
-        {canAssign && ['self', 'both'].includes(cafeDeliveryMode) && !order.delivery_partner && (
+        {canAssign && (ownRidersHere || order.delivery_status === 'failed')
+          && (!order.delivery_partner || order.delivery_status === 'failed')
+          && (!order.dv_delivery || dvLate || order.delivery_status === 'failed') && (
           <>
             {!showAssign ? (
               <button onClick={() => setShowAssign(true)}
@@ -1868,7 +1896,7 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
     const gstRate = parseInt(cafe?.gst_rate ?? 5);
     const hasGst = !!(cafe?.gst_number) && gstRate > 0 && bill.taxAmount > 0;
     const hasPlainTax = !hasGst && bill.taxAmount > 0; // tax without a GSTIN: one "Tax" line, same as the bill
-    const hasBreakdownReceipt = hasGst || hasPlainTax || bill.discountAmount > 0 || bill.tipAmount > 0 || bill.deliveryFee > 0 || bill.platformFee > 0;
+    const hasBreakdownReceipt = hasGst || hasPlainTax || bill.discountAmount > 0 || bill.tipAmount > 0 || bill.deliveryFee > 0 || bill.platformFee > 0 || bill.handlingFee > 0;
     return overlay(
       <div className="p-5 space-y-4">
         <div className="text-center py-2">
@@ -1928,9 +1956,19 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
               <span>Delivery fee</span><span>{c(bill.deliveryFee)}</span>
             </div>
           )}
+          {bill.feeWaived > 0 && (
+            <div className="flex justify-between text-gray-500 text-xs">
+              <span>First DineVerse delivery free</span><span>−{c(bill.feeWaived)}</span>
+            </div>
+          )}
+          {bill.handlingFee > 0 && (
+            <div className="flex justify-between text-gray-500 text-xs">
+              <span>Handling charge</span><span>{c(bill.handlingFee)}</span>
+            </div>
+          )}
           {bill.platformFee > 0 && (
             <div className="flex justify-between text-gray-500 text-xs">
-              <span>{feeLabel(bill.platformFeeRate)}</span><span>{c(bill.platformFee)}</span>
+              <span>{feeLabel(bill.platformFeeRate, bill.dv)}</span><span>{c(bill.platformFee)}</span>
             </div>
           )}
           <div className={`flex justify-between font-bold text-gray-900 ${hasBreakdownReceipt ? 'pt-1.5 border-t border-gray-200' : ''}`}>
@@ -2009,9 +2047,21 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
                   <span>{c(bill.deliveryFee)}</span>
                 </div>
               )}
+              {bill.feeWaived > 0 && (
+                <div className="flex justify-between text-gray-500 text-xs">
+                  <span>First DineVerse delivery free</span>
+                  <span>−{c(bill.feeWaived)}</span>
+                </div>
+              )}
+              {bill.handlingFee > 0 && (
+                <div className="flex justify-between text-gray-500 text-xs">
+                  <span>Handling charge</span>
+                  <span>{c(bill.handlingFee)}</span>
+                </div>
+              )}
               {bill.platformFee > 0 && (
                 <div className="flex justify-between text-gray-500 text-xs">
-                  <span>{feeLabel(bill.platformFeeRate)}</span>
+                  <span>{feeLabel(bill.platformFeeRate, bill.dv)}</span>
                   <span>{c(bill.platformFee)}</span>
                 </div>
               )}
@@ -2745,7 +2795,9 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
             {discountAmount > 0 && <div className="flex justify-between text-green-600"><span>Discount</span><span>− {c(discountAmount)}</span></div>}
             {tipAmount > 0 && <div className="flex justify-between text-gray-500"><span>Tip</span><span>{c(tipAmount)}</span></div>}
             {deliveryFee > 0 && <div className="flex justify-between text-gray-500"><span>Delivery fee</span><span>{c(deliveryFee)}</span></div>}
-            {platformFee > 0 && <div className="flex justify-between text-gray-500"><span>{feeLabel(platformFeeRate)}</span><span>{c(platformFee)}</span></div>}
+            {parseFloat(order.dv_fee_waived) > 0 && <div className="flex justify-between text-gray-500"><span>First DineVerse delivery free</span><span>−{c(order.dv_fee_waived)}</span></div>}
+            {parseFloat(order.handling_fee) > 0 && <div className="flex justify-between text-gray-500"><span>Handling charge</span><span>{c(order.handling_fee)}</span></div>}
+            {platformFee > 0 && <div className="flex justify-between text-gray-500"><span>{feeLabel(platformFeeRate, order.dv_delivery)}</span><span>{c(platformFee)}</span></div>}
             <div className="flex justify-between font-bold text-gray-900 text-base pt-1.5 border-t border-gray-200">
               <span>Total</span><span>{c(total)}</span>
             </div>

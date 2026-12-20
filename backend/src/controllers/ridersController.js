@@ -94,10 +94,16 @@ exports.assignRider = asyncHandler(async (req, res) => {
 
   // Validate order belongs to this cafe
   const orderRes = await db.query(
-    `SELECT id, delivery_status FROM orders WHERE id = $1 AND cafe_id = $2 AND order_type = 'delivery'`,
+    `SELECT o.id, o.delivery_status, o.dv_delivery, o.rider_id, r.is_self_registered AS dv_rider
+       FROM orders o LEFT JOIN cafe_riders r ON r.id = o.rider_id
+      WHERE o.id = $1 AND o.cafe_id = $2 AND o.order_type = 'delivery'`,
     [orderId, req.cafeId]
   );
   if (!orderRes.rows.length) return fail(res, 'Delivery order not found', 404);
+  const cur = orderRes.rows[0];
+  if (cur.dv_rider && ['assigned', 'picked_up', 'out_for_delivery', 'delivered'].includes(cur.delivery_status)) {
+    return fail(res, 'A DineVerse rider is already on this order', 409);
+  }
 
   let riderName = rider_name;
   let riderPhone = rider_phone;
@@ -122,6 +128,10 @@ exports.assignRider = asyncHandler(async (req, res) => {
        driver_phone     = $3,
        delivery_status  = 'assigned',
        delivery_partner = 'self',
+       -- No DineVerse rider came, so the café delivers this one itself and
+       -- keeps the delivery money: nothing is owed to DineVerse for a rider
+       dv_due    = CASE WHEN dv_delivery THEN 0 ELSE dv_due END,
+       rider_pay = CASE WHEN dv_delivery THEN 0 ELSE rider_pay END,
        updated_at       = NOW()
      WHERE id = $4
      RETURNING id, rider_id, driver_name, driver_phone, delivery_status`,
@@ -372,4 +382,65 @@ exports.dispatchToPartform = asyncHandler(async (req, res) => {
   req.io?.to(`cafe:${req.cafeId}`).emit('order_updated', { id: orderId, delivery_status: 'pending', delivery_partner: platform });
 
   ok(res, { order: rows[0] }, `Dispatched to ${config.display_name || platform}`);
+});
+
+// ─── Who delivers: own riders or DineVerse riders (never both) ──
+// GET  /api/delivery/mode → current mode, DineVerse rates, riders nearby
+// PUT  /api/delivery/mode { delivery_enabled, delivery_mode: 'self' | 'dineverse' }
+const dvDelivery = require('../services/dvDelivery');
+const UPI_RE = /^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$/i;
+
+async function modeView(cafeId) {
+  const { rows: [c] } = await db.query(
+    `SELECT COALESCE(delivery_enabled, false) AS delivery_enabled, COALESCE(delivery_mode, 'self') AS delivery_mode,
+            latitude, longitude, upi_id, COALESCE(delivery_radius_km, 5) AS delivery_radius_km
+       FROM cafes WHERE id = $1`, [cafeId]);
+  const cfg = await dvDelivery.config();
+  return {
+    c,
+    view: {
+      delivery_enabled: c.delivery_enabled,
+      delivery_mode: c.delivery_mode,
+      dineverse: {
+        rates: { base_fee: cfg.base_fee, base_km: cfg.base_km, per_km: cfg.per_km, max_km: cfg.max_km, handling: cfg.handling, platform: cfg.platform },
+        radius_km: dvDelivery.radiusFor(cfg, c),
+        riders_nearby: await dvDelivery.ridersNear(db, c),
+        has_location: !!(c.latitude && c.longitude),
+        has_upi: UPI_RE.test(String(c.upi_id || '').trim()),
+      },
+    },
+  };
+}
+
+exports.getDeliveryMode = asyncHandler(async (req, res) => {
+  ok(res, (await modeView(req.cafeId)).view);
+});
+
+exports.setDeliveryMode = asyncHandler(async (req, res) => {
+  const enabled = req.body.delivery_enabled;
+  const mode = req.body.delivery_mode;
+  if (typeof enabled !== 'boolean') return fail(res, 'delivery_enabled (true/false) is required', 400);
+  if (enabled && !['self', 'dineverse'].includes(mode)) return fail(res, 'Choose own riders or DineVerse riders', 400);
+  const { c, view } = await modeView(req.cafeId);
+  const nextMode = enabled ? mode : c.delivery_mode;
+
+  // Never switch who delivers while deliveries are on the road
+  if (nextMode !== c.delivery_mode || enabled !== c.delivery_enabled) {
+    const { rows: [a] } = await db.query(
+      `SELECT COUNT(*)::int AS n FROM orders
+        WHERE cafe_id = $1 AND order_type = 'delivery' AND status <> 'cancelled'
+          AND delivery_status IN ('pending', 'assigned', 'picked_up', 'out_for_delivery')
+          AND created_at > NOW() - INTERVAL '1 day'`, [req.cafeId]);
+    if (a.n > 0 && nextMode !== c.delivery_mode) {
+      return fail(res, `Finish the ${a.n} active ${a.n === 1 ? 'delivery' : 'deliveries'} first, then switch`, 409);
+    }
+  }
+  if (enabled && mode === 'dineverse') {
+    const d = view.dineverse;
+    if (!d.has_location) return fail(res, 'Set your café location on the map first (Profile → Location)', 422);
+    if (!d.has_upi) return fail(res, 'Add your UPI ID first (Tax & Billing): customers pay before a DineVerse rider is sent', 422);
+    if (d.riders_nearby === 0) return fail(res, 'No DineVerse riders near you yet. We will let you know when riders join your area.', 422);
+  }
+  await db.query('UPDATE cafes SET delivery_enabled = $2, delivery_mode = $3 WHERE id = $1', [req.cafeId, enabled, nextMode]);
+  ok(res, (await modeView(req.cafeId)).view, enabled ? (mode === 'dineverse' ? 'DineVerse riders will deliver your orders' : 'Your own riders will deliver') : 'Delivery turned off');
 });

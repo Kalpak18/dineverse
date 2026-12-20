@@ -15,6 +15,7 @@ const { refundPrepaidOrder, refundOrderItem } = require('../services/refundServi
 const { onlineOrderPaymentsEnabled } = require('../utils/platformSettings');
 const { geocodeDeliveryAddress } = require('../services/geocodingService');
 const { deliveryKm } = require('../services/roadDistance');
+const dvDelivery = require('../services/dvDelivery');
 
 // Orders placed before migration 074 have no customer_token — let them
 // through so in-flight customers aren't locked out; they age out in a day.
@@ -25,9 +26,12 @@ const { deliveryKm } = require('../services/roadDistance');
 //   • rewards DineVerse gave (platform_discount_amount) keep the order open
 //     ('cash_due') so they net off the café's balance
 //   • fully prepaid the old way (payment_verified, no advance): auto_deducted
+//   • DineVerse delivery: the rider's money the café collected (dv_due) is
+//     always owed, so the order stays open ('cash_due') until settled
 const COMMISSION_SQL = `
   commission_amount = GREATEST(0, COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0) - COALESCE(fee_online, 0)),
   commission_status = CASE
+    WHEN COALESCE(dv_due, 0) > 0 THEN 'cash_due'
     WHEN COALESCE(fee_online, 0) > 0 THEN
       CASE WHEN COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0) - COALESCE(fee_online, 0) > 0
              OR COALESCE(platform_discount_amount, 0) > 0 THEN 'cash_due' ELSE 'auto_deducted' END
@@ -132,6 +136,12 @@ function haversineKm(lat1, lng1, lat2, lng2) {
 // a delivery location is mandatory — without it the radius check and per-km
 // fee used to be silently skipped. Returns { error } or { fee, distanceKm, lat, lng }.
 async function resolveDelivery(cafe, body) {
+  // DineVerse riders: DineVerse's price list and delivery area, not the café's
+  const dv = cafe.delivery_mode === 'dineverse' ? await dvDelivery.config() : null;
+  if (dv) {
+    if (!cafe.latitude || !cafe.longitude) return { error: 'This café has not set its location yet, so delivery is not available' };
+    cafe = { ...cafe, delivery_radius_km: dvDelivery.radiusFor(dv, cafe) };
+  }
   const base = parseFloat(cafe.delivery_fee_base) || 0;
   const lat = parseFloat(body.delivery_lat);
   const lng = parseFloat(body.delivery_lng);
@@ -171,10 +181,13 @@ async function resolveDelivery(cafe, body) {
     return { error: `Delivery is only available within ${parseFloat(cafe.delivery_radius_km)} km of this café (you're about ${straight.toFixed(1)} km away)` };
   }
   const perKm = parseFloat(cafe.delivery_fee_per_km) || 0;
-  const road = perKm > 0 ? await deliveryKm(from, point) : { km: +straight.toFixed(2), byRoad: false };
+  const road = (perKm > 0 || dv) ? await deliveryKm(from, point) : { km: +straight.toFixed(2), byRoad: false };
   // Whole rupees, like every delivery app — '₹24.29' looks like a glitch
-  const fee = Math.round(base + perKm * road.km);
-  return { fee, distanceKm: road.km, byRoad: road.byRoad, approximate, lat: point.lat, lng: point.lng };
+  const fee = dv ? dvDelivery.feeFor(dv, road.km) : Math.round(base + perKm * road.km);
+  return {
+    fee, distanceKm: road.km, byRoad: road.byRoad, approximate, lat: point.lat, lng: point.lng,
+    dv: dv ? { handling: dv.handling, platform: dv.platform, first_free: dv.first_free } : null,
+  };
 }
 
 // ─── Public: delivery fee quote for the cart ──────────────────
@@ -187,7 +200,8 @@ exports.getDeliveryQuote = asyncHandler(async (req, res) => {
             COALESCE(delivery_enabled, false)   AS delivery_enabled,
             COALESCE(delivery_radius_km, 5)     AS delivery_radius_km,
             COALESCE(delivery_fee_base, 0)      AS delivery_fee_base,
-            COALESCE(delivery_fee_per_km, 0)    AS delivery_fee_per_km
+            COALESCE(delivery_fee_per_km, 0)    AS delivery_fee_per_km,
+            COALESCE(delivery_mode, 'self')     AS delivery_mode
      FROM cafes WHERE slug = $1 AND is_active = true`,
     [slug]
   );
@@ -196,7 +210,15 @@ exports.getDeliveryQuote = asyncHandler(async (req, res) => {
 
   const r = await resolveDelivery(cafeRes.rows[0], req.body || {});
   if (r.error) return fail(res, r.error, 400);
-  ok(res, { delivery_fee: r.fee, distance_km: r.distanceKm, by_road: !!r.byRoad, approximate: !!r.approximate, delivery_lat: r.lat, delivery_lng: r.lng });
+  // DineVerse riders: handling + platform charge, and whether this signed-in
+  // customer's first DineVerse delivery is free
+  let dv = null;
+  if (r.dv) {
+    const free = r.dv.first_free && req.customer && await dvDelivery.isFirstDelivery(db, req.customer.id)
+      && await growth.budgetAllows(db, await growth.settings(), r.fee);
+    dv = { handling_fee: r.dv.handling, platform_fee: r.dv.platform, fee_waived: free ? r.fee : 0, first_free: !!r.dv.first_free };
+  }
+  ok(res, { delivery_fee: r.fee, distance_km: r.distanceKm, by_road: !!r.byRoad, approximate: !!r.approximate, delivery_lat: r.lat, delivery_lng: r.lng, dineverse: dv });
 });
 
 exports.validateOrder = [
@@ -269,6 +291,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
               COALESCE(delivery_fee_per_km, 0)    AS delivery_fee_per_km,
               COALESCE(delivery_min_order, 0)     AS delivery_min_order,
               COALESCE(delivery_est_mins, 30)     AS delivery_est_mins,
+              COALESCE(delivery_mode, 'self')     AS delivery_mode,
               COALESCE(commission_rate, 2)        AS commission_rate,
               upi_id, COALESCE(currency, 'INR')   AS currency,
               COALESCE(razorpay_route_enabled, false) AS route_on
@@ -294,6 +317,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
 
     // Delivery-specific validation
     let deliveryFee = 0;
+    let dvTerms = null;        // DineVerse riders: { handling, platform, first_free }
     let deliveryLat = null;
     let deliveryLng = null;
     if (order_type === 'delivery') {
@@ -309,6 +333,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
       deliveryFee = delivery.fee;
       deliveryLat = delivery.lat;
       deliveryLng = delivery.lng;
+      dvTerms = delivery.dv;
     }
 
     // Validate all items belong to this café and are available — multi-tenant scoped
@@ -636,8 +661,25 @@ exports.createOrder = asyncHandler(async (req, res) => {
     // App fee — a flat ₹ on app delivery/takeaway, shown on the bill.
     // QR dine-in and staff orders pay none; menu prices are never changed.
     const commissionRate = 0;
-    const platformFee = growth.appFeeFor(growthCfg, order_type, !!staff, total);
-    trueFinal = parseFloat((trueFinal + platformFee).toFixed(2));
+    let platformFee = growth.appFeeFor(growthCfg, order_type, !!staff, total);
+    // DineVerse riders: a platform charge in place of the app fee, plus a
+    // handling charge; a signed-in customer's first DineVerse delivery has a
+    // free delivery fee, paid from the offers pool while the budget allows
+    let handlingFee = 0;
+    let dvFeeWaived = 0;
+    if (dvTerms) {
+      platformFee = staff ? 0 : dvTerms.platform;
+      handlingFee = dvTerms.handling;
+      if (!staff && dvTerms.first_free && deliveryFee > 0 && req.customer
+          && await dvDelivery.isFirstDelivery(client, req.customer.id)
+          && await growth.budgetAllows(client, growthCfg, deliveryFee)) {
+        dvFeeWaived = deliveryFee;
+      }
+    }
+    trueFinal = parseFloat((trueFinal + platformFee + handlingFee - dvFeeWaived).toFixed(2));
+    // What the café collects for the rider and hands to DineVerse
+    const riderPay = dvTerms ? deliveryFee + handlingFee : 0;
+    const dvDue = dvTerms ? Math.max(0, deliveryFee - dvFeeWaived) + handlingFee + tip : 0;
 
     // ── Trust check: the price the customer was shown must equal what we charge.
     // Frontend may pass `client_quoted_total` — the rupee amount on the "Place Order"
@@ -667,14 +709,19 @@ exports.createOrder = asyncHandler(async (req, res) => {
     let advancePct = null;
     let advanceAmount = null;
     let advanceMode = null;
-    if (order_type === 'takeaway' && !staff && cafe.currency === 'INR') {
+    if ((order_type === 'takeaway' || dvTerms) && !staff && cafe.currency === 'INR') {
       // Razorpay when the café's payout account is live (confirmed automatically),
       // else the café's own UPI ID (the cashier confirms)
       if (cafe.route_on && await onlineOrderPaymentsEnabled()) advanceMode = 'online';
       else if (UPI_VPA_RE.test(String(cafe.upi_id || '').trim())) advanceMode = 'upi';
     }
+    if (dvTerms && !staff && !advanceMode) {
+      // The rider never carries the café's cash: no UPI, no DineVerse delivery
+      await client.query('ROLLBACK');
+      return fail(res, 'This café cannot take delivery orders right now', 400);
+    }
     if (advanceMode) {
-      advancePct = parseInt(req.body.advance_pct, 10);
+      advancePct = dvTerms ? 100 : parseInt(req.body.advance_pct, 10);
       if (![50, 100].includes(advancePct)) {
         await client.query('ROLLBACK');
         return fail(res, 'Takeaway needs an advance: choose 50% or full payment', 400);
@@ -766,6 +813,13 @@ exports.createOrder = asyncHandler(async (req, res) => {
          staff ? 'confirmed' : 'pending', staff?.addedTo || null, staff?.demo ? 'demo' : staff ? 'staff' : 'customer',
          staff?.comp?.type || null, staff?.comp?.note || null, staff?.comp?.by || null, staff?.comp ? 'comp' : null]
       );
+      if (dvTerms) {
+        const { rows: [d] } = await client.query(
+          `UPDATE orders SET dv_delivery = TRUE, handling_fee = $2, dv_fee_waived = $3, dv_due = $4, rider_pay = $5
+            WHERE id = $1 RETURNING dv_delivery, handling_fee, dv_fee_waived, dv_due, rider_pay`,
+          [orderResult.rows[0].id, handlingFee, dvFeeWaived, dvDue, riderPay]);
+        Object.assign(orderResult.rows[0], d);
+      }
       // Billed offline: keep the printed bill number and the real sale time
       if (staff?.offline && (staff.offlineRef || staff.offlineAt)) {
         const { rows: [t] } = await client.query(
@@ -1257,12 +1311,12 @@ async function announceAdvance({ io, id, cafeId, how, actorType = 'system', acto
   notify(io, cafeId, c?.email, {
     type: 'new_order',
     title: `New order from ${o.customer_name}`,
-    body: `Takeaway · ${itemCount} item${itemCount !== 1 ? 's' : ''} · advance ₹${o.advance_amount} ${how}`,
+    body: `${fullOrder.order_type === 'delivery' ? 'Delivery' : 'Takeaway'} · ${itemCount} item${itemCount !== 1 ? 's' : ''} · advance ₹${o.advance_amount} ${how}`,
     refId: id,
   }).catch(() => {});
   sendToOwners(cafeId, {
     kind: 'order', tag: `order-${id}`,
-    title: 'New Order — Takeaway',
+    title: `New Order — ${fullOrder.order_type === 'delivery' ? 'Delivery' : 'Takeaway'}`,
     body: `${o.customer_name} · advance ₹${o.advance_amount} ${how}`,
     url: '/owner/orders',
   }).catch(() => {});
@@ -1368,13 +1422,16 @@ exports.getOrders = asyncHandler(async (req, res) => {
               o.tip_amount, o.delivery_fee, o.final_amount,
               -- the bill shows the platform charge line; without these its
               -- lines didn't add up to the total
-              o.platform_fee, o.platform_fee_rate,
+              o.platform_fee, o.platform_fee_rate, o.handling_fee, o.dv_fee_waived, o.dv_delivery,
               o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
               o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online, o.platform_discount_amount,
               o.payment_verified, o.cancellation_reason, o.cancelled_by, o.cancel_after_served, o.offline_ref, o.offline_at, o.payment_mode, o.cash_received, o.payment_splits, o.comp_type, o.comp_note, o.comp_by,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
-              o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints, o.comp_type
+              o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints, o.comp_type,
+              -- the delivery panel on the order card (address, rider, progress)
+              o.delivery_address, o.delivery_address2, o.delivery_city, o.delivery_phone, o.delivery_instructions,
+              o.delivery_status, o.delivery_partner, o.driver_name, o.driver_phone, o.rider_id, o.delivered_at
        FROM orders o ${whereClause}
        ORDER BY o.created_at DESC
        LIMIT $${idx} OFFSET $${idx + 1}`,
@@ -1830,7 +1887,7 @@ exports.getOrderStatus = asyncHandler(async (req, res) => {
             o.status, o.order_type, o.customer_name, o.table_number, o.updated_at,
             o.total_amount, o.tax_amount, o.tax_rate, o.discount_amount,
             o.tip_amount, o.delivery_fee, o.final_amount, o.cancellation_reason,
-            o.platform_fee, o.platform_fee_rate,
+            o.platform_fee, o.platform_fee_rate, o.handling_fee, o.dv_fee_waived, o.dv_delivery,
             o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
               o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online,
             o.delivery_status, o.delivery_address, o.delivery_lat, o.delivery_lng,
@@ -2093,7 +2150,7 @@ async function getOrderWithItems(orderId, cafeId = null) {
               o.order_type, o.status,
               o.total_amount, o.tax_amount, o.tax_rate, o.discount_amount,
               o.tip_amount, o.delivery_fee, o.final_amount,
-              o.platform_fee, o.platform_fee_rate,
+              o.platform_fee, o.platform_fee_rate, o.handling_fee, o.dv_fee_waived, o.dv_delivery,
               o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
               o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online,
               o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits, o.comp_type, o.comp_note, o.comp_by,

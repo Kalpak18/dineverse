@@ -36,7 +36,7 @@ exports.getMyJobs = asyncHandler(async (req, res) => {
             COALESCE(o.daily_order_number, o.order_number) AS order_number,
             o.customer_name, o.delivery_phone, o.delivery_address, o.delivery_address2,
             o.delivery_city, o.delivery_zipcode, o.delivery_lat, o.delivery_lng,
-            o.delivery_instructions, o.delivery_status, o.delivery_fee,
+            o.delivery_instructions, o.delivery_status, o.delivery_fee, o.rider_pay, o.dv_delivery,
             o.final_amount, o.payment_verified, o.payment_mode, o.amount_paid,
             o.status AS order_status,
             o.notes, o.created_at, o.delivered_at,
@@ -101,6 +101,8 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
   const cur = await db.query(
     `SELECT id, delivery_status, cafe_id, status, payment_verified, delivery_code,
             COALESCE(delivery_fee, 0) AS delivery_fee, COALESCE(tip_amount, 0) AS tip_amount,
+            dv_delivery, COALESCE(rider_pay, 0) AS rider_pay,
+            (SELECT is_self_registered FROM cafe_riders WHERE id = orders.rider_id) AS dv_rider,
             (SELECT name FROM cafes WHERE id = orders.cafe_id) AS cafe_name,
             amount_paid >= COALESCE(final_amount, total_amount) - 0.004 AS paid_in_full,
             COALESCE(final_amount, total_amount) AS due
@@ -178,13 +180,16 @@ exports.updateJobStatus = asyncHandler(async (req, res) => {
 });
 
 async function recordEarning(riderId, orderId, o) {
-  const fee = Number(o.delivery_fee) || 0;
+  // A DineVerse rider on a DineVerse delivery earns the delivery fee + handling
+  // (rider_pay, before any first-order waiver) and DineVerse pays it
+  const dv = !!(o.dv_delivery && o.dv_rider && Number(o.rider_pay) > 0);
+  const fee = dv ? Number(o.rider_pay) : (Number(o.delivery_fee) || 0);
   const tip = Number(o.tip_amount) || 0;
   const { rowCount } = await db.query(
-    `INSERT INTO rider_earnings (rider_id, order_id, cafe_id, cafe_name, delivery_fee, tip_amount, total_earned)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO rider_earnings (rider_id, order_id, cafe_id, cafe_name, delivery_fee, tip_amount, total_earned, dv)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (rider_id, order_id) DO NOTHING`,
-    [riderId, orderId, o.cafe_id, o.cafe_name, fee, tip, fee + tip]);
+    [riderId, orderId, o.cafe_id, o.cafe_name, fee, tip, fee + tip, dv]);
   if (!rowCount) return; // already counted
   await db.query(
     `UPDATE cafe_riders SET

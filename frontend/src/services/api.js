@@ -181,6 +181,9 @@ export const adminGetRevenue = (params) => adminApi.get('/admin/revenue', { para
 export const adminGetTickets = (params) => adminApi.get('/admin/tickets', { params });
 export const adminGetRiders = (params) => adminApi.get('/admin/riders', { params });
 export const adminReviewRider = (id, data) => adminApi.patch(`/admin/riders/${id}/review`, data);
+export const adminMarkRiderPaid = (id, data) => adminApi.post(`/admin/riders/${id}/paid`, data || {});
+export const getDeliveryMode = () => api.get('/delivery/mode');
+export const setDeliveryMode = (data) => api.put('/delivery/mode', data);
 export const adminReplyTicket = (id, data) => adminApi.patch(`/admin/tickets/${id}`, data);
 export const adminGetAnalytics    = () => adminApi.get('/admin/analytics');
 export const adminGetCafeStats    = (id) => adminApi.get(`/admin/cafes/${id}/stats`);

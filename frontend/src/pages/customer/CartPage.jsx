@@ -285,14 +285,21 @@ export default function CartPage() {
     grandTotal = total - discountAmt + tip + (isDelivery ? deliveryFee : 0);
   }
 
+  // DineVerse riders deliver for this café: DineVerse's handling + platform
+  // charge (in place of the app fee); a signed-in customer's first DineVerse
+  // delivery has a free delivery fee (the server's quote says so)
+  const dvRates = isDelivery ? (cafePay?.dv_delivery || null) : null;
+  const handlingFee = dvRates ? Number(dvRates.handling) || 0 : 0;
+  const feeWaived = dvRates ? Math.min(deliveryFee, Number(deliveryQuote?.dineverse?.fee_waived) || 0) : 0;
   // App fee — flat, shown openly, only on app delivery/takeaway
-  const platformFee = appFeeFor(growthCfg, session?.order_type, total);
-  grandTotal = parseFloat((grandTotal + platformFee).toFixed(2));
+  const platformFee = dvRates ? Number(dvRates.platform) || 0 : appFeeFor(growthCfg, session?.order_type, total);
+  grandTotal = parseFloat((grandTotal + platformFee + handlingFee - feeWaived).toFixed(2));
   // Same rule as the server: takeaway at a café with UPI (and no online checkout)
   // Takeaway is paid before cooking: Razorpay when the café takes online
   // payments (order goes through the moment it succeeds), else its own UPI
-  const needsAdvance = session?.order_type === 'takeaway' && (!!cafePay?.online_payments || canUpiPay(cafePay, grandTotal));
-  const advanceNow = needsAdvance ? advanceAmount(grandTotal, advancePct) : 0;
+  // DineVerse delivery is always paid in full first: the rider never carries cash
+  const needsAdvance = (session?.order_type === 'takeaway' || !!dvRates) && (!!cafePay?.online_payments || canUpiPay(cafePay, grandTotal));
+  const advanceNow = needsAdvance ? advanceAmount(grandTotal, dvRates ? 100 : advancePct) : 0;
 
   const allOrders    = loadOrders(slug);
   const activeOrders = allOrders.filter((o) => !['paid', 'cancelled'].includes(o.status));
@@ -598,7 +605,7 @@ export default function CartPage() {
       // Customer is never charged a different amount than what they tapped.
       client_quoted_total: grandTotal,
       use_credits:        dv.credits > 0 || undefined,
-      ...(needsAdvance && { advance_pct: advancePct }),
+      ...(needsAdvance && { advance_pct: dvRates ? 100 : advancePct }),
       coupon_code: couponApplied && !useReward ? couponInput.trim() : null,
       ...(offerChoice && { offer_choice: offerChoice }),
       // Scanned table QR → server confirms the table; without it the order is
@@ -1172,19 +1179,34 @@ export default function CartPage() {
               <span className="inline-flex items-center gap-1.5"><Motorbike className="w-4 h-4" />Delivery fee</span>
               <span>
                 {deliveryQuote?.distance_km != null && <span className="text-xs text-gray-400 mr-1">{deliveryQuote.approximate ? 'about ' : ''}{deliveryQuote.distance_km} km{deliveryQuote.by_road ? ' by road' : ''} ·</span>}
-                {deliveryFee > 0 ? c(deliveryFee) : 'Free'}
+                {feeWaived > 0 ? (
+                  <><s className="text-gray-400 mr-1">{c(deliveryFee)}</s><span className="text-green-700 font-semibold" data-testid="delivery-free">Free</span></>
+                ) : deliveryFee > 0 ? c(deliveryFee) : 'Free'}
               </span>
+            </div>
+          )}
+          {feeWaived > 0 && (
+            <p className="text-xs text-green-700 -mt-1">Your first DineVerse delivery is on us</p>
+          )}
+
+          {handlingFee > 0 && (
+            <div className="flex justify-between text-gray-500" data-testid="handling-fee">
+              <span className="flex items-center gap-1" title="Packing check and rider coordination">Handling charge</span>
+              <span>{c(handlingFee)}</span>
             </div>
           )}
 
           {platformFee > 0 && (
             <div className="flex justify-between text-gray-500">
               <span className="flex items-center gap-1">
-                App fee
+                {dvRates ? 'Platform fee' : 'App fee'}
                 <span className="text-[10px] bg-gray-100 text-gray-400 rounded px-1">DineVerse</span>
               </span>
               <span>{c(platformFee)}</span>
             </div>
+          )}
+          {dvRates && (
+            <p className="text-[11px] text-gray-400 -mt-1" data-testid="dv-note">Delivered by a DineVerse rider. Delivery fee and handling go to the rider.</p>
           )}
 
           <div className="flex justify-between items-center font-bold text-gray-900 pt-3 border-t border-gray-200">
@@ -1200,16 +1222,16 @@ export default function CartPage() {
         <fieldset className="mx-4 mt-3 bg-white border border-gray-200 rounded-xl p-4" data-testid="advance-choice">
           <legend className="sr-only">Pay now</legend>
           <p className="text-sm font-semibold text-gray-800">Pay now to {cafePay?.name || 'the café'} (UPI)</p>
-          <p className="text-xs text-gray-500 mt-0.5 mb-3">The kitchen starts when your payment arrives.</p>
-          <div className="grid grid-cols-2 gap-2">
-            {[50, 100].map((pct) => {
+          <p className="text-xs text-gray-500 mt-0.5 mb-3">The kitchen starts when your payment arrives.{dvRates ? ' Delivery orders are paid in full, so nothing is collected at your door.' : ''}</p>
+          <div className={`grid gap-2 ${dvRates ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            {(dvRates ? [100] : [50, 100]).map((pct) => {
               const amt = advanceAmount(grandTotal, pct);
-              const on = advancePct === pct;
+              const on = dvRates ? true : advancePct === pct;
               return (
                 <label key={pct} className={`min-h-[56px] rounded-xl border-2 px-3 py-2 cursor-pointer flex flex-col justify-center ${on ? 'border-brand-500 bg-brand-50' : 'border-gray-200'}`}>
                   <input type="radio" name="advance" value={pct} checked={on} onChange={() => setAdvancePct(pct)} className="sr-only" />
                   <span className="text-sm font-bold text-gray-900">{pct === 100 ? 'Full' : 'Half'} · {c(amt)}</span>
-                  <span className="text-[11px] text-gray-500">{pct === 100 ? 'Nothing at pickup' : `${c(Math.max(0, grandTotal - amt))} at pickup`}</span>
+                  <span className="text-[11px] text-gray-500">{pct === 100 ? (dvRates ? 'Nothing at delivery' : 'Nothing at pickup') : `${c(Math.max(0, grandTotal - amt))} at pickup`}</span>
                 </label>
               );
             })}
@@ -1480,12 +1502,18 @@ export default function CartPage() {
                 {isDelivery && deliveryFee > 0 && (
                   <div className="flex justify-between text-xs text-gray-400">
                     <span>Delivery fee</span>
-                    <span>{c(deliveryFee)}</span>
+                    <span>{feeWaived > 0 ? 'Free' : c(deliveryFee)}</span>
+                  </div>
+                )}
+                {handlingFee > 0 && (
+                  <div className="flex justify-between text-xs text-gray-400">
+                    <span>Handling charge</span>
+                    <span>{c(handlingFee)}</span>
                   </div>
                 )}
                 {platformFee > 0 && (
                   <div className="flex justify-between text-xs text-gray-400" data-testid="confirm-app-fee">
-                    <span>App fee (DineVerse)</span>
+                    <span>{dvRates ? 'Platform fee' : 'App fee'} (DineVerse)</span>
                     <span>{c(platformFee)}</span>
                   </div>
                 )}

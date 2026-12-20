@@ -111,7 +111,7 @@ function appFeeFor(s, orderType, isStaffOrder, itemTotal = 0) {
 async function spentThisMonth(q) {
   const { rows: [r] } = await q.query(
     `SELECT
-       (SELECT COALESCE(SUM(first_visit_discount + instant_discount), 0) FROM orders
+       (SELECT COALESCE(SUM(first_visit_discount + instant_discount + dv_fee_waived), 0) FROM orders
          WHERE created_at >= DATE_TRUNC('month', NOW()) AND status <> 'cancelled') +
        (SELECT COALESCE(SUM(amount), 0) FROM customer_credits
          WHERE kind = 'earn' AND created_at >= DATE_TRUNC('month', NOW())) AS spent`

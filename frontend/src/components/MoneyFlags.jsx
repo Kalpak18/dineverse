@@ -36,7 +36,7 @@ export default function MoneyFlags({ order, currency }) {
       )}
       {fee > 0 && (
         <span className={`${chip} bg-gray-50 text-gray-600 border-gray-200`} title={parseFloat(order.fee_online) > 0 ? 'Already kept by DineVerse from the online payment — nothing to pay' : 'Collected from the customer for DineVerse'}>
-          <Wallet className="w-3 h-3" />App fee {c(fee)}{parseFloat(order.fee_online) > 0 ? ' · taken online' : ''}
+          <Wallet className="w-3 h-3" />{order.dv_delivery ? 'Platform fee' : 'App fee'} {c(fee)}{parseFloat(order.fee_online) > 0 ? ' · taken online' : ''}
         </span>
       )}
     </div>
