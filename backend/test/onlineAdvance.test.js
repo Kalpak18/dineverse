@@ -77,7 +77,7 @@ test('full advance by Razorpay = paid; cancelling refunds what was paid online',
   assert.equal(x.commission_status, 'auto_deducted');
 
   const before = srv.rzpCalls().filter((c) => c.call === 'payments.refund').length;
-  assert.equal((await api(srv.base, 'PATCH', `/orders/${o.id}/status`, { token: owner, body: { status: 'cancelled' } })).status, 200);
+  assert.equal((await api(srv.base, 'PATCH', `/orders/${o.id}/status`, { token: owner, body: { status: 'cancelled', cancellation_reason: 'Customer left' } })).status, 200);
   await sleep(400);
   const refunds = srv.rzpCalls().filter((c) => c.call === 'payments.refund').slice(before);
   assert.equal(refunds.length, 1);

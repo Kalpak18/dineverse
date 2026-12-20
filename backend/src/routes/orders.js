@@ -16,7 +16,7 @@ const {
   getTableBill,
   setKitchenMode, updateItemStatus, setItemPrepTime,
   acceptOrder, rejectOrder, acceptItem, rejectItem,
-  cancelItem, reorderItems, generateKot, getKotHistory,
+  cancelItem, getOrderEvents, reorderItems, generateKot, getKotHistory,
   updateDriverLocation, getDriverOrderInfo,
   remindBill,
   prepareStaffOrder, prepareAddItems, recordPayment, recordCashRefund,
@@ -85,6 +85,7 @@ router.post('/:id/reject',                   authenticate, checkSubscription, re
 router.post('/:id/items/:itemId/accept',     authenticate, checkSubscription, acceptItem);
 router.post('/:id/items/:itemId/reject',     authenticate, checkSubscription, rejectItem);
 router.patch('/:id/items/:itemId/cancel',    authenticate, checkSubscription, cancelItem);
+router.get('/:id/events',                   authenticate, requireRole('manager', 'cashier'), getOrderEvents);
 router.patch('/:id/items/reorder',           authenticate, checkSubscription, reorderItems);
 router.post('/:id/kot',                      authenticate, checkSubscription, generateKot);
 router.get('/:id/kot/history',               authenticate, checkSubscription, getKotHistory);

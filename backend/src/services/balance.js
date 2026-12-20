@@ -25,7 +25,7 @@ async function balances(q, cafeIds = null) {
             cl.id AS claim_id, cl.amount::float AS claim_amount, cl.reference AS claim_reference,
             cl.method AS claim_method, cl.created_at AS claim_at, cl.proof_key AS claim_proof
        FROM cafes c
-       LEFT JOIN orders o ON o.cafe_id = c.id AND o.status = 'paid'
+       LEFT JOIN orders o ON o.cafe_id = c.id AND (o.status = 'paid' OR (o.status = 'cancelled' AND o.cancel_after_served))
        LEFT JOIN (SELECT cafe_id, SUM(amount) AS due FROM platform_charges WHERE status = 'due' GROUP BY cafe_id) pc
               ON pc.cafe_id = c.id
        LEFT JOIN LATERAL (SELECT id, amount, reference, method, created_at, proof_key FROM balance_claims
@@ -63,7 +63,7 @@ async function settle(client, cafeId, { method = 'upi', reference = null, notes 
   const { rows: orders } = await client.query(
     `UPDATE orders SET commission_status = CASE WHEN commission_status = 'cash_due' THEN 'collected' ELSE commission_status END,
                        commission_collected_at = NOW()
-      WHERE cafe_id = $1 AND status = 'paid'
+      WHERE cafe_id = $1 AND (status = 'paid' OR (status = 'cancelled' AND cancel_after_served))
         AND (commission_status = 'cash_due'
              OR (commission_status = 'auto_deducted' AND commission_collected_at IS NULL
                  AND COALESCE(platform_discount_amount, 0) > 0))

@@ -4,7 +4,7 @@ import SOCKET_URL from '../../utils/socketUrl';
 import { ownerSocketAuth } from '../../utils/socketAuth';
 import { getOrders, updateOrderStatus, setKitchenMode, updateItemStatus, getOwnerMessages, postOwnerMessage, remindBill,
   getRiders, assignRider, updateSelfDeliveryStatus, getDeliveryPlatforms, dispatchToPartner, generateOrderKot,
-  recordPayment, recordCashRefund, setOrderRush } from '../../services/api';
+  recordPayment, recordCashRefund, setOrderRush, getOrderEvents } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useBadges } from '../../context/BadgeContext';
 import { useSocketIO } from '../../hooks/useSocketIO';
@@ -19,9 +19,9 @@ import DeliveryMap from '../../components/DeliveryMap';
 import PageHint from '../../components/PageHint';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
-import { Search, X, MessageCircle, ClipboardList, CreditCard, ReceiptIndianRupee as Receipt, UtensilsCrossed, Clock, Package, Rocket, CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell, Smartphone, Divide, Truck, StickyNote, Motorbike, Gift, ChevronRight, RefreshCw, ChevronDown } from 'lucide-react';
+import { Search, X, MessageCircle, ClipboardList, CreditCard, ReceiptIndianRupee as Receipt, UtensilsCrossed, Clock, Package, Rocket, CircleCheck, MapPin, TriangleExclamationPoint, Copy, Check, Banknote, Zap, Plus, Bookmark, ShoppingBag, Printer, Bell, Smartphone, Divide, Truck, StickyNote, Motorbike, Gift, ChevronRight, RefreshCw, ChevronDown, History } from 'lucide-react';
 import { STATUS_CONFIG, getNextStatus, getActionLabel } from '../../constants/statusConfig';
-import { fmtToken, fmtCurrency, fmtTime, fmtDateTime } from '../../utils/formatters';
+import { fmtToken, fmtCurrency, fmtTime, fmtDateTime, fmtClock } from '../../utils/formatters';
 import { printBill, printReceiptCounted } from '../../utils/printBill';
 import { printKot, printFullKot } from '../../utils/printKot';
 import { TableStatusBadge, TableConfirmButton } from '../../components/TableConfirm';
@@ -2577,6 +2577,53 @@ function HistoryView({ orders, dateRange, onDateRangeChange }) {
 
 // ─── Order Detail Modal ───────────────────────────────────────────────────────
 
+// Who did what to this order, in order: every status change, cancel and
+// dish taken off the bill. Loaded when opened.
+const EVENT_LABEL = {
+  pending: 'Placed', confirmed: 'Accepted', preparing: 'Cooking', ready: 'Ready',
+  served: 'Served', paid: 'Paid', cancelled: 'Cancelled',
+};
+function OrderActivity({ orderId }) {
+  const [events, setEvents] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    if (events || failed) return;
+    getOrderEvents(orderId).then(({ data }) => setEvents(data.events || [])).catch(() => setFailed(true));
+  };
+  return (
+    <details className="rounded-xl border border-gray-200" onToggle={(e) => e.currentTarget.open && load()}>
+      <summary className="px-3 py-2.5 text-sm font-semibold text-gray-700 cursor-pointer flex items-center gap-1.5 select-none">
+        <History className="w-4 h-4 text-gray-500" aria-hidden="true" />Activity
+        <span className="ml-auto text-xs font-normal text-gray-400">Who did what</span>
+      </summary>
+      <div className="px-3 pb-3">
+        {failed ? <p className="text-xs text-gray-500">Only the owner, manager or cashier can see this.</p>
+          : !events ? <p className="text-xs text-gray-400">Loading…</p>
+          : events.length === 0 ? <p className="text-xs text-gray-400">Nothing recorded yet.</p>
+          : (
+            <ol className="space-y-2" data-testid="order-activity">
+              {events.map((e, i) => {
+                const dish = e.from_status === e.to_status;
+                const label = dish ? 'Dish cancelled' : (EVENT_LABEL[e.to_status] || e.to_status);
+                const red = dish || e.to_status === 'cancelled';
+                return (
+                  <li key={i} className="flex gap-2 text-xs">
+                    <span className="w-14 flex-shrink-0 text-gray-400 tabular-nums">{fmtClock(e.created_at)}</span>
+                    <span className="min-w-0">
+                      <span className={`font-semibold ${red ? 'text-red-600' : 'text-gray-800'}`}>{label}</span>
+                      <span className="text-gray-500"> · {e.actor_name || (e.actor_type === 'customer' ? 'Customer' : e.actor_type === 'system' ? 'Automatic' : 'Not recorded')}</span>
+                      {e.note && <span className="block text-gray-600 break-words">{dish ? e.note.replace(/^Dish cancelled: /, '') : e.note}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+      </div>
+    </details>
+  );
+}
+
 function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling, onCancelClick }) {
   const c = (n) => fmtCurrency(n, cafe?.currency);
   const [advancing, setAdvancing] = useState(false);
@@ -2673,6 +2720,16 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
               <p className="text-sm text-amber-800"><StickyNote className="inline-block w-4 h-4 mr-1.5 -mt-0.5 align-middle" />{order.notes}</p>
             </div>
           )}
+
+          {order.status === 'cancelled' && (
+            <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-sm text-red-800" data-testid="cancel-info">
+              <p className="font-semibold">Cancelled{order.cancelled_by ? ` by ${order.cancelled_by}` : ''}</p>
+              {order.cancellation_reason && <p className="text-red-700">{order.cancellation_reason}</p>}
+              {order.cancel_after_served && <p className="text-xs text-red-600 mt-1">After the food was served. The DineVerse fee still applies.</p>}
+            </div>
+          )}
+
+          <OrderActivity orderId={order.id} />
 
           <div className="bg-gray-50 rounded-xl px-4 py-3 space-y-1.5 text-sm">
             <div className="flex justify-between text-gray-600"><span>Subtotal</span><span>{c(subtotal)}</span></div>

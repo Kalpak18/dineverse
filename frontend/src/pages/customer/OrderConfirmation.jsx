@@ -20,7 +20,7 @@ import { getCustomer } from '../../utils/customerAccount';
 import {
   Hourglass, CircleCheck, ChefHat, BellRing, UtensilsCrossed, BadgeCheck, CircleX, Check, X, PartyPopper, Timer,
   TriangleExclamationPoint as AlertTriangle, ReceiptIndianRupee as Receipt, HandHeart, Motorbike, Package, Lock, CreditCard, Smartphone,
-  Banknote, Coins, Star, ShoppingBag, MessageCircle, Phone, Divide, ChevronDown } from 'lucide-react';
+  Banknote, Coins, Star, ShoppingBag, MessageCircle, Phone, Divide, ChevronDown, Plus } from 'lucide-react';
 
 // "Chicken Rice (Half) + Extra cheese": the size and add-ons the customer
 // picked, the same as on the bill and the kitchen ticket
@@ -52,6 +52,31 @@ const RIDER_MOVING = ['picked_up', 'out_for_delivery'];
 
 // Delivery orders follow the rider once the food leaves the kitchen —
 // the kitchen's "ready/served/paid" alone says nothing about the doorstep
+// What the top of the tracking page says about the latest open order
+function trackHeadline(order) {
+  if (!order) return { Icon: CircleCheck, tone: 'bg-green-50 text-green-600', title: 'All done' };
+  const st = order.status;
+  const takeaway = order.order_type === 'takeaway';
+  const delivery = order.order_type === 'delivery';
+  if (order.advance_status === 'due' && st === 'pending') return { Icon: Hourglass, tone: 'bg-amber-50 text-amber-600', title: 'Pay to place your order', sub: 'The kitchen sees it once the advance is paid' };
+  if (delivery) {
+    const stage = deliveryStage(order);
+    if (stage === 'on_way') return { Icon: Motorbike, tone: 'bg-blue-50 text-blue-600', title: 'On the way to you' };
+    if (stage === 'delivered') return { Icon: CircleCheck, tone: 'bg-green-50 text-green-600', title: 'Delivered', sub: 'Enjoy your meal' };
+    if (stage === 'ready') return { Icon: Package, tone: 'bg-teal-50 text-teal-600', title: 'Packed and waiting for the rider' };
+  }
+  if (st === 'pending') return { Icon: Hourglass, tone: 'bg-amber-50 text-amber-600', title: 'Waiting for the café', sub: 'They will accept it in a moment', spin: true };
+  if (st === 'confirmed') return { Icon: BadgeCheck, tone: 'bg-blue-50 text-blue-600', title: 'Order accepted', sub: 'The kitchen starts on it next' };
+  if (st === 'preparing') return { Icon: ChefHat, tone: 'bg-orange-50 text-brand-600', title: 'Your food is being prepared', spin: true };
+  if (st === 'ready' || (takeaway && st === 'served')) {
+    return takeaway
+      ? { Icon: BellRing, tone: 'bg-green-50 text-green-600', title: 'Ready for pickup', sub: `Show token ${fmtToken(order.daily_order_number, order.order_type)} at the counter` }
+      : { Icon: BellRing, tone: 'bg-green-50 text-green-600', title: 'Your food is ready', sub: 'It is on its way to your table' };
+  }
+  if (st === 'served') return { Icon: UtensilsCrossed, tone: 'bg-green-50 text-green-600', title: 'Enjoy your meal' };
+  return { Icon: PartyPopper, tone: 'bg-green-50 text-green-600', title: 'Your orders' };
+}
+
 function deliveryStage(order) {
   const ds = order.delivery_status;
   if (ds === 'delivered') return 'delivered';
@@ -619,10 +644,21 @@ export default function OrderConfirmation() {
             </>
           ) : (
             <>
-              <div className="w-16 h-16 rounded-full bg-green-50 text-green-600 flex items-center justify-center mx-auto mb-2"><PartyPopper className="w-8 h-8" /></div>
-              <h1 className="m-title text-2xl text-gray-900">{t('order.title')}</h1>
-              <p className="text-gray-500 text-sm mt-1">
-                {activeCount} active order{activeCount !== 1 ? 's' : ''} ·{' '}
+              {(() => {
+                // The headline is the latest open order's state, not a generic title
+                const h = trackHeadline(orders.find((o) => !['paid', 'cancelled'].includes(o.status)));
+                return (
+                  <>
+                    <div className={`w-16 h-16 rounded-full ${h.tone} flex items-center justify-center mx-auto mb-2`}>
+                      <h.Icon className={`w-8 h-8 ${h.spin ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                    </div>
+                    <h1 className="m-title text-2xl text-gray-900" data-testid="track-headline">{h.title}</h1>
+                    {h.sub && <p className="text-gray-600 text-sm mt-1">{h.sub}</p>}
+                  </>
+                );
+              })()}
+              <p className="text-gray-500 text-xs mt-1.5">
+                {activeCount > 1 ? `${activeCount} active orders · ` : ''}
                 {live
                   ? <span className="text-green-700 font-semibold"><span className="inline-block w-2 h-2 rounded-full bg-green-500 mr-1 align-middle animate-pulse" aria-hidden="true" />Live updates on</span>
                   : <span className="text-amber-700 font-semibold">Reconnecting — showing last known status</span>}
@@ -631,7 +667,7 @@ export default function OrderConfirmation() {
                 <button
                   onClick={handleShowTableBill}
                   disabled={loadingBill}
-                  className="mt-3 px-4 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-600 text-xs font-semibold hover:bg-gray-50 transition-colors disabled:opacity-60 inline-flex items-center gap-1.5"
+                  className="mt-3 px-4 min-h-[36px] rounded-full bg-white border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition-colors disabled:opacity-60 inline-flex items-center gap-1.5"
                 >
                   {loadingBill ? '…' : <><Receipt className="w-3.5 h-3.5" />{t('order.viewTableBill')}</>}
                 </button>
@@ -930,7 +966,12 @@ export default function OrderConfirmation() {
                       </button>
                     </div>
                   </div>
-                ) : (isPending || ['confirmed', 'preparing'].includes(order.status)) && (
+                ) : isAccepted && ['confirmed', 'preparing'].includes(order.status) ? (
+                  <p className="text-xs text-gray-500 flex items-center justify-center gap-1.5 py-1">
+                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                    {order.status === 'confirmed' ? 'The café has accepted it, so it can no longer be cancelled' : 'Being prepared, so it can no longer be cancelled'}
+                  </p>
+                ) : isPending && (
                   <button
                     onClick={() => isPending && setConfirmCancel(order.id)}
                     disabled={isAccepted || cancelling === order.id}
@@ -1100,9 +1141,9 @@ export default function OrderConfirmation() {
         {/* Order more (the header has "+ New Order" once everything is done) */}
         {!allDone && <button
           onClick={() => navigate(`/cafe/${slug}/menu`)}
-          className="btn-primary w-full"
+          className="btn-primary w-full inline-flex items-center justify-center gap-1.5"
         >
-          + Order More Items
+          <Plus className="w-4 h-4" aria-hidden="true" />Order more items
         </button>}
 
         <p className="text-center text-xs text-gray-400">

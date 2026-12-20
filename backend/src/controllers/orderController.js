@@ -40,6 +40,18 @@ const canAccessOrder = (req, storedToken) => !storedToken || hasOrderToken(req, 
 
 const { canonicalTableLabel } = require('../utils/tableLabel');
 
+// Name to record against an action: "Ravi (cashier)" for staff, "Owner" otherwise
+async function actorFor(req) {
+  if (req.role === 'STAFF' && req.staffId) {
+    const r = await db.query('SELECT name FROM cafe_staff WHERE id = $1 AND cafe_id = $2', [req.staffId, req.cafeId]).catch(() => null);
+    const name = r?.rows?.[0]?.name || 'Staff';
+    return { type: 'staff', id: req.staffId, name: `${name} (${req.staffRole || 'staff'})`.slice(0, 100) };
+  }
+  return { type: 'owner', id: req.cafeId, name: 'Owner' };
+}
+const canVoidServed = (req) => req.role === 'OWNER' || (req.role === 'STAFF' && req.staffRole === 'manager');
+
+
 // A table's secret QR token → { id, label } (null if unknown/inactive)
 async function tableFromQrToken(q, cafeId, token) {
   if (typeof token !== 'string' || !/^[a-f0-9]{32,128}$/i.test(token.trim())) return null;
@@ -1331,7 +1343,7 @@ exports.getOrders = asyncHandler(async (req, res) => {
               o.platform_fee, o.platform_fee_rate,
               o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
               o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online, o.platform_discount_amount,
-              o.payment_verified, o.cancellation_reason, o.payment_mode, o.cash_received, o.payment_splits, o.comp_type, o.comp_note, o.comp_by,
+              o.payment_verified, o.cancellation_reason, o.cancelled_by, o.cancel_after_served, o.payment_mode, o.cash_received, o.payment_splits, o.comp_type, o.comp_note, o.comp_by,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
               o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints, o.comp_type
@@ -1447,6 +1459,10 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   if (status === 'cancelled' && req.role === 'STAFF' && !['manager', 'cashier'].includes(req.staffRole)) {
     return fail(res, 'Ask the counter to cancel the whole order — you can cancel single dishes', 403);
   }
+  // Every cancel says why: it is what the owner reads when revenue looks low
+  if (status === 'cancelled' && !String(cancellation_reason || '').trim()) {
+    return fail(res, 'Give a reason for cancelling this order', 400);
+  }
   // Floor staff accept a customer's order and serve food; cooking steps
   // belong to the kitchen
   if (req.role === 'STAFF' && req.staffRole === 'waiter' && !['confirmed', 'served'].includes(status)) {
@@ -1476,7 +1492,13 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
             -- paid in full already (online, or at the counter earlier):
             -- "complete" is then allowed from any active state
             (COALESCE(payment_verified, false) OR comp_type IS NOT NULL
-              OR (amount_paid > 0 AND amount_paid >= COALESCE(final_amount, total_amount) - 0.004)) AS paid_in_full
+              OR (amount_paid > 0 AND amount_paid >= COALESCE(final_amount, total_amount) - 0.004)) AS paid_in_full,
+            COALESCE(amount_paid, 0) > 0 AS any_paid,
+            -- the food reached the customer at some point (stepping the
+            -- order back from Served does not undo that)
+            (status = 'served'
+              OR EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = orders.id AND oi.served_at IS NOT NULL)
+              OR EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = orders.id AND e.to_status = 'served')) AS was_served
      FROM orders WHERE id = $1 AND cafe_id = $2`,
     [id, req.cafeId]
   );
@@ -1486,7 +1508,16 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   }
   const { status: currentStatus, paid_in_full: isPrepaid, online_paid: isOnlinePaid,
           razorpay_transfer_id: existingTransferId,
-          payment_mode: existingPaymentMode } = currentRow.rows[0];
+          payment_mode: existingPaymentMode, was_served: wasServed, any_paid: anyPaid } = currentRow.rows[0];
+
+  // Once food was served or money taken, only the manager or owner can void it
+  if (status === 'cancelled' && (wasServed || anyPaid) && !canVoidServed(req)) {
+    await client.query('ROLLBACK');
+    return fail(res, wasServed
+      ? 'The food was already served. Only the manager or owner can cancel this order'
+      : 'Money was already taken for this order. Only the manager or owner can cancel it', 403);
+  }
+  const actor = await actorFor(req);
 
   // Prepaid orders (Razorpay already charged) may be completed from any active state —
   // staff don't need to open the billing modal; they just mark it done.
@@ -1548,8 +1579,18 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
     );
   }
   if (status === 'cancelled') {
-    // No sale, no platform fee (money already taken is shown as a refund owed)
-    setClauses.push('commission_amount = 0', "commission_status = 'pending'");
+    setClauses.push(`cancelled_by = $${idx++}`, 'cancelled_at = NOW()', `cancel_after_served = $${idx++}`);
+    params.push(actor.name, !!wasServed);
+    if (wasServed) {
+      // The meal was eaten: cancelling it afterwards does not cancel
+      // DineVerse's fee, so the café still owes it
+      setClauses.push(
+        'commission_amount = GREATEST(0, COALESCE(platform_fee, 0) + COALESCE(growth_fee, 0))',
+        "commission_status = 'cash_due'");
+    } else {
+      // No sale, no platform fee (money already taken is shown as a refund owed)
+      setClauses.push('commission_amount = 0', "commission_status = 'pending'");
+    }
   }
   if (status === 'paid') {
     // DineVerse's fee is recorded in the same statement as the payment, so a
@@ -1665,12 +1706,10 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
 
   // Log the status transition (fire-and-forget)
   db.query(
-    `INSERT INTO order_events (order_id, from_status, to_status, actor_type, actor_id, actor_name)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [id, fromStatus, status,
-     req.role === 'STAFF' ? 'staff' : 'owner',
-     req.staffId || req.cafeId,
-     null]
+    `INSERT INTO order_events (order_id, from_status, to_status, actor_type, actor_id, actor_name, note)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [id, fromStatus, status, actor.type, actor.id, actor.name,
+     status === 'cancelled' ? String(cancellation_reason).trim().slice(0, 500) + (wasServed ? ' (after food was served)' : '') : null]
   ).catch((err) => logger.warn('order_events insert failed for order %s: %s', id, err.message));
 
   const updatedOrder = result.rows[0];
@@ -2879,8 +2918,12 @@ exports.cancelItem = asyncHandler(async (req, res) => {
   let cancelledId = itemId;
   let itemResult;
   const { rows: [line] } = await db.query(
-    `SELECT quantity FROM order_items WHERE id = $1 AND order_id = $2 AND item_status != 'cancelled'`, [itemId, id]);
+    `SELECT quantity, item_name, item_status, served_at FROM order_items WHERE id = $1 AND order_id = $2 AND item_status != 'cancelled'`, [itemId, id]);
   if (!line) return fail(res, 'Item not found or already cancelled', 404);
+  if ((line.item_status === 'served' || line.served_at) && !canVoidServed(req)) {
+    return fail(res, 'This dish was already served. Only the manager or owner can take it off the bill', 403);
+  }
+  const actor = await actorFor(req);
   if (qty != null && qty < line.quantity) {
     cancelledId = await cancelPartOfLine(id, itemId, qty, reason.trim(), foodMade, orderCheck.rows[0].status);
     if (!cancelledId) return fail(res, 'Item not found or already cancelled', 404);
@@ -2895,6 +2938,14 @@ exports.cancelItem = asyncHandler(async (req, res) => {
     );
     if (itemResult.rows.length === 0) return fail(res, 'Item not found or already cancelled', 404);
   }
+
+  await db.query('UPDATE order_items SET cancelled_by = $1 WHERE id = $2', [actor.name, cancelledId]);
+  db.query(
+    `INSERT INTO order_events (order_id, from_status, to_status, actor_type, actor_id, actor_name, note)
+     VALUES ($1, $2, $2, $3, $4, $5, $6)`,
+    [id, orderCheck.rows[0].status, actor.type, actor.id, actor.name,
+     `Dish cancelled: ${qty != null && qty < line.quantity ? qty : line.quantity} x ${line.item_name}: ${reason.trim()}`.slice(0, 500)]
+  ).catch((err) => logger.warn('order_events insert failed for item cancel %s: %s', id, err.message));
 
   // Whole order void if nothing is left; refunds for prepaid orders
   await settleItemRemoval(id, cancelledId, reason.trim());
@@ -3139,4 +3190,17 @@ exports.getTableByToken = asyncHandler(async (req, res) => {
   const table = await tableFromQrToken(db, cafeRes.rows[0].id, req.params.token);
   if (!table) return fail(res, 'Unknown table QR code', 404);
   ok(res, { table_number: table.label });
+});
+
+
+// The order's activity log for the owner/manager: every status change and
+// cancel, who did it and when
+exports.getOrderEvents = asyncHandler(async (req, res) => {
+  const { rows } = await db.query(
+    `SELECT e.from_status, e.to_status, e.actor_type, e.actor_name, e.note, e.created_at
+       FROM order_events e JOIN orders o ON o.id = e.order_id
+      WHERE e.order_id = $1 AND o.cafe_id = $2
+      ORDER BY e.created_at ASC LIMIT 200`,
+    [req.params.id, req.cafeId]);
+  ok(res, { events: rows });
 });

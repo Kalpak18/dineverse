@@ -261,10 +261,12 @@ test('once food is served the tracking card no longer says it is being prepared'
   const order = await orderViaUi(page, c);
   const { token } = await login(c.cafe.email);
   await advance(token, order.id, 'confirmed');
-  await expect(page.getByRole('button', { name: /the café has accepted it/ })).toBeVisible();
+  await expect(page.getByText(/The café has accepted it, so it can no longer be cancelled/)).toBeVisible();
+  await expect(page.getByTestId('track-headline')).toHaveText('Order accepted');
   await advance(token, order.id, 'served');
   await expect(page.getByText('Served').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /Cannot cancel/ })).toHaveCount(0);
+  await expect(page.getByTestId('track-headline')).toHaveText('Enjoy your meal');
+  await expect(page.getByText(/can no longer be cancelled/)).toHaveCount(0);
 });
 
 test('the customer\'s note is on the cashier\'s order card, not only inside the order', async ({ page }) => {

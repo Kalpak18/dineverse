@@ -10,6 +10,7 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import toast from 'react-hot-toast';
 import { Download, CircleDot, Settings, Printer, Pencil, Trash, Armchair, X, Check, Users, RefreshCw } from 'lucide-react';
 import QRCode from 'qrcode';
+import NfcTagWriter from '../../components/NfcTagWriter';
 import JSZip from 'jszip';
 import { io } from 'socket.io-client';
 import SOCKET_URL from '../../utils/socketUrl';
@@ -30,7 +31,7 @@ function QRModal({ table, slug, onClose, onRotated }) {
   const url = tableQrUrl(slug, table);
 
   const handleRotate = async () => {
-    if (!window.confirm(`Make a new QR code for ${table.label}? The old printed code will stop confirming the table.`)) return;
+    if (!window.confirm(`Make a new QR code for ${table.label}? The old printed code and any NFC tag will stop confirming the table. Write the tag again after.`)) return;
     setRotating(true);
     try {
       const { data } = await rotateTableQr(table.id);
@@ -62,7 +63,7 @@ function QRModal({ table, slug, onClose, onRotated }) {
       className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/50"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-xs text-center space-y-4">
+      <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-xs text-center space-y-4 max-h-[92vh] overflow-y-auto">
         <h3 className="font-bold text-gray-900">QR Code — {table.label}</h3>
         <p className="text-xs text-gray-400 break-all">{url}</p>
         <div className="flex justify-center">
@@ -72,6 +73,7 @@ function QRModal({ table, slug, onClose, onRotated }) {
           <button onClick={handleDownload} className="btn-primary flex-1 text-sm min-h-[44px] inline-flex items-center justify-center gap-1.5"><Download className="w-4 h-4" />Download</button>
           <button onClick={onClose} className="btn-secondary flex-1 text-sm min-h-[44px]">Close</button>
         </div>
+        <NfcTagWriter url={url} label={table.label} />
         <button onClick={handleRotate} disabled={rotating}
           className="w-full text-xs text-gray-500 underline min-h-[36px] disabled:opacity-50">
           {rotating ? 'Generating…' : 'QR code photographed or shared? Make a new one'}

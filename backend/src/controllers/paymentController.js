@@ -294,7 +294,7 @@ exports.webhookHandler = asyncHandler(async (req, res) => {
              commission_payment_id   = $2
          WHERE cafe_id = $1
            AND commission_status = 'cash_due'
-           AND status = 'paid'
+           AND (status = 'paid' OR (status = 'cancelled' AND cancel_after_served))
          RETURNING id`,
         [cafeId, razorpay_payment_id]
       );
@@ -841,7 +841,7 @@ exports.verifyCommissionPayment = asyncHandler(async (req, res) => {
          commission_payment_id    = $2
      WHERE cafe_id = $1
        AND commission_status = 'cash_due'
-       AND status = 'paid'
+       AND (status = 'paid' OR (status = 'cancelled' AND cancel_after_served))
      RETURNING id`,
     [cafeId, razorpay_payment_id]
   );

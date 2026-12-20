@@ -202,6 +202,9 @@ export default function CustomerBottomNav() {
     </div>
   );
 
+  // Checkout gets the whole bottom of the screen for its Place Order bar
+  if (path === `/cafe/${slug}/cart`) return null;
+
   return (
     <>
       {/* Alerts live in the bottom bar only: a floating bell covered page buttons */}

@@ -912,3 +912,46 @@ exports.getGrowthStats = asyncHandler(async (req, res) => {
     accounts: Number(c.accounts), new_accounts: Number(c.new_accounts),
   });
 });
+
+// Cancellations per café: how much is being voided, how much of it after the
+// food was served, and by whom. High rates are flagged for a look.
+exports.getCancellations = asyncHandler(async (req, res) => {
+  const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 365);
+  const { rows } = await db.query(
+    `WITH o AS (
+       SELECT * FROM orders WHERE created_at >= NOW() - ($1 || ' days')::interval AND COALESCE(source, '') <> 'demo'
+     ), items AS (
+       SELECT o.cafe_id, COUNT(*)::int AS n, COALESCE(SUM(oi.subtotal), 0)::float AS value
+         FROM order_items oi JOIN o ON o.id = oi.order_id
+        WHERE oi.item_status = 'cancelled' AND o.status <> 'cancelled'
+        GROUP BY o.cafe_id
+     ), who AS (
+       SELECT cafe_id, jsonb_agg(jsonb_build_object('name', by_name, 'count', n) ORDER BY n DESC) AS by_person
+         FROM (SELECT cafe_id, COALESCE(cancelled_by, 'Not recorded') AS by_name, COUNT(*)::int AS n
+                 FROM o WHERE status = 'cancelled' GROUP BY cafe_id, by_name) t
+        GROUP BY cafe_id
+     )
+     SELECT c.id, c.name, c.slug,
+            COUNT(o.id)::int                                                         AS orders,
+            COUNT(o.id) FILTER (WHERE o.status = 'cancelled')::int                   AS cancelled,
+            COUNT(o.id) FILTER (WHERE o.status = 'cancelled' AND o.cancel_after_served)::int AS cancelled_after_served,
+            COALESCE(SUM(o.final_amount) FILTER (WHERE o.status = 'cancelled'), 0)::float  AS cancelled_value,
+            COALESCE(SUM(o.final_amount) FILTER (WHERE o.status = 'paid'), 0)::float       AS paid_value,
+            COALESCE(SUM(o.commission_amount) FILTER (WHERE o.status = 'cancelled' AND o.cancel_after_served), 0)::float AS fee_kept,
+            COALESCE(i.n, 0)     AS items_cancelled,
+            COALESCE(i.value, 0) AS items_cancelled_value,
+            COALESCE(w.by_person, '[]'::jsonb) AS by_person
+       FROM cafes c
+       JOIN o ON o.cafe_id = c.id
+       LEFT JOIN items i ON i.cafe_id = c.id
+       LEFT JOIN who   w ON w.cafe_id = c.id
+      GROUP BY c.id, i.n, i.value, w.by_person
+      ORDER BY COALESCE(SUM(o.final_amount) FILTER (WHERE o.status = 'cancelled'), 0) + COALESCE(i.value, 0) DESC, c.name`,
+    [String(days)]);
+  for (const r of rows) {
+    r.rate = r.orders ? Math.round((r.cancelled / r.orders) * 1000) / 10 : 0;
+    // A look is worth it: many cancels, or any after the food was served
+    r.flag = r.cancelled_after_served > 0 || (r.orders >= 10 && r.rate >= 10);
+  }
+  ok(res, { days, cafes: rows });
+});

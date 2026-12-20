@@ -595,25 +595,26 @@ function OrderCard({ order, slug, cafeInfo, socketRef, onCancel, onDismiss, onRe
           {order.status === 'paid' && (
             <button
               onClick={() => setReceiptOrder(order)}
-              className="flex-1 py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
+              className="flex-1 min-h-[40px] rounded-xl border border-gray-200 bg-white text-gray-800 text-xs font-semibold hover:bg-gray-50 transition-colors inline-flex items-center justify-center gap-1.5"
             >
-              <Receipt className="w-3.5 h-3.5" />View Receipt
+              <Receipt className="w-3.5 h-3.5" />Receipt
             </button>
           )}
           {order.status === 'paid' && onReorder && (order.items || []).length > 0 && (
             <button
               onClick={() => onReorder(order)}
-              className="flex-1 py-2 rounded-xl border border-brand-200 text-brand-600 text-xs font-semibold hover:bg-brand-50 transition-colors inline-flex items-center justify-center gap-1.5"
+              className="flex-1 min-h-[40px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
             >
-              <RotateCcw className="w-3.5 h-3.5" />Re-order
+              <RotateCcw className="w-3.5 h-3.5" />Order again
             </button>
           )}
           {isTerminal && (
             <button
               onClick={() => onDismiss(order.id)}
-              className="py-2 px-3 rounded-xl border border-gray-200 text-gray-400 text-xs font-medium hover:bg-gray-50 transition-colors"
+              aria-label="Hide this order from the list"
+              className="min-h-[40px] px-3 rounded-xl text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors"
             >
-              Dismiss
+              Hide
             </button>
           )}
         </div>

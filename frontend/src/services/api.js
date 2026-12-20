@@ -191,6 +191,7 @@ export const adminBroadcast           = (data) => adminApi.post('/admin/broadcas
 export const adminNotifyCafe          = (id, data) => adminApi.post(`/admin/cafes/${id}/notify`, data);
 export const getPublicSetting         = (key) => api.get(`/admin/public-settings/${key}`);
 export const adminGetCommissionReport = (params) => adminApi.get('/admin/commission', { params });
+export const adminGetCancellations = (params) => adminApi.get('/admin/cancellations', { params });
 export const adminGetSettlements      = (params) => adminApi.get('/admin/commission/settlements', { params });
 export const adminCollectCommission   = (data)   => adminApi.post('/admin/commission/collect', data);
 export const adminRemindBalance       = (cafe_id) => adminApi.post('/admin/commission/remind', { cafe_id });
@@ -301,6 +302,7 @@ export const getPresignedUrl = (contentType, size, uploadType) =>
 export const getOrders = (params) => api.get('/orders', { params });
 export const getKitchenOrders = () => api.get('/orders/kitchen');
 export const getOrderById = (id) => api.get(`/orders/${id}`);
+export const getOrderEvents = (id) => api.get(`/orders/${id}/events`);
 // bill_total: the whole bill the cash was handed over for (a table's bill
 // spans several orders) — the server works out change from it
 export const updateOrderStatus = (id, status, cash_received = null, cancellation_reason = null, payment_mode = null, payment_splits = null, bill_total = null, food_made = null) =>

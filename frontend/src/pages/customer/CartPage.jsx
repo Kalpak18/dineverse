@@ -720,7 +720,7 @@ export default function CartPage() {
     : slowNetwork ? 'Still sending — the connection is slow…' : 'Sending your order to the café…';
 
   return (
-    <div className="max-w-2xl mx-auto m-page-surface min-h-screen" style={{ paddingBottom: 'calc(11rem + env(safe-area-inset-bottom))' }}>
+    <div className="max-w-2xl mx-auto m-page-surface min-h-screen" style={{ paddingBottom: 'calc(8rem + env(safe-area-inset-bottom))' }}>
       {/* While the order is on its way nothing else can be tapped — no
           half-sent orders, no double taps, no leaving mid-way */}
       {loading && (
@@ -1069,67 +1069,67 @@ export default function CartPage() {
         onRemove={handleRemoveCoupon}
       />
 
+      <div className="mx-4 mt-3 bg-white border border-gray-200 rounded-xl p-4">
+        <p className="text-sm font-semibold text-gray-700 mb-2.5">{t('cart.addTip')}</p>
+        <div className="flex gap-2 flex-wrap">
+          {TIP_OPTIONS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTip(t)}
+              className={`px-3 min-h-[40px] rounded-lg text-sm font-medium border transition-colors ${
+                tip === t
+                  ? 'bg-brand-500 text-white border-brand-500'
+                  : 'bg-white text-gray-600 border-gray-200 hover:border-brand-300'
+              }`}
+            >
+              {t === 0 ? 'No tip' : c(t)}
+            </button>
+          ))}
+          <input
+            type="number"
+            min="0"
+            placeholder="Custom"
+            inputMode="numeric"
+            aria-label="Custom tip"
+            className="border border-gray-200 rounded-lg px-3 min-h-[40px] text-sm w-24 focus:border-brand-400 outline-none"
+            value={tip > 0 && !TIP_OPTIONS.includes(tip) ? tip : ''}
+            onChange={(e) => setTip(Math.max(0, parseFloat(e.target.value) || 0))}
+          />
+        </div>
+      </div>
+
       <div className="mx-4 mt-4 bg-gray-50 rounded-xl p-4">
         <h3 className="font-semibold text-gray-800 mb-3">{t('cart.summary')}</h3>
-        <div className="space-y-1 text-sm">
-          {items.map((item) => (
-            <div key={item.id} className="flex justify-between text-gray-600">
-              <span>{localized(item, 'name', lang)} × {item.quantity}</span>
-              <span>{c(parseFloat(item.price) * item.quantity)}</span>
+        <div className="space-y-3 text-sm">
+          {/* Prices already include GST: one line, tax shown small under it.
+              GST added on top: the CGST/SGST lines the customer pays. */}
+          {hasGst && taxInclusive && (
+            <div>
+              <div className="flex justify-between text-gray-600">
+                <span>Item total</span>
+                <span>{c(total)}</span>
+              </div>
+              <p className="text-[11px] text-gray-400 mt-0.5">Includes GST {c(totalTax)} (CGST {c(totalTax / 2)} + SGST {c(totalTax / 2)})</p>
             </div>
-          ))}
-        </div>
-
-        <div className="border-t border-gray-200 mt-4 pt-4 space-y-3 text-sm">
-          {hasGst && (
-            <div className="rounded-2xl bg-white border border-gray-200 p-3">
-              <p className="text-xs uppercase tracking-[0.18em] font-semibold text-gray-500 mb-3">
-                {taxInclusive
-                  ? 'GST included in menu prices'
-                  : 'GST is calculated on your subtotal'}
-              </p>
-              {taxInclusive ? (
-                <>
-                  <div className="flex justify-between text-gray-500">
-                    <span>Base amount</span>
-                    <span>{c(taxableAmt)}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-500">
-                    <span>CGST ({(gstRate / 2).toFixed(1)}%)</span>
-                    <span>{c(totalTax / 2)}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-500">
-                    <span>SGST ({(gstRate / 2).toFixed(1)}%)</span>
-                    <span>{c(totalTax / 2)}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-700 font-medium border-t border-gray-100 pt-3">
-                    <span>Total item price</span>
-                    <span>{c(total)}</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex justify-between text-gray-600">
-                    <span>Subtotal</span>
-                    <span>{c(total)}</span>
-                  </div>
-                  {discountAmt > 0 && (
-                    <div className="flex justify-between text-green-600 font-medium">
-                      <span>Discount</span>
-                      <span>-{c(discountAmt)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-gray-500">
-                    <span>CGST ({(gstRate / 2).toFixed(1)}%)</span>
-                    <span>{c(totalTax / 2)}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-500">
-                    <span>SGST ({(gstRate / 2).toFixed(1)}%)</span>
-                    <span>{c(totalTax / 2)}</span>
-                  </div>
-                </>
+          )}
+          {hasGst && !taxInclusive && (
+            <>
+              <div className="flex justify-between text-gray-600">
+                <span>Subtotal</span>
+                <span>{c(total)}</span>
+              </div>
+              {discountAmt > 0 && (
+                <div className="flex justify-between text-green-600 font-medium">
+                  <span>Discount</span>
+                  <span>-{c(discountAmt)}</span>
+                </div>
               )}
-            </div>
+              <div className="flex justify-between text-gray-500">
+                <span>GST {gstRate}% (CGST + SGST)</span>
+                <span>{c(totalTax)}</span>
+              </div>
+            </>
           )}
 
           {!hasGst && (
@@ -1217,37 +1217,7 @@ export default function CartPage() {
         </fieldset>
       )}
 
-      <div className="mx-4 mt-3 bg-white border border-gray-200 rounded-xl p-4">
-        <p className="text-sm font-semibold text-gray-700 mb-2.5">{t('cart.addTip')}</p>
-        <div className="flex gap-2 flex-wrap">
-          {TIP_OPTIONS.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTip(t)}
-              className={`px-3 min-h-[40px] rounded-lg text-sm font-medium border transition-colors ${
-                tip === t
-                  ? 'bg-brand-500 text-white border-brand-500'
-                  : 'bg-white text-gray-600 border-gray-200 hover:border-brand-300'
-              }`}
-            >
-              {t === 0 ? 'No tip' : c(t)}
-            </button>
-          ))}
-          <input
-            type="number"
-            min="0"
-            placeholder="Custom"
-            inputMode="numeric"
-            aria-label="Custom tip"
-            className="border border-gray-200 rounded-lg px-3 min-h-[40px] text-sm w-24 focus:border-brand-400 outline-none"
-            value={tip > 0 && !TIP_OPTIONS.includes(tip) ? tip : ''}
-            onChange={(e) => setTip(Math.max(0, parseFloat(e.target.value) || 0))}
-          />
-        </div>
-      </div>
-
-      <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 py-4" style={{ bottom: 'calc(60px + env(safe-area-inset-bottom))' }}>
+      <div className="fixed left-0 right-0 bottom-0 z-30 bg-white border-t border-gray-200 px-4 pt-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]" style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
         <div className="max-w-2xl mx-auto space-y-2">
           {!cafeOpen && (
             <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700 font-medium">

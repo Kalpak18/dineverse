@@ -868,7 +868,7 @@ export default function MenuPage() {
               <span className="block text-sm font-bold">{itemCount} item{itemCount !== 1 ? 's' : ''} · {cMenu(total)}</span>
               <span className="block text-[11px] opacity-80">Taxes &amp; charges at checkout</span>
             </span>
-            <span className="font-bold text-sm">{t('menu.viewCart')} ›</span>
+            <span className="font-bold text-sm inline-flex items-center gap-0.5">{t('menu.viewCart')}<ChevronRight className="w-4 h-4" aria-hidden="true" /></span>
           </button>
         )}
       </div>
