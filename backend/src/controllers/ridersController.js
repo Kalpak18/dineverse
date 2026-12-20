@@ -181,6 +181,7 @@ exports.updateSelfDeliveryStatus = asyncHandler(async (req, res) => {
         `UPDATE order_items SET item_status = 'served', served_at = COALESCE(served_at, NOW())
           WHERE order_id = $1 AND item_status NOT IN ('cancelled', 'served')`, [orderId]);
       req.io?.to(`order:${orderId}`).emit('order_updated', { id: orderId, status: 'paid' });
+      req.io?.to(`cafe:${req.cafeId}`).emit('order_updated', { id: orderId, status: 'paid' });
       require('./orderController').onOrderClosed(req.cafeId, orderId);
     }
   }
