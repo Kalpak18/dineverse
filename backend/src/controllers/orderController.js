@@ -49,6 +49,17 @@ async function actorFor(req) {
   }
   return { type: 'owner', id: req.cafeId, name: 'Owner' };
 }
+// When a counter that was offline syncs: the time the sale really happened.
+// Only a sensible past moment is taken (not in the future, at most 3 days
+// back); anything else falls back to now.
+function offlineTime(v) {
+  if (typeof v !== 'string') return null;
+  const t = new Date(v);
+  const now = Date.now();
+  if (Number.isNaN(t.getTime()) || t.getTime() > now + 5 * 60 * 1000 || t.getTime() < now - 3 * 24 * 3600 * 1000) return null;
+  return t.toISOString();
+}
+const offlineRef = (v) => (typeof v === 'string' && /^[A-Z0-9-]{1,40}$/i.test(v) ? v.toUpperCase() : null);
 const canVoidServed = (req) => req.role === 'OWNER' || (req.role === 'STAFF' && req.staffRole === 'manager');
 
 
@@ -755,6 +766,14 @@ exports.createOrder = asyncHandler(async (req, res) => {
          staff ? 'confirmed' : 'pending', staff?.addedTo || null, staff?.demo ? 'demo' : staff ? 'staff' : 'customer',
          staff?.comp?.type || null, staff?.comp?.note || null, staff?.comp?.by || null, staff?.comp ? 'comp' : null]
       );
+      // Billed offline: keep the printed bill number and the real sale time
+      if (staff?.offline && (staff.offlineRef || staff.offlineAt)) {
+        const { rows: [t] } = await client.query(
+          `UPDATE orders SET offline_ref = $2, offline_at = $3::timestamptz, created_at = COALESCE($3::timestamptz, created_at)
+            WHERE id = $1 RETURNING created_at`,
+          [orderResult.rows[0].id, staff.offlineRef, staff.offlineAt]);
+        orderResult.rows[0].created_at = t.created_at;
+      }
     } catch (insertErr) {
       await client.query('ROLLBACK');
       client.release();
@@ -994,6 +1013,7 @@ exports.prepareStaffOrder = asyncHandler(async (req, res, next) => {
   if (!cafe) return fail(res, 'Café not found', 404);
   const orderType = ['dine-in', 'takeaway'].includes(req.body.order_type) ? req.body.order_type : 'takeaway';
   const offline = req.body.offline;   // entered while the counter had no internet
+  const { offline_ref: rawOfflineRef, offline_at: rawOfflineAt } = req.body;
   const rawComp = req.body.comp;      // { type: 'staff' | 'guest', note? }: a free order
   let table = null;
   if (orderType === 'dine-in') {
@@ -1016,7 +1036,8 @@ exports.prepareStaffOrder = asyncHandler(async (req, res, next) => {
   };
   const comp = await compFrom(req, res, rawComp);
   if (comp === false) return;
-  req.staffOrder = { table, partyId: null, addedTo: null, offline: offline === true, comp };
+  req.staffOrder = { table, partyId: null, addedTo: null, offline: offline === true, comp,
+    offlineRef: offline === true ? offlineRef(rawOfflineRef) : null, offlineAt: offline === true ? offlineTime(rawOfflineAt) : null };
   next();
 });
 
@@ -1055,6 +1076,7 @@ exports.prepareAddItems = asyncHandler(async (req, res, next) => {
   if (base.status === 'cancelled') return fail(res, 'This order was cancelled — start a new order instead', 400);
   if (base.order_type === 'delivery') return fail(res, 'For a delivery, place a new delivery order', 400);
   const offline = req.body.offline === true;
+  const { offline_ref: rawOfflineRef, offline_at: rawOfflineAt } = req.body;
   req.params.slug = base.slug;
   req.body = {
     order_type: base.order_type,
@@ -1073,6 +1095,8 @@ exports.prepareAddItems = asyncHandler(async (req, res, next) => {
     partyId: base.party_id,
     addedTo: base.added_to_order_id || base.id,
     offline,
+    offlineRef: offline ? offlineRef(rawOfflineRef) : null,
+    offlineAt: offline ? offlineTime(rawOfflineAt) : null,
     // More items on a staff meal / on-the-house order are free too
     comp: base.comp_type ? { type: base.comp_type, note: base.comp_note, by: base.comp_by } : null,
   };
@@ -1105,6 +1129,8 @@ exports.recordPayment = asyncHandler(async (req, res) => {
     // A table settled while the counter was offline: the guests have paid
     // and left, so the order closes whatever stage it shows
     close: req.body.close === true,
+    // Taken while the counter was offline: when the money actually came in
+    paidAt: req.body.offline === true ? offlineTime(req.body.paid_at) : null,
     actorType: req.role === 'STAFF' ? 'staff' : 'owner', actorId: req.staffId || req.cafeId,
   });
   if (r.error) return fail(res, r.error, r.status);
@@ -1115,7 +1141,7 @@ exports.recordPayment = asyncHandler(async (req, res) => {
 // devices can't both take the same payment), closes it if it was Ready/Served
 // and tells every screen. Shared by Mark Paid and "I've paid by UPI".
 // Returns { order } or { error, status }.
-async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, billTotal = null, close = false, actorType, actorId, note = '' }) {
+async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, billTotal = null, close = false, paidAt = null, actorType, actorId, note = '' }) {
   const client = await db.pool.connect();
   let released = false;
   try {
@@ -1138,7 +1164,7 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
     await client.query(
       `UPDATE orders SET
           amount_paid  = COALESCE(final_amount, total_amount),
-          paid_at      = NOW(),
+          paid_at      = COALESCE($7::timestamptz, NOW()),
           payment_mode = $2,
           cash_received = $3,
           change_amount = CASE WHEN $3::numeric IS NULL THEN NULL
@@ -1150,7 +1176,7 @@ async function applyPayment({ io, id, cafeId, mode, cash = null, splits = null, 
           status = CASE WHEN $6 THEN 'paid' ELSE status END,
           updated_at = NOW()
         WHERE id = $1`,
-      [id, mode, cash, billTotal, splits, closes]
+      [id, mode, cash, billTotal, splits, closes, paidAt]
     );
     if (closes) {
       await client.query(
@@ -1343,7 +1369,7 @@ exports.getOrders = asyncHandler(async (req, res) => {
               o.platform_fee, o.platform_fee_rate,
               o.first_visit_discount, o.instant_discount, o.ladder_key, o.credits_used, o.credits_earned,
               o.advance_pct, o.advance_amount, o.advance_status, o.advance_utr, o.advance_paid_at, o.advance_mode, o.fee_online, o.platform_discount_amount,
-              o.payment_verified, o.cancellation_reason, o.cancelled_by, o.cancel_after_served, o.payment_mode, o.cash_received, o.payment_splits, o.comp_type, o.comp_note, o.comp_by,
+              o.payment_verified, o.cancellation_reason, o.cancelled_by, o.cancel_after_served, o.offline_ref, o.offline_at, o.payment_mode, o.cash_received, o.payment_splits, o.comp_type, o.comp_note, o.comp_by,
               o.notes, o.created_at, o.updated_at,
               o.table_id, o.table_verified, o.party_id, o.moved_from_table, o.moved_at,
               o.amount_paid, o.paid_at, o.added_to_order_id, o.source, o.rush_at, o.receipt_prints, o.comp_type

@@ -48,6 +48,18 @@ export function priceOrder(lines, cafe) {
 
 let seq = Number(localStorage.getItem('dv_off_seq') || 0);
 const nextNo = () => { seq += 1; try { localStorage.setItem('dv_off_seq', String(seq)); } catch { /* */ } return seq; };
+// Two counters offline at once must not print the same bill number: each
+// device has its own two-letter code (OFF-K7-3 here, OFF-P2-3 on the other)
+function deviceCode() {
+  let d = null;
+  try { d = localStorage.getItem('dv_off_dev'); } catch { /* */ }
+  if (!d || !/^[A-Z0-9]{2}$/.test(d)) {
+    const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    d = chars[Math.floor(Math.random() * chars.length)] + chars[Math.floor(Math.random() * chars.length)];
+    try { localStorage.setItem('dv_off_dev', d); } catch { /* */ }
+  }
+  return d;
+}
 
 // A new order or a round, kept on this device until it syncs.
 //   body: what would have been sent (createStaffOrder / addItemsToOrder body)
@@ -55,13 +67,15 @@ const nextNo = () => { seq += 1; try { localStorage.setItem('dv_off_seq', String
 export function saveOfflineOrder({ cafe, body, lines, parent = null, table = null }) {
   const no = nextNo();
   const id = `off-${Date.now().toString(36)}-${no}`;
+  const ref = `OFF-${deviceCode()}-${no}`;
+  const at = new Date().toISOString();
   const price = priceOrder(lines, cafe);
   const orderType = parent ? parent.order_type : body.order_type;
   const order = {
     id,
     _offline: true,
-    order_number: `OFF${no}`,
-    daily_order_number: `OFF${no}`,
+    order_number: ref,
+    daily_order_number: ref,
     status: 'confirmed',
     source: 'staff',
     order_type: orderType,
@@ -75,8 +89,8 @@ export function saveOfflineOrder({ cafe, body, lines, parent = null, table = nul
     ...price,
     discount_amount: 0, tip_amount: 0, delivery_fee: 0, platform_fee: 0, platform_fee_rate: 0,
     amount_paid: 0,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    created_at: at,
+    updated_at: at,
     items: lines.map((l, i) => ({
       id: `${id}-${i}`,
       item_name: l.item.name,
@@ -90,8 +104,8 @@ export function saveOfflineOrder({ cafe, body, lines, parent = null, table = nul
   };
   saveLocal(cafe.id, [...localOrders(cafe.id), order]);
   saveQueue(cafe.id, [...pending(cafe.id), parent
-    ? { kind: 'add', localId: id, parentId: parent.id, body: { ...body, offline: true } }
-    : { kind: 'order', localId: id, body: { ...body, offline: true } }]);
+    ? { kind: 'add', localId: id, parentId: parent.id, body: { ...body, offline: true, offline_ref: ref, offline_at: at } }
+    : { kind: 'order', localId: id, body: { ...body, offline: true, offline_ref: ref, offline_at: at } }]);
   return order;
 }
 
@@ -102,7 +116,7 @@ export function saveOfflinePayment({ cafeId, order, mode, cashReceived, splits, 
     status: close || ['ready', 'served'].includes(order.status) ? 'paid' : order.status };
   if (isLocalId(order.id)) saveLocal(cafeId, localOrders(cafeId).map((o) => (o.id === order.id ? paid : o)));
   else saveLocal(cafeId, [...localOrders(cafeId).filter((o) => o.id !== order.id), { ...paid, _serverPaidOffline: true }]);
-  saveQueue(cafeId, [...pending(cafeId), { kind: 'pay', orderId: order.id, mode, cash: cashReceived ?? null, splits: splits || null, billTotal: billTotal || null, close: !!close }]);
+  saveQueue(cafeId, [...pending(cafeId), { kind: 'pay', orderId: order.id, mode, cash: cashReceived ?? null, splits: splits || null, billTotal: billTotal || null, close: !!close, at: paid.paid_at }]);
   return paid;
 }
 
@@ -135,6 +149,7 @@ export function syncOffline(cafeId, onSynced) {
           try {
             const { data } = await recordPayment(id, {
               payment_mode: op.mode, cash_received: op.cash, payment_splits: op.splits, bill_total: op.billTotal, close: op.close,
+              ...(op.at ? { offline: true, paid_at: op.at } : {}),
             });
             onSynced?.(data.order, null);
             window.dispatchEvent(new CustomEvent('dv:offline-synced', { detail: { order: data.order, localId: null } }));

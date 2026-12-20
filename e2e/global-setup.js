@@ -60,6 +60,13 @@ module.exports = async () => {
   const rzpLog = path.join(os.tmpdir(), `dineverse-e2e-rzp-${Date.now()}.log`);
   fs.writeFileSync(rzpLog, '');
   const apiLog = path.join(os.tmpdir(), `dineverse-e2e-api-${Date.now()}.log`);
+  // A server left running by an earlier run would answer instead, with old
+  // code and another database: stop rather than test the wrong thing
+  const portBusy = await new Promise((resolve) => {
+    const probe = require('net').createServer().once('error', () => resolve(true))
+      .once('listening', () => probe.close(() => resolve(false))).listen(apiPort);
+  });
+  if (portBusy) throw new Error(`Port ${apiPort} is already in use (a test server left over from an earlier run?). Stop it, or set E2E_API_PORT.`);
   const api = spawn('node', ['-r', path.join(BACKEND, 'test', 'razorpayStub.js'), 'src/app.js'], {
     cwd: BACKEND,
     detached: true,

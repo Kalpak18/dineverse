@@ -56,6 +56,8 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
   const dailyNum  = bill.orderNumber || bill.orders?.[0]?.daily_order_number || bill.orders?.[0]?.order_number || 0;
   const orderNum  = bill.orders?.[0]?.order_number || dailyNum;
   const invoiceNo = `${prefix}-${String(orderNum).padStart(4, '0')}`;
+  // Billed offline and synced since: the paper bill carried this number
+  const offRef = bill.orders?.find((o) => o.offline_ref && !o._offline)?.offline_ref || null;
 
   // The order's own time, not "now"
   const orderTimestamp = bill.orders?.[0]?.created_at;
@@ -205,6 +207,7 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
 
   <div class="meta">
     <span>Bill No</span><span>${escHtml(invoiceNo)}</span>
+    ${offRef ? `<span>Offline bill</span><span>${escHtml(offRef)}</span>` : ''}
     <span>Date</span><span>${dateStr}, ${timeStr}</span>
     <span>Order</span><span>#${escHtml(dailyNum)} · ${escHtml(where)}</span>
     ${customerName ? `<span>Customer</span><span>${escHtml(customerName)}</span>` : ''}
@@ -296,6 +299,7 @@ export function printBill({ cafe, bill, cashReceived = null, paymentMode = 'cash
     { text: hasGst ? 'TAX INVOICE' : isPaid ? 'RECEIPT' : 'BILL', align: 'center', bold: true },
     { rule: '=' },
     { left: 'Bill No', right: invoiceNo },
+    offRef && { left: 'Offline bill', right: offRef },
     { left: 'Date', right: `${dateStr} ${timeStr}` },
     { left: 'Order', right: `#${dailyNum} ${where}` },
     customerName && { left: 'Customer', right: customerName },

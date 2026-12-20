@@ -2729,6 +2729,12 @@ function OrderDetailModal({ order, cafe, onClose, onStatusUpdate, onOpenBilling,
             </div>
           )}
 
+          {order.offline_ref && (
+            <p className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2" data-testid="offline-ref">
+              Billed offline as <b>{order.offline_ref}</b>{order.offline_at ? ` at ${fmtClock(order.offline_at)}` : ''}. The printed bill shows this number.
+            </p>
+          )}
+
           <OrderActivity orderId={order.id} />
 
           <div className="bg-gray-50 rounded-xl px-4 py-3 space-y-1.5 text-sm">
