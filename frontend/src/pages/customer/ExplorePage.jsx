@@ -364,6 +364,8 @@ export default function ExplorePage() {
 
           {/* Search input + dropdown wrapper */}
           <div className="flex-1 min-w-0 sm:relative">
+            {/* the box and its clear button move together */}
+            <div className="relative">
             <input
               ref={inputRef}
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-300 bg-gray-50 pr-8"
@@ -379,12 +381,14 @@ export default function ExplorePage() {
             {query && (
               <button
                 type="button"
+                aria-label="Clear search"
                 onClick={() => { setQuery(''); setSuggestions([]); setCommitted(false); setCafes([]); inputRef.current?.focus(); }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-lg leading-none"
               >
-                ×
+                <X className="w-4 h-4" />
               </button>
             )}
+            </div>
 
             {/* Suggestion dropdown */}
             {hasSuggestions && (
