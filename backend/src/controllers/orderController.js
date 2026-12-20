@@ -337,20 +337,23 @@ exports.createOrder = asyncHandler(async (req, res) => {
       .filter((i) => i.variant_id)
       .map((i) => i.variant_id);
 
-    const [variantResult, availableVariantsResult, modifierGroupsResult] = await Promise.all([
-      variantIds.length > 0
+    // One transaction connection runs one query at a time (pg queued these
+    // anyway; sending them together is deprecated and breaks in pg 9)
+    const inSequence = async (fns) => { const out = []; for (const f of fns) out.push(await f()); return out; };
+    const [variantResult, availableVariantsResult, modifierGroupsResult] = await inSequence([
+      () => (variantIds.length > 0
         ? client.query(
             `SELECT id, item_id, name, price FROM item_variants
              WHERE id = ANY($1) AND is_available = true`,
             [variantIds]
           )
-        : Promise.resolve({ rows: [] }),
-      client.query(
+        : Promise.resolve({ rows: [] })),
+      () => client.query(
         `SELECT id, item_id FROM item_variants
          WHERE item_id = ANY($1) AND is_available = true`,
         [uniqueItemIds]
       ),
-      client.query(
+      () => client.query(
         `WITH effective_groups AS (
            SELECT mi.id AS item_id, cmg.group_id, cmg.sort_order, 0 AS source_rank
            FROM menu_items mi

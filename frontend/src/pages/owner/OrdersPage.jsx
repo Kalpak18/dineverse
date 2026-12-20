@@ -897,6 +897,7 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
   const [selectedRider, setSelectedRider] = useState('');
   const [manualName, setManualName]   = useState('');
   const [manualPhone, setManualPhone] = useState('');
+  const [dropCode, setDropCode]       = useState('');
 
   useEffect(() => {
     if (['self', 'both'].includes(cafeDeliveryMode)) {
@@ -932,8 +933,10 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
     if (!nextSelfStatus) return;
     setLoading(true);
     try {
-      const { data } = await updateSelfDeliveryStatus(order.id, nextSelfStatus);
+      const { data } = await updateSelfDeliveryStatus(order.id, nextSelfStatus,
+        nextSelfStatus === 'delivered' ? { delivery_code: dropCode.trim() } : {});
       onOrderUpdated(data.order);
+      setDropCode('');
     } catch (err) { toast.error(err?.response?.data?.message || 'Failed'); }
     finally { setLoading(false); }
   };
@@ -1058,8 +1061,21 @@ function DeliveryPanel({ order, cafeDeliveryMode, onOrderUpdated }) {
         )}
 
         {/* Self-managed: advance status */}
+        {isSelfManaged && nextSelfStatus === 'delivered' && (
+          <label className="block">
+            <span className="text-xs text-gray-500">Delivery code from the customer's screen</span>
+            <input
+              value={dropCode}
+              onChange={(e) => setDropCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              inputMode="numeric" autoComplete="off" maxLength={4} placeholder="4-digit code"
+              aria-label="Delivery code"
+              className="input mt-1 text-center tracking-[0.4em] font-semibold"
+            />
+          </label>
+        )}
         {isSelfManaged && nextSelfStatus && (
-          <button onClick={handleStatusAdvance} disabled={loading}
+          <button onClick={handleStatusAdvance}
+            disabled={loading || (nextSelfStatus === 'delivered' && dropCode.length !== 4)}
             className="w-full py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
             {loading ? '…' : (() => {
               const step = DELIVERY_STATUS_STEPS.find(s => s.key === nextSelfStatus);

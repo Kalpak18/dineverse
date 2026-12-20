@@ -116,11 +116,19 @@ test('paying for a delivery at the counter keeps it open until it is delivered',
   assert.equal(row.status, 'ready');                  // money taken, food not yet delivered
   assert.equal(Number(row.amount_paid), 230);
 
-  // The café delivers it itself: now it closes
-  for (const status of ['assigned', 'picked_up', 'out_for_delivery', 'delivered']) {
+  // The café delivers it itself
+  for (const status of ['assigned', 'picked_up', 'out_for_delivery']) {
     const r = await api(srv.base, 'PATCH', `/delivery/orders/${o.id}/status`, { token: owner, body: { status } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
   }
+  // Delivered needs the customer's code, same as the rider app
+  const drop = (body) => api(srv.base, 'PATCH', `/delivery/orders/${o.id}/status`, { token: owner, body: { status: 'delivered', ...body } });
+  assert.equal((await drop({})).status, 400);
+  assert.equal((await drop({ delivery_code: o.delivery_code === '0000' ? '1111' : '0000' })).status, 400);
+  ({ rows: [row] } = await srv.db.query('SELECT status, delivery_status FROM orders WHERE id = $1', [o.id]));
+  assert.equal(row.delivery_status, 'out_for_delivery');
+  const ok = await drop({ delivery_code: o.delivery_code });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
   ({ rows: [row] } = await srv.db.query('SELECT status, delivery_status FROM orders WHERE id = $1', [o.id]));
   assert.equal(row.delivery_status, 'delivered');
   assert.equal(row.status, 'paid');

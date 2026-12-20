@@ -157,6 +157,21 @@ exports.updateSelfDeliveryStatus = asyncHandler(async (req, res) => {
   const validStatuses = ['assigned', 'picked_up', 'out_for_delivery', 'delivered', 'failed'];
   if (!validStatuses.includes(status)) return fail(res, 'Invalid delivery status', 400);
 
+  // Delivered only with the customer's 4-digit code (same rule as the rider
+  // app): proof the food reached them. The café's screens never show the code.
+  if (status === 'delivered') {
+    const { rows: [o] } = await db.query(
+      `SELECT delivery_code FROM orders WHERE id = $1 AND cafe_id = $2 AND order_type = 'delivery'`,
+      [orderId, req.cafeId]
+    );
+    if (!o) return fail(res, 'Delivery order not found', 404);
+    const code = String(req.body.delivery_code || '').trim();
+    if (o.delivery_code && code !== o.delivery_code) {
+      return fail(res, code ? 'That code is wrong. Ask the customer for the 4-digit code on their order screen.'
+        : 'Ask the customer for the 4-digit delivery code on their order screen', 400);
+    }
+  }
+
   const { rows } = await db.query(
     `UPDATE orders SET
        delivery_status = $1::text,

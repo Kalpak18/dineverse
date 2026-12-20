@@ -420,8 +420,8 @@ export const createRider  = (data)       => api.post('/delivery/riders', data);
 export const updateRider  = (id, data)   => api.patch(`/delivery/riders/${id}`, data);
 export const deleteRider  = (id)         => api.delete(`/delivery/riders/${id}`);
 export const assignRider  = (orderId, data) => api.post(`/delivery/orders/${orderId}/assign`, data);
-export const updateSelfDeliveryStatus = (orderId, status) =>
-  api.patch(`/delivery/orders/${orderId}/status`, { status });
+export const updateSelfDeliveryStatus = (orderId, status, extra = {}) =>
+  api.patch(`/delivery/orders/${orderId}/status`, { status, ...extra });
 
 // ─── Delivery — third-party platforms ────────────────────────
 export const getDeliveryPlatforms  = ()           => api.get('/delivery/platforms');
