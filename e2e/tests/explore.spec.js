@@ -109,6 +109,8 @@ test('signed-in customers open on Explore; filters are a dropdown', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByTestId('filter-open').click();
   await page.screenshot({ path: test.info().outputPath('dropdown.png') });
+  // With a filter on, the row still fits: nothing sticks out sideways
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByTestId('filter-open').click();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);

@@ -158,17 +158,17 @@ const FILTERS = [
 const SORTS = [
   { key: 'near',   label: 'Nearest' },
   { key: 'rating', label: 'Top rated' },
-  { key: 'price',  label: 'Cost: low to high' },
+  { key: 'price',  label: 'Lowest cost' },
 ];
 
 // Sort: a plain dropdown (the phone's own picker on mobile)
 function SortSelect({ value, onChange }) {
   return (
-    <label className="relative flex-shrink-0">
+    <label className="relative min-w-0 flex-shrink">
       <span className="sr-only">Sort by</span>
       <ArrowUpDown className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" aria-hidden="true" />
       <select value={value} onChange={(e) => onChange(e.target.value)} data-testid="sort-select"
-        className="appearance-none bg-white border border-gray-200 rounded-full pl-8 pr-8 py-2 text-xs font-semibold text-gray-800 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+        className="appearance-none max-w-full bg-white border border-gray-200 rounded-full pl-8 pr-8 py-2 text-xs font-semibold text-gray-800 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
         {SORTS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
       </select>
       <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" aria-hidden="true" />
@@ -657,7 +657,7 @@ export default function ExplorePage() {
                   <SortSelect value={sort} onChange={setSort} />
                   <FilterMenu filters={filters} toggle={toggle} clear={() => setFilters([])} />
                   {filters.length > 0 && (
-                    <button type="button" onClick={() => setFilters([])} className="ml-auto text-xs font-semibold text-brand-600 px-2 py-2 whitespace-nowrap">Clear all</button>
+                    <button type="button" onClick={() => setFilters([])} className="hidden sm:inline ml-auto text-xs font-semibold text-brand-600 px-2 py-2 whitespace-nowrap">Clear all</button>
                   )}
                 </div>
                 <p className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-3">
