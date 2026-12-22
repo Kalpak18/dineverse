@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { loginCafe, registerCafe, createOwnerAccount, completeCafeSetup, getMe, refreshSession, clearSession } from '../services/api';
 import { endSession } from '../utils/session';
+import { dropPush } from '../utils/webPush';
 
 const AuthContext = createContext(null);
 
@@ -76,6 +77,7 @@ export function AuthProvider({ children }) {
     loadStoredAuth();
 
     const handleLogout = () => {
+      dropPush(); // a logged-out phone stops ringing for this café
       setCafe(null);
       setRole(null);
       setStaffRole(null);

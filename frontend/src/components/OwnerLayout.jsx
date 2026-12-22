@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { BadgeProvider, useBadges } from '../context/BadgeContext';
 import { getOutlets, switchOutlet, toggleCafeOpen, getCafeMenu, getCafeTables } from '../services/api';
 import { useState, useEffect, useRef, Suspense } from 'react';
+import useOrderAlerts from '../hooks/useOrderAlerts';
 import toast from 'react-hot-toast';
 import NotificationCenter from './NotificationCenter';
 import NavIcon from './NavIcon';
@@ -110,6 +111,7 @@ function OwnerLayoutInner() {
 
   const isStaff    = role === 'STAFF';
   const effectiveRole = isStaff ? (staffRole || 'cashier') : 'owner';
+  useOrderAlerts(cafe?.id, ['owner', 'manager', 'cashier'].includes(effectiveRole)); // whoever has the Orders screen
 
   // Only load outlets for owners
   useEffect(() => {

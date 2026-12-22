@@ -99,8 +99,8 @@ exports.sendToOwners = async (cafeId, payload) => {
         JSON.stringify(payload),
         PUSH_OPTS
       ).catch(async (err) => {
-        // 410 Gone = subscription expired; clean it up
-        if (err.statusCode === 410) {
+        // Gone (expired, or the phone logged out): forget it
+        if (err.statusCode === 410 || err.statusCode === 404) {
           await db.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [row.endpoint]);
         } else {
           logger.warn('Push send failed: %s', err.message);

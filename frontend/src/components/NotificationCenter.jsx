@@ -49,11 +49,6 @@ const ROUTE_CLEARS = {
   '/owner/waitlist':     ['new_waitlist'],
 };
 
-function requestBrowserNotifPermission() {
-  if (!('Notification' in window)) return;
-  if (Notification.permission === 'default') Notification.requestPermission();
-}
-
 function showBrowserNotif(title, body) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   if (!document.hidden) return;
@@ -87,7 +82,6 @@ export default function NotificationCenter({ cafeId }) {
   // ── Load unread from DB on mount ───────────────────────────────────────
   useEffect(() => {
     if (!cafeId) return;
-    requestBrowserNotifPermission();
     getNotifications()
       .then(({ data }) => {
         setUnreadCount(data.unread_count || 0);

@@ -1,5 +1,5 @@
 // New-order alerts: the new tunes all play, "keep ringing" repeats until the
-// screen is touched, and the Orders screen asks once to let the phone ring.
+// screen is touched, and phone alerts are always on (the phone's setting decides).
 const { test, expect } = require('../fixtures');
 const { seedCafe, signIn, watchPage, api, login, q } = require('../support');
 
@@ -54,22 +54,20 @@ test('keep ringing: a new order repeats the tune until the screen is touched', a
   expect(await page.evaluate(() => window.__osc)).toBe(after);                         // stopped
 });
 
-test('Orders asks once to let the phone ring; "not now" is remembered', async ({ page }) => {
+test('iPhone in the browser: Orders says how to get alerts; "not now" is remembered', async ({ browser }) => {
   const c = await seedCafe();
-  await page.addInitScript(() => {
-    // The test browser has no push service: pretend it can ask
-    window.PushManager = window.PushManager || function PushManager() {};
-    Object.defineProperty(Notification, 'permission', { get: () => 'default' });
-  });
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', serviceWorkers: 'block' });
+  const page = await ctx.newPage();
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
   const prompt = page.getByTestId('phone-alert-prompt');
-  await expect(prompt).toContainText('ring for new orders, even when it is locked');
+  await expect(prompt).toContainText('Add to Home Screen');
   await prompt.getByRole('button', { name: 'Not now' }).click();
   await expect(prompt).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
   await expect(page.getByTestId('phone-alert-prompt')).toHaveCount(0);
+  await ctx.close();
 });
 
 test('test alert: only for a signed-in café, and says when this phone is not signed up', async () => {
@@ -82,19 +80,22 @@ test('test alert: only for a signed-in café, and says when this phone is not si
 
 // A phone with a push service. Only the browser's own part is faked: the key,
 // the sign-up and the server are real.
-const fakePhone = (permission) => {
+const fakePhone = ({ permission, answer = 'granted' }) => {
   window.__key = null;
   let perm = permission; let sub = null;
   const bytes = (n) => btoa(String.fromCharCode(...Array.from({ length: n }, (_, i) => i + 1))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
   window.PushManager = window.PushManager || function PushManager() {};
   Object.defineProperty(Notification, 'permission', { get: () => perm });
+  window.__asked = 0;
+  Notification.requestPermission = async () => { window.__asked += 1; perm = answer; return answer; };
+  window.__setPerm = (v) => { perm = v; };
   const pushManager = {
     getSubscription: async () => sub,
     subscribe: async ({ applicationServerKey }) => {
-      window.__key = applicationServerKey.length; perm = 'granted';
+      window.__key = applicationServerKey.length;
       const endpoint = `https://push.invalid/${Math.random().toString(36).slice(2)}`;
       const json = { endpoint, keys: { p256dh: bytes(65), auth: bytes(16) } };
-      sub = { endpoint, toJSON: () => json, unsubscribe: async () => { sub = null; return true; } };
+      sub = { endpoint, toJSON: () => json, unsubscribe: async () => { sub = null; window.__dropped = true; return true; } };
       return sub;
     },
   };
@@ -102,41 +103,57 @@ const fakePhone = (permission) => {
 };
 const signedUp = async (c) => (await q('SELECT COUNT(*)::int AS n FROM push_subscriptions WHERE cafe_id = $1', [c.cafe.id]))[0].n;
 
-test('Turn on signs this phone up with the server', async ({ page }) => {
+const openAlerts = async (page) => {
+  await page.goto('/owner/profile');
+  await page.getByRole('button', { name: 'Appearance', exact: true }).or(page.getByRole('tab', { name: 'Appearance' })).first().click();
+  return page.getByTestId('phone-alerts');
+};
+
+test('no switch: the first tap brings up the phone\'s own question, and Allow signs it up', async ({ page }) => {
   const c = await seedCafe();
-  await page.addInitScript(fakePhone, 'default');
+  await page.addInitScript(fakePhone, { permission: 'default' });
   await signIn(page, c.cafe.email);
   await page.goto('/owner/orders');
-  await page.getByTestId('phone-alert-prompt').getByRole('button', { name: 'Turn on' }).click();
-  await expect(page.getByText('This phone will now ring for new orders')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => window.__asked)).toBe(0);  // never before a tap (iPhones refuse)
+  await page.getByRole('heading', { name: 'Orders', level: 1 }).click();
+  await expect.poll(() => signedUp(c)).toBe(1);
   expect(await page.evaluate(() => window.__key)).toBe(65);   // a real alert key
+  await page.getByRole('heading', { name: 'Orders', level: 1 }).click();
+  expect(await page.evaluate(() => window.__asked)).toBe(1);  // asked once
+});
+
+test('already allowed: any screen connects the phone; logging out stops it', async ({ page }) => {
+  const c = await seedCafe();
+  await page.addInitScript(fakePhone, { permission: 'granted' });
+  await signIn(page, c.cafe.email);
+  const box = await openAlerts(page);
+  await expect(box).toContainText('Working. This phone rings even when it is locked');
+  await expect(box.getByRole('switch')).toHaveCount(0);
+  await expect(box.getByRole('button', { name: 'Send test alert' })).toBeVisible();
+  expect(await signedUp(c)).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('auth:logout')));
+  await expect.poll(() => page.evaluate(() => window.__dropped === true)).toBe(true);
+});
+
+test('blocked by the phone: says so; allowing it in the phone settings connects it', async ({ page }) => {
+  const c = await seedCafe();
+  await page.addInitScript(fakePhone, { permission: 'default', answer: 'denied' });
+  await signIn(page, c.cafe.email);
+  const box = await openAlerts(page);              // the tap on Appearance asked; the answer was no
+  await expect(box).toContainText('Blocked by this phone');
+  expect(await signedUp(c)).toBe(0);
+  await page.evaluate(() => { window.__setPerm('granted'); document.dispatchEvent(new Event('visibilitychange')); });
+  await expect(box).toContainText('Working.');
   expect(await signedUp(c)).toBe(1);
 });
 
-test('notifications allowed earlier: Orders signs the phone up; off stays off', async ({ page }) => {
+test('never says working when the server did not sign the phone up', async ({ page }) => {
   const c = await seedCafe();
-  await page.addInitScript(fakePhone, 'granted');
-  await signIn(page, c.cafe.email);
-  await page.goto('/owner/orders');
-  await expect.poll(() => signedUp(c)).toBe(1);
-
-  await page.goto('/owner/profile');
-  await page.getByRole('button', { name: 'Appearance', exact: true }).or(page.getByRole('tab', { name: 'Appearance' })).first().click();
-  const sw = page.getByRole('switch', { name: 'Phone alerts for new orders' });
-  await expect(sw).toHaveAttribute('aria-checked', 'true');
-  await sw.click();
-  await expect(sw).toHaveAttribute('aria-checked', 'false');
-  await page.reload();
-  await page.getByRole('button', { name: 'Appearance', exact: true }).or(page.getByRole('tab', { name: 'Appearance' })).first().click();
-  await expect(sw).toHaveAttribute('aria-checked', 'false');
-});
-
-test('the switch is not on when the server did not sign the phone up', async ({ page }) => {
-  const c = await seedCafe();
-  await page.addInitScript(fakePhone, 'granted');
+  await page.addInitScript(fakePhone, { permission: 'granted' });
   await page.route('**/push/subscribe', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false}' }));
   await signIn(page, c.cafe.email);
-  await page.goto('/owner/profile');
-  await page.getByRole('button', { name: 'Appearance', exact: true }).or(page.getByRole('tab', { name: 'Appearance' })).first().click();
-  await expect(page.getByRole('switch', { name: 'Phone alerts for new orders' })).toHaveAttribute('aria-checked', 'false');
+  const box = await openAlerts(page);
+  await expect(box).toContainText('could not connect for alerts');
+  await expect(box.getByRole('button', { name: 'Send test alert' })).toHaveCount(0);
 });

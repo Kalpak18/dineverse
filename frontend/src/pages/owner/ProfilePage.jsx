@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, THEMES } from '../../context/ThemeContext';
-import { subscribeToPush, syncPush, unsubscribeFromPush, getPushPermission, sendTestPush, isIosBrowser } from '../../utils/webPush';
+import { syncPush, getPushPermission, sendTestPush, isIosBrowser } from '../../utils/webPush';
 import { SOUND_TUNES, playNotificationSound, RING_PREF_KEY } from '../../hooks/useSocketIO';
 import { updateProfile, getOutlets, createOutlet, switchOutlet, deleteCafe, getRouteStatus, connectRoute,
   getRiders, createRider, updateRider, deleteRider,
@@ -141,8 +141,8 @@ export default function ProfilePage() {
   const [form, setForm]     = useState(() => buildForm(cafe));
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('branding');
-  const [pushPerm, setPushPerm]   = useState('default');
-  const [pushLoading, setPushLoading] = useState(false);
+  // Phone alerts: checking | on | ask | blocked | offline | unsupported
+  const [alerts, setAlerts] = useState('checking');
   const [selectedTune, setSelectedTune] = useState(() => localStorage.getItem('dv_sound_tune') || 'classic');
   const [keepRinging, setKeepRinging] = useState(() => localStorage.getItem(RING_PREF_KEY) === 'true');
   const [testing, setTesting] = useState(false);
@@ -160,32 +160,23 @@ export default function ProfilePage() {
   const [newPlatform, setNewPlatform] = useState({ platform: '', api_key: '', display_name: '' });
   const [deliveryLoading, setDeliveryLoading] = useState(false);
 
+  // "On" means the server really has this phone. Checked again after the
+  // phone's question is answered or its settings are changed.
   useEffect(() => {
-    // On = this phone is signed up with the server, not just "notifications allowed"
-    getPushPermission()
-      .then(async (perm) => setPushPerm(perm === 'granted' && !(await syncPush()) ? 'default' : perm))
-      .catch(() => setPushPerm('unsupported'));
+    let live = true;
+    const check = async () => {
+      const perm = await getPushPermission();
+      const next = perm === 'unsupported' ? 'unsupported' : perm === 'denied' ? 'blocked'
+        : perm === 'default' ? 'ask' : (await syncPush()) ? 'on' : 'offline';
+      if (live) setAlerts(next);
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    check();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', check);
+    window.addEventListener('alerts:answered', check);
+    return () => { live = false; document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', check); window.removeEventListener('alerts:answered', check); };
   }, []);
-
-  const handlePushToggle = useCallback(async () => {
-    setPushLoading(true);
-    try {
-      if (pushPerm === 'granted') {
-        await unsubscribeFromPush();
-        setPushPerm('default');
-        toast('Push notifications turned off');
-      } else {
-        const sub = await subscribeToPush();
-        const perm = await getPushPermission();
-        setPushPerm(perm === 'granted' && !sub ? 'default' : perm);
-        if (sub) toast.success('Push notifications enabled');
-        else if (perm === 'denied') toast.error('Notifications are blocked in your browser. Go to browser Settings → Site Settings to allow them.');
-        else toast.error('Could not turn on alerts on this phone. Please try again');
-      }
-    } finally {
-      setPushLoading(false);
-    }
-  }, [pushPerm]);
 
   useEffect(() => {
     if (cafe?.id) setForm(buildForm(cafe));
@@ -429,51 +420,31 @@ export default function ProfilePage() {
               <p className="text-xs text-gray-400">Control how DineVerse alerts you on this device.</p>
             </div>
 
-            {/* New order push */}
-            <div className={`flex items-center justify-between py-3 px-4 rounded-xl border ${
-              pushPerm === 'unsupported' ? 'bg-gray-50 border-gray-100 opacity-50' : 'bg-white border-gray-200'
-            }`}>
-              <div className="flex items-center gap-3">
+            {/* New order alerts: always on; the phone's own setting decides */}
+            <div className="flex items-center justify-between gap-3 py-3 px-4 rounded-xl border bg-white border-gray-200" data-testid="phone-alerts">
+              <div className="flex items-center gap-3 min-w-0">
                 <span className="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0"><Bell className="w-5 h-5" /></span>
                 <div>
                   <p className="text-sm font-medium text-gray-900">Phone alerts for new orders</p>
-                  <p className="text-xs text-gray-400">
-                    {pushPerm === 'denied'
-                      ? 'Blocked in browser settings — click to open instructions'
-                      : pushPerm === 'unsupported'
-                      ? (isIosBrowser() ? 'On iPhone: tap Share, then Add to Home Screen, and open DineVerse from there' : 'Not supported in this browser')
-                      : 'Alerts this phone even when it is locked or the app is closed'}
+                  <p className={`text-xs ${alerts === 'on' ? 'text-green-700' : ['blocked', 'offline'].includes(alerts) ? 'text-red-600' : 'text-gray-500'}`}>
+                    {{
+                      checking: 'Checking this phone…',
+                      on: 'Working. This phone rings even when it is locked. To stop it, turn off notifications in the phone settings.',
+                      ask: 'Tap Allow when this phone asks about notifications.',
+                      blocked: 'Blocked by this phone. Allow notifications for DineVerse in the phone settings.',
+                      offline: 'Allowed, but this phone could not connect for alerts. Check the internet and open DineVerse again.',
+                      unsupported: isIosBrowser() ? 'On iPhone: tap Share, then Add to Home Screen, and open DineVerse from there.' : 'This browser cannot show alerts.',
+                    }[alerts]}
                   </p>
                 </div>
               </div>
-              {pushPerm !== 'unsupported' && (
-                <button
-                  type="button"
-                  onClick={pushPerm === 'denied' ? () => toast('Go to browser Settings → Site Settings → Notifications → Allow dine-verse.com', { duration: 6000 }) : handlePushToggle}
-                  disabled={pushLoading}
-                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 ${
-                    pushPerm === 'granted' ? 'bg-brand-500' : 'bg-gray-200'
-                  }`}
-                  role="switch"
-                  aria-label="Phone alerts for new orders"
-                  aria-checked={pushPerm === 'granted'}
-                >
-                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
-                    pushPerm === 'granted' ? 'translate-x-5' : 'translate-x-0'
-                  }`} />
-                </button>
-              )}
-            </div>
-
-            {pushPerm === 'granted' && (
-              <div className="flex items-center justify-between gap-3 py-2.5 px-4 rounded-xl bg-gray-50 border border-gray-200">
-                <p className="text-xs text-gray-600">Lock the phone after tapping, to see the alert as it will come.</p>
+              {alerts === 'on' && (
                 <button type="button" onClick={handleTestPush} disabled={testing}
                   className="min-h-[40px] px-3 rounded-lg bg-gray-900 text-white text-xs font-semibold flex-shrink-0 disabled:opacity-60">
                   {testing ? 'Sending…' : 'Send test alert'}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Sound alert tune selector */}
             <div className="py-3 px-4 rounded-xl border bg-white border-gray-200 space-y-3">
