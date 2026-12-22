@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { BellRing, X } from 'lucide-react';
-import { subscribeToPush, getPushPermission, pushSupported, isIosBrowser } from '../utils/webPush';
+import { subscribeToPush, syncPush, getPushPermission, pushSupported, isIosBrowser } from '../utils/webPush';
 
 const DISMISS_KEY = 'dv_alert_prompt_dismissed';
 
@@ -11,6 +11,9 @@ export default function PhoneAlertPrompt() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const ios = isIosBrowser();
+
+  // Alerts allowed earlier on this phone: keep it signed up
+  useEffect(() => { syncPush(); }, []);
 
   useEffect(() => {
     if (localStorage.getItem(DISMISS_KEY) === '1') return;

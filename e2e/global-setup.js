@@ -67,6 +67,7 @@ module.exports = async () => {
       .once('listening', () => probe.close(() => resolve(false))).listen(apiPort);
   });
   if (portBusy) throw new Error(`Port ${apiPort} is already in use (a test server left over from an earlier run?). Stop it, or set E2E_API_PORT.`);
+  const vapid = require(path.join(BACKEND, 'node_modules', 'web-push')).generateVAPIDKeys();
   const api = spawn('node', ['-r', path.join(BACKEND, 'test', 'razorpayStub.js'), 'src/app.js'], {
     cwd: BACKEND,
     detached: true,
@@ -85,6 +86,8 @@ module.exports = async () => {
       RAZORPAY_WEBHOOK_SECRET: 'rzp_e2e_webhook',
       RZP_LOG: rzpLog,
       REDIS_URL: '',
+      // Phone alerts: made-up keys, so signing a phone up runs for real
+      VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey,
       RESEND_API_KEY: '',
       // business.localhost / rider.localhost are separate "sites" to a browser
       // (business./rider./api.dine-verse.com are one) — see sessionCookies.js

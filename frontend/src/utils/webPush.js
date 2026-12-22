@@ -7,15 +7,24 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
+// Set when someone turns alerts off here, so we don't sign the phone up again
+const OFF_KEY = 'dv_push_off';
+
+// `ready` never settles when the service worker could not be installed
+const swReady = () => Promise.race([
+  navigator.serviceWorker.ready,
+  new Promise((_, reject) => { setTimeout(() => reject(new Error('Service worker not ready')), 10_000); }),
+]);
+
 export async function subscribeToPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
 
   try {
     const { data } = await api.get('/push/vapid-key');
-    const vapidKey = data.data?.vapidPublicKey;
+    const vapidKey = data.vapidPublicKey;
     if (!vapidKey) return null;
 
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await swReady();
     // Already signed up on this phone: sign it up with the server again too
     // (the server may have dropped it, or the café changed)
     const subscription = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({
@@ -24,6 +33,7 @@ export async function subscribeToPush() {
     });
 
     await api.post('/push/subscribe', { subscription, subscriber_type: 'owner' });
+    localStorage.removeItem(OFF_KEY);
     return subscription;
   } catch (err) {
     console.warn('Push subscription failed:', err);
@@ -31,10 +41,18 @@ export async function subscribeToPush() {
   }
 }
 
+// Notifications already allowed on this phone: make sure the server has it
+// signed up (true only when it is). Never asks for permission.
+export async function syncPush() {
+  if (!pushSupported() || Notification.permission !== 'granted' || localStorage.getItem(OFF_KEY) === '1') return false;
+  return !!(await subscribeToPush());
+}
+
 export async function unsubscribeFromPush() {
+  localStorage.setItem(OFF_KEY, '1');
   if (!('serviceWorker' in navigator)) return;
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await swReady();
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
     await api.post('/push/unsubscribe', { endpoint: sub.endpoint });
@@ -52,7 +70,7 @@ export async function getPushPermission() {
 // This phone's sign-up, if any (null when alerts are off here)
 export async function currentPushSubscription() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
-  try { return await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch { return null; }
+  try { return await (await swReady()).pushManager.getSubscription(); } catch { return null; }
 }
 
 // Sends a test alert to this phone only. Returns '' when sent, else a message.

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, THEMES } from '../../context/ThemeContext';
-import { subscribeToPush, unsubscribeFromPush, getPushPermission, sendTestPush, isIosBrowser } from '../../utils/webPush';
+import { subscribeToPush, syncPush, unsubscribeFromPush, getPushPermission, sendTestPush, isIosBrowser } from '../../utils/webPush';
 import { SOUND_TUNES, playNotificationSound, RING_PREF_KEY } from '../../hooks/useSocketIO';
 import { updateProfile, getOutlets, createOutlet, switchOutlet, deleteCafe, getRouteStatus, connectRoute,
   getRiders, createRider, updateRider, deleteRider,
@@ -161,7 +161,10 @@ export default function ProfilePage() {
   const [deliveryLoading, setDeliveryLoading] = useState(false);
 
   useEffect(() => {
-    getPushPermission().then(setPushPerm).catch(() => setPushPerm('unsupported'));
+    // On = this phone is signed up with the server, not just "notifications allowed"
+    getPushPermission()
+      .then(async (perm) => setPushPerm(perm === 'granted' && !(await syncPush()) ? 'default' : perm))
+      .catch(() => setPushPerm('unsupported'));
   }, []);
 
   const handlePushToggle = useCallback(async () => {
@@ -174,9 +177,10 @@ export default function ProfilePage() {
       } else {
         const sub = await subscribeToPush();
         const perm = await getPushPermission();
-        setPushPerm(perm);
+        setPushPerm(perm === 'granted' && !sub ? 'default' : perm);
         if (sub) toast.success('Push notifications enabled');
         else if (perm === 'denied') toast.error('Notifications are blocked in your browser. Go to browser Settings → Site Settings to allow them.');
+        else toast.error('Could not turn on alerts on this phone. Please try again');
       }
     } finally {
       setPushLoading(false);
@@ -451,6 +455,7 @@ export default function ProfilePage() {
                     pushPerm === 'granted' ? 'bg-brand-500' : 'bg-gray-200'
                   }`}
                   role="switch"
+                  aria-label="Phone alerts for new orders"
                   aria-checked={pushPerm === 'granted'}
                 >
                   <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
