@@ -622,7 +622,7 @@ exports.broadcastEmail = asyncHandler(async (req, res) => {
     </div>
   `;
 
-  const cafesResult = await db.query(`SELECT id, email FROM cafes WHERE is_active = true`);
+  const cafesResult = await db.query(`SELECT id, email FROM cafes WHERE is_active = true AND parent_cafe_id IS NULL`);
 
   const cafes = cafesResult.rows;
   if (cafes.length === 0) {

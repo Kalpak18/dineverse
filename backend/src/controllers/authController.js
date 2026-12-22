@@ -464,10 +464,13 @@ exports.login = asyncHandler(async (req, res) => {
   try {
     // 1. Check owner accounts — match by email OR phone
     const ownerResult = await db.query(
-      `SELECT id, name, slug, email, password_hash, description, address, phone, logo_url,
-              COALESCE(setup_completed, true) AS setup_completed,
-              COALESCE(token_version, 1) AS token_version
-       FROM cafes WHERE (email = $1 OR phone = $1) AND is_active = true`,
+      // Outlets share the main café's login (and often its phone): main café first
+      `SELECT c.id, c.name, c.slug, c.email, root.password_hash, c.description, c.address, c.phone, c.logo_url,
+              COALESCE(c.setup_completed, true) AS setup_completed,
+              COALESCE(root.token_version, 1) AS token_version
+       FROM cafes c JOIN cafes root ON root.id = COALESCE(c.parent_cafe_id, c.id)
+       WHERE (c.email = $1 OR c.phone = $1) AND c.is_active = true AND root.is_active = true
+       ORDER BY (c.email = $1) DESC, (c.parent_cafe_id IS NULL) DESC, c.created_at`,
       [id]
     );
 
@@ -743,45 +746,39 @@ exports.updateProfile = asyncHandler(async (req, res) => {
 
 // ─── Outlets: create an outlet under the current root café ───────
 exports.createOutlet = asyncHandler(async (req, res) => {
-  const { name, slug, address, address_line2, city, state, pincode, phone, description } = req.body;
-  if (!name?.trim()) return fail(res, 'Outlet name is required');
-  if (!slug?.trim()) return fail(res, 'Outlet slug is required');
+  const text = (k) => (typeof req.body[k] === 'string' && req.body[k].trim()) || null;
+  const name = text('name');
+  const slug = text('slug');
+  if (!name) return fail(res, 'Outlet name is required');
+  if (!slug) return fail(res, 'Outlet slug is required');
   if (!/^[a-z0-9-]+$/.test(slug)) return fail(res, 'Slug can only contain lowercase letters, numbers, and hyphens');
 
-  // Owners can only create outlets for their root café
-  const parentId = req.rootCafeId;
-
-  // Verify parent exists and current user owns it
-  const parentCheck = await db.query(
-    'SELECT id FROM cafes WHERE id = $1 AND (id = $2 OR parent_cafe_id = $2)',
-    [parentId, req.cafeId]
-  );
-  if (parentCheck.rows.length === 0) {
-    // Re-check: current cafe IS the root
-    const rootCheck = await db.query('SELECT id FROM cafes WHERE id = $1', [req.cafeId]);
-    if (rootCheck.rows.length === 0) return fail(res, 'Not authorized to create outlets', 403);
-  }
-
   const existing = await db.query('SELECT id FROM cafes WHERE slug = $1', [slug]);
-  if (existing.rows.length > 0) return fail(res, 'This slug is already taken', 409);
+  if (existing.rows.length > 0) return fail(res, 'This slug is already taken', 409, 'SLUG_TAKEN');
 
-  const geocoded = await geocodeCafeAddress({ address, address_line2, city, pincode });
+  const fields = { name, slug };
+  for (const k of ['description', 'address', 'address_line2', 'city', 'state', 'pincode', 'phone']) fields[k] = text(k);
+  const point = await geocodeCafeAddress(fields);
+  fields.latitude = point?.latitude || null;
+  fields.longitude = point?.longitude || null;
 
-  const result = await db.query(
-    `INSERT INTO cafes
-       (name, slug, email, password_hash, description,
-        address, address_line2, city, state, pincode, phone,
-        latitude, longitude, parent_cafe_id)
-     SELECT $1,$2,c.email,c.password_hash,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12
-     FROM cafes c WHERE c.id = $12
-     RETURNING id, name, slug, description, address, address_line2, city, state, pincode, phone, latitude, longitude, parent_cafe_id`,
-    [name.trim(), slug.trim(), description || null,
-     address || null, address_line2 || null, city || null,
-     state || null, pincode || null, phone || null,
-     geocoded?.latitude || null, geocoded?.longitude || null, parentId]
-  );
-  logger.info('New outlet created: %s (%s) under %s', name, slug, parentId);
-  ok(res, { outlet: result.rows[0] }, 'Outlet created successfully', 201);
+  // Always under the main café, also when added from another outlet
+  const client = await db.pool.connect();
+  let made;
+  try {
+    await client.query('BEGIN');
+    made = await require('../services/outlets').createOutlet(client, req.rootCafeId, fields);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.code === '23505' && err.constraint === 'cafes_slug_key') return fail(res, 'This slug is already taken', 409, 'SLUG_TAKEN');
+    throw err;
+  } finally {
+    client.release();
+  }
+  if (!made) return fail(res, 'Café not found', 404);
+  logger.info('New outlet created: %s (%s) under %s, %d menu items', name, slug, req.rootCafeId, made.menu_items);
+  ok(res, made, 'Outlet created successfully', 201);
 });
 
 // ─── Outlets: list all cafes in the same group (root + outlets) ──
@@ -794,7 +791,7 @@ exports.getOutlets = asyncHandler(async (req, res) => {
   const result = await db.query(
     `SELECT id, name, slug, address, city, state, phone, parent_cafe_id
      FROM cafes
-     WHERE id = $1 OR parent_cafe_id = $1
+     WHERE (id = $1 OR parent_cafe_id = $1) AND is_active = true
      ORDER BY parent_cafe_id NULLS FIRST, name ASC`,
     [rootId]
   );
@@ -871,7 +868,8 @@ exports.resetPassword = asyncHandler(async (req, res) => {
   // session — the point of a reset is often a leaked password.
   const updateOwner = await db.query(
     `UPDATE cafes SET password_hash = $1, token_version = COALESCE(token_version, 1) + 1
-     WHERE email = $2 AND is_active = true RETURNING id`,
+     WHERE COALESCE(parent_cafe_id, id) IN
+           (SELECT id FROM cafes WHERE email = $2 AND parent_cafe_id IS NULL AND is_active = true) RETURNING id`,
     [password_hash, email.toLowerCase()]
   );
 
@@ -907,7 +905,7 @@ async function checkOwnerPassword(req, res, password) {
 // email) and no staff member logs in with it
 async function loginEmailTaken(email, rootId) {
   const { rows } = await db.query(
-    `SELECT 1 FROM cafes WHERE LOWER(email) = $1 AND id <> $2
+    `SELECT 1 FROM cafes WHERE LOWER(email) = $1 AND COALESCE(parent_cafe_id, id) <> $2
      UNION ALL SELECT 1 FROM cafe_staff WHERE LOWER(email) = $1 AND is_active = true LIMIT 1`, [email, rootId]);
   return rows.length > 0;
 }
@@ -951,7 +949,7 @@ exports.changeEmailConfirm = asyncHandler(async (req, res) => {
 
   const { rows: [old] } = await db.query('SELECT name, email FROM cafes WHERE id = $1', [req.rootCafeId]);
   try {
-    await db.query('UPDATE cafes SET email = $1 WHERE id = $2', [email, req.rootCafeId]);
+    await db.query('UPDATE cafes SET email = $1 WHERE id = $2 OR parent_cafe_id = $2', [email, req.rootCafeId]);
   } catch (err) {
     if (err.code === '23505') return fail(res, EMAIL_IN_USE, 409, 'EMAIL_TAKEN');
     throw err;
@@ -1004,9 +1002,18 @@ exports.deleteCafe = asyncHandler(async (req, res) => {
     return fail(res, 'Confirmation name does not match your café name', 400);
   }
 
+  // The main café is the login for its outlets: closing it would leave them
+  // open to customers with nobody able to sign in
+  const { rows: [{ open }] } = await db.query(
+    'SELECT COUNT(*)::int AS open FROM cafes WHERE parent_cafe_id = $1 AND is_active = true', [req.cafeId]);
+  if (open > 0) {
+    return fail(res, `This is your main café and it has ${open} open outlet${open === 1 ? '' : 's'}. Switch to each outlet and close it first.`, 400, 'HAS_OUTLETS');
+  }
+
   // Block if any commission is still owed to the platform
   const cashDueRes = await db.query(
-    `SELECT COUNT(*) FROM orders WHERE cafe_id = $1 AND commission_status = 'cash_due'`,
+    `SELECT COUNT(*) FROM orders WHERE cafe_id IN (SELECT id FROM cafes WHERE id = $1 OR parent_cafe_id = $1)
+       AND commission_status = 'cash_due'`,
     [req.cafeId]
   );
   if (parseInt(cashDueRes.rows[0].count) > 0) {
@@ -1025,14 +1032,12 @@ exports.deleteCafe = asyncHandler(async (req, res) => {
 
   // Preserve order/commission history before deleting the café row.
   // Stamp the café name onto orphaned rows so admin reports stay meaningful.
-  await db.query(
-    `UPDATE orders SET deleted_cafe_name = $1, cafe_id = NULL WHERE cafe_id = $2`,
-    [cafe.name, req.cafeId]
-  );
-  await db.query(
-    `UPDATE commission_settlements SET deleted_cafe_name = $1, cafe_id = NULL WHERE cafe_id = $2`,
-    [cafe.name, req.cafeId]
-  );
+  // (Outlets closed earlier are deleted along with their main café.)
+  for (const table of ['orders', 'commission_settlements']) {
+    await db.query(
+      `UPDATE ${table} t SET deleted_cafe_name = c.name, cafe_id = NULL
+         FROM cafes c WHERE t.cafe_id = c.id AND (c.id = $1 OR c.parent_cafe_id = $1)`, [req.cafeId]);
+  }
 
   await db.query('DELETE FROM cafes WHERE id = $1', [req.cafeId]);
   logger.info('Café hard-deleted (orders preserved): %s (%s)', cafe.name, req.cafeId);

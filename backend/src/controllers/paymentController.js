@@ -544,7 +544,7 @@ exports.enableRoute = asyncHandler(async (req, res) => {
 // Cash/UPI/Card  → owner collected the full amount; commission is "cash_due"
 //                  and must be remitted to DineVerse.
 exports.getCommissionSummary = asyncHandler(async (req, res) => {
-  const cafeId = req.rootCafeId || req.cafeId;
+  const cafeId = req.cafeId; // each outlet has its own balance
 
   const [cafeRes, summaryRes, monthlyRes, recentRes] = await Promise.all([
     // Café commission rate
@@ -719,7 +719,7 @@ exports.getCommissionSummary = asyncHandler(async (req, res) => {
 // Creates a Razorpay order for the café owner to pay their outstanding
 // cash commission to DineVerse.
 exports.createCommissionPayment = asyncHandler(async (req, res) => {
-  const cafeId = req.rootCafeId || req.cafeId;
+  const cafeId = req.cafeId; // each outlet has its own balance
 
   const amountOwed = (await commissionOwedPaise(cafeId)) / 100;
   if (amountOwed < 1) {
@@ -787,7 +787,7 @@ exports.verifyCommissionPayment = asyncHandler(async (req, res) => {
     return fail(res, 'Invalid payment signature', 400);
   }
 
-  const cafeId = req.rootCafeId || req.cafeId;
+  const cafeId = req.cafeId; // each outlet has its own balance
 
   // Verify the actual Razorpay payment amount matches what's owed.
   // Without this, a forged client could pay a token amount with a valid signature
@@ -865,7 +865,7 @@ exports.verifyCommissionPayment = asyncHandler(async (req, res) => {
 // ─── POST /api/payments/commission/proof-upload ───────────────
 // Screenshot of the café's payment to DineVerse (optional)
 exports.presignCommissionProof = asyncHandler(async (req, res) => {
-  const cafeId = req.rootCafeId || req.cafeId;
+  const cafeId = req.cafeId; // each outlet has its own balance
   const r = await require('../services/paymentProofs').presignUpload(cafeId, req.body.contentType, Number(req.body.size));
   if (r.error) return fail(res, r.error, r.status || 400);
   ok(res, r);
@@ -875,7 +875,7 @@ exports.presignCommissionProof = asyncHandler(async (req, res) => {
 // Owner paid the platform fee by UPI / bank transfer: tell the DineVerse
 // team (as a support ticket) so they can confirm it and mark it collected.
 exports.notifyCommissionPayment = asyncHandler(async (req, res) => {
-  const cafeId = req.rootCafeId || req.cafeId;
+  const cafeId = req.cafeId; // each outlet has its own balance
   const amount = parseFloat(req.body.amount);
   const reference = String(req.body.reference || '').trim().slice(0, 100);
   const method = ['upi', 'bank', 'cash', 'other'].includes(req.body.method) ? req.body.method : 'upi';

@@ -113,9 +113,11 @@ function OwnerLayoutInner() {
 
   // Only load outlets for owners
   useEffect(() => {
-    if (!isStaff) {
-      getOutlets().then(({ data }) => setOutlets(data.outlets || [])).catch(() => {});
-    }
+    if (isStaff) return undefined;
+    const load = () => getOutlets().then(({ data }) => setOutlets(data.outlets || [])).catch(() => {});
+    load();
+    window.addEventListener('outlets:changed', load);
+    return () => window.removeEventListener('outlets:changed', load);
   }, [cafe?.id, isStaff]);
 
   const handleSwitchOutlet = async (id) => {

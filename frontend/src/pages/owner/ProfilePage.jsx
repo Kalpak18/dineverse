@@ -242,7 +242,8 @@ export default function ProfilePage() {
       setOutlets((prev) => [...prev, data.outlet]);
       setShowOutletForm(false);
       setOutletForm({ name: '', slug: '', address: '', address_line2: '', city: '', state: '', pincode: '', phone: '' });
-      toast.success('Outlet created!');
+      window.dispatchEvent(new Event('outlets:changed')); // the switcher in the sidebar
+      toast.success(`${data.outlet.name} added${data.menu_items ? ` with ${data.menu_items} menu items` : ''}. Switch to it to check the map pin and tables.`, { duration: 7000 });
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to create outlet');
     } finally {
@@ -1129,6 +1130,10 @@ export default function ProfilePage() {
                       <input className="input" value={outletForm.city} onChange={(e) => setOutletForm((f) => ({ ...f, city: e.target.value }))} />
                     </div>
                     <div>
+                      <label className="label" htmlFor="outlet-pincode">Pincode</label>
+                      <input id="outlet-pincode" className="input" inputMode="numeric" maxLength={6} value={outletForm.pincode} onChange={(e) => setOutletForm((f) => ({ ...f, pincode: e.target.value.replace(/\D/g, '') }))} />
+                    </div>
+                    <div>
                       <label className="label">Phone</label>
                       <input className="input" value={outletForm.phone} onChange={(e) => setOutletForm((f) => ({ ...f, phone: e.target.value }))} />
                     </div>
@@ -1141,7 +1146,7 @@ export default function ProfilePage() {
                     </div>
                   </div>
                   <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-xs text-blue-700">
-                    Outlet shares your subscription and inherits your menu. Gets its own orders, tables, staff and reservations.
+                    Your menu, photos, logo and tax settings are copied to the new outlet. After that it runs on its own: menu, prices, orders, tables and staff. You use the same login and switch between them. Each outlet has its own free month and its own plan.
                   </div>
                   <button type="submit" disabled={savingOutlet} className="btn-primary text-sm w-full">
                     {savingOutlet ? 'Creating…' : 'Create Outlet'}
