@@ -89,10 +89,30 @@ function RouteCanonical() {
   );
 }
 
+// Tapping a phone alert while the app is already open: the service worker
+// asks the open screen to move (instant) instead of reloading the whole app
+function OpenFromAlert() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+    const onMessage = (e) => {
+      if (e.data?.type !== 'dv-open' || typeof e.data.url !== 'string') return;
+      e.ports?.[0]?.postMessage('ok');
+      const target = new URL(e.data.url, window.location.origin);
+      if (target.origin !== window.location.origin) return;
+      navigate(target.pathname + target.search + target.hash);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [navigate]);
+  return null;
+}
+
 export function AppShell({ before = null, children }) {
   return (
     <>
       <RouteCanonical />
+      <OpenFromAlert />
       {before}
       <ApplyUpdateOnNavigate />
       {/* Offline / weak-connection bar for every screen */}

@@ -32,7 +32,8 @@ export function AuthProvider({ children }) {
   // Seed from cache so café ID is available on first render — prevents double-fetch in child effects
   const [cafe,      setCafe]      = useState(() => localStorage.getItem('dineverse_token') ? readCafeCache() : null);
   const [role,      setRole]      = useState(() => localStorage.getItem('dineverse_role') || null);
-  const [staffRole, setStaffRole] = useState(null);   // 'cashier' | 'kitchen' | 'manager' | null
+  // Seeded from the last login so staff screens are right before getMe() answers
+  const [staffRole, setStaffRole] = useState(() => (localStorage.getItem('dineverse_role') === 'STAFF' && localStorage.getItem('dineverse_staff_role')) || null); // 'cashier' | 'kitchen' | 'manager' | null
   const [staffInfo, setStaffInfo] = useState(null);   // { id, name, email }
   const [loading,   setLoading]   = useState(true);   // always true until getMe() confirms the token
 

@@ -194,8 +194,10 @@ export default function OrdersPage() {
   const { cafe } = useAuth();
   const c = (n) => fmtCurrency(n, cafe?.currency);
   const { setBadge } = useBadges();
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Open on the last saved list at once (tapping an order alert used to show
+  // a spinner until the server answered); the fresh list replaces it right after
+  const [orders, setOrders] = useState(() => readCopy(cafe?.id, 'orders') || []);
+  const [loading, setLoading] = useState(() => !readCopy(cafe?.id, 'orders'));
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [detailOrderId, setDetailOrderId] = useState(null);

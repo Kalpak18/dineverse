@@ -88,12 +88,23 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = event.notification.data?.url || APP_HOME;
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windowClients) => {
       for (const client of windowClients) {
         if (client.url.includes(url) && 'focus' in client) return client.focus();
       }
-      const win = windowClients.find((c) => 'navigate' in c);
-      if (win) return win.focus().then((c) => c.navigate(url)).catch(() => clients.openWindow(url));
+      const win = windowClients.find((c) => 'focus' in c);
+      if (!win) return clients.openWindow(url);
+      await win.focus().catch(() => {});
+      // Ask the open app to switch screens itself (no reload). A screen from
+      // an older build doesn't answer, so after a moment fall back to a reload.
+      const moved = await new Promise((resolve) => {
+        const ch = new MessageChannel();
+        const t = setTimeout(() => resolve(false), 700);
+        ch.port1.onmessage = () => { clearTimeout(t); resolve(true); };
+        try { win.postMessage({ type: 'dv-open', url }, [ch.port2]); } catch { clearTimeout(t); resolve(false); }
+      });
+      if (moved) return undefined;
+      if ('navigate' in win) return win.navigate(url).catch(() => clients.openWindow(url));
       return clients.openWindow(url);
     })
   );

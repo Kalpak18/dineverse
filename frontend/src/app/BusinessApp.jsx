@@ -107,7 +107,9 @@ function StaffGuard({ children }) {
 
 function ProtectedRoute({ children }) {
   const { cafe, loading } = useAuth();
-  if (loading) return <LoadingSpinner />;
+  // A phone already logged in opens straight on the saved café while the
+  // session is checked in the background (a rejected session still logs out)
+  if (loading && !cafe) return <LoadingSpinner />;
   if (!cafe && localStorage.getItem('dineverse_token')) return <LoadingSpinner />;
   if (!cafe) return <Navigate to="/owner/login" replace />;
   if (cafe.setup_completed === false) return <Navigate to="/owner/register" replace />;
