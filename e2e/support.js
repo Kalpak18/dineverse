@@ -86,6 +86,7 @@ async function signIn(page, email) {
     localStorage.setItem('dv_cafe_cache', JSON.stringify(s.cafe));
     localStorage.setItem(`dv_welcomed_${s.cafe.id}`, '1'); // first-login modals
     localStorage.setItem(`dv_ob_done_${s.cafe.id}`, '1');
+    sessionStorage.setItem('dv_alerts_seen', '1'); // notifications pop-up
   }, session);
   return session;
 }

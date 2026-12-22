@@ -32,6 +32,7 @@ const test = base.test.extend({
         localStorage.setItem('dineverse_customer_tour_done', '1');
         localStorage.setItem('dineverse_announcement_dismissed', '1');
         localStorage.setItem('dv_sound', 'off');
+        if (!sessionStorage.getItem('e2e_ask_alerts')) sessionStorage.setItem('dv_alerts_seen', '1'); // notifications pop-up
       } catch { /* opaque origin */ }
     });
     context.pages().forEach(routeGoto);

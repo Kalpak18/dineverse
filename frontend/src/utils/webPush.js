@@ -80,6 +80,7 @@ export async function sendTestPush() {
 }
 
 // iPhone: alerts only work once DineVerse is added to the Home Screen
-export const isIosBrowser = () => /iP(hone|ad|od)/.test(navigator.userAgent)
-  && !window.matchMedia?.('(display-mode: standalone)').matches && !navigator.standalone;
+export const isIos = () => /iP(hone|ad|od)/.test(navigator.userAgent);
+export const isInstalled = () => Boolean(window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone);
+export const isIosBrowser = () => isIos() && !isInstalled();
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

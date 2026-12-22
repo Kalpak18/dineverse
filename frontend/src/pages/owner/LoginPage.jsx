@@ -7,6 +7,8 @@ import DineLogo from '../../components/DineLogo';
 import PasswordInput from '../../components/PasswordInput';
 import { ClipboardPen, ChevronRight } from 'lucide-react';
 import { appUrl } from '../../utils/appOrigins';
+import AlertPermission from '../../components/AlertPermission';
+import { isInstalled } from '../../utils/webPush';
 
 // Accepts email or phone (10-digit or +91 prefixed)
 function isValidIdentifier(val) {
@@ -83,6 +85,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-brand-50 to-orange-100 flex items-center justify-center px-4">
+      {isInstalled() && <AlertPermission />}
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           {/* One logo (a second one in the corner looked doubled); it links home */}

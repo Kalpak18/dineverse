@@ -88,6 +88,7 @@ const fakePhone = ({ permission, answer = 'granted' }) => {
   Object.defineProperty(Notification, 'permission', { get: () => perm });
   window.__asked = 0;
   Notification.requestPermission = async () => { window.__asked += 1; perm = answer; return answer; };
+  window.__setAnswer = (v) => { answer = v; };
   window.__setPerm = (v) => { perm = v; };
   const pushManager = {
     getSubscription: async () => sub,
@@ -109,18 +110,74 @@ const openAlerts = async (page) => {
   return page.getByTestId('phone-alerts');
 };
 
-test('no switch: the first tap brings up the phone\'s own question, and Allow signs it up', async ({ page }) => {
+// Opens Orders like a fresh start of the app
+const freshOpen = async (page) => {
+  await page.evaluate(() => { sessionStorage.setItem('e2e_ask_alerts', '1'); sessionStorage.removeItem('dv_alerts_seen'); });
+  await page.goto('/owner/orders');
+};
+const popup = (page) => page.getByRole('dialog', { name: 'Notifications are off' });
+
+test('first opening: the phone asks at once, and Allow signs it up', async ({ page }) => {
   const c = await seedCafe();
   await page.addInitScript(fakePhone, { permission: 'default' });
   await signIn(page, c.cafe.email);
-  await page.goto('/owner/orders');
-  await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
-  expect(await page.evaluate(() => window.__asked)).toBe(0);  // never before a tap (iPhones refuse)
-  await page.getByRole('heading', { name: 'Orders', level: 1 }).click();
-  await expect.poll(() => signedUp(c)).toBe(1);
+  await freshOpen(page);
+  await expect.poll(() => signedUp(c)).toBe(1);               // no tap needed
+  expect(await page.evaluate(() => window.__asked)).toBe(1);
   expect(await page.evaluate(() => window.__key)).toBe(65);   // a real alert key
-  await page.getByRole('heading', { name: 'Orders', level: 1 }).click();
-  expect(await page.evaluate(() => window.__asked)).toBe(1);  // asked once
+  await expect(popup(page)).toHaveCount(0);
+});
+
+test('still off: the pop-up comes back on every opening, and its button asks again', async ({ page }) => {
+  const c = await seedCafe();
+  await page.addInitScript(fakePhone, { permission: 'default', answer: 'default' });
+  await signIn(page, c.cafe.email);
+  await freshOpen(page);
+  await expect(popup(page)).toBeVisible();
+  await popup(page).getByRole('button', { name: 'Not now' }).click();
+  await expect(popup(page)).toHaveCount(0);
+  await page.goto('/owner/menu');                             // same opening: not again
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(popup(page)).toHaveCount(0);
+
+  await freshOpen(page);                                      // next opening
+  await expect(popup(page)).toBeVisible();
+  expect(await page.evaluate(() => window.__asked)).toBe(0);  // the phone's own question waits for the tap
+  await page.evaluate(() => window.__setAnswer('granted'));
+  await popup(page).getByRole('button', { name: 'Allow notifications' }).click();
+  await expect(popup(page)).toHaveCount(0);
+  await expect.poll(() => signedUp(c)).toBe(1);
+});
+
+test('away for a while counts as opening the app again', async ({ page }) => {
+  await page.clock.install();
+  const c = await seedCafe();
+  await page.addInitScript(fakePhone, { permission: 'denied' });
+  await signIn(page, c.cafe.email);
+  await freshOpen(page);
+  await popup(page).getByRole('button', { name: 'Not now' }).click();
+  const setVisible = (v) => page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, v);
+  await setVisible('hidden'); await page.clock.runFor(60 * 1000); await setVisible('visible');
+  await expect(popup(page)).toHaveCount(0);
+  await setVisible('hidden'); await page.clock.runFor(6 * 60 * 1000); await setVisible('visible');
+  await expect(popup(page)).toBeVisible();
+});
+
+test('blocked: every opening shows how to turn notifications on; doing it closes the pop-up', async ({ page }) => {
+  const c = await seedCafe();
+  await page.addInitScript(fakePhone, { permission: 'denied' });
+  await signIn(page, c.cafe.email);
+  await freshOpen(page);
+  await expect(popup(page)).toContainText('Notifications');
+  await expect(popup(page).getByRole('listitem')).toHaveCount(3);
+  await expect(popup(page).getByRole('button', { name: 'Allow notifications' })).toHaveCount(0);
+  await page.screenshot({ path: `test-results/alert-popup-${page.viewportSize().width}.png` });
+  await page.evaluate(() => { window.__setPerm('granted'); document.dispatchEvent(new Event('visibilitychange')); });
+  await expect(popup(page)).toHaveCount(0);
+  await expect.poll(() => signedUp(c)).toBe(1);
 });
 
 test('already allowed: any screen connects the phone; logging out stops it', async ({ page }) => {
@@ -138,9 +195,9 @@ test('already allowed: any screen connects the phone; logging out stops it', asy
 
 test('blocked by the phone: says so; allowing it in the phone settings connects it', async ({ page }) => {
   const c = await seedCafe();
-  await page.addInitScript(fakePhone, { permission: 'default', answer: 'denied' });
+  await page.addInitScript(fakePhone, { permission: 'denied' });
   await signIn(page, c.cafe.email);
-  const box = await openAlerts(page);              // the tap on Appearance asked; the answer was no
+  const box = await openAlerts(page);
   await expect(box).toContainText('Blocked by this phone');
   expect(await signedUp(c)).toBe(0);
   await page.evaluate(() => { window.__setPerm('granted'); document.dispatchEvent(new Event('visibilitychange')); });
@@ -156,4 +213,12 @@ test('never says working when the server did not sign the phone up', async ({ pa
   const box = await openAlerts(page);
   await expect(box).toContainText('could not connect for alerts');
   await expect(box.getByRole('button', { name: 'Send test alert' })).toHaveCount(0);
+});
+
+test('installed app: asks on the login screen, before anyone logs in', async ({ page }) => {
+  await page.addInitScript(fakePhone, { permission: 'default', answer: 'default' });
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { get: () => true }); sessionStorage.setItem('e2e_ask_alerts', '1'); sessionStorage.removeItem('dv_alerts_seen'); });
+  await page.goto('/owner/login');
+  await expect(popup(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__asked)).toBe(1);
 });

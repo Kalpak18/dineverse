@@ -5,6 +5,7 @@ import { BadgeProvider, useBadges } from '../context/BadgeContext';
 import { getOutlets, switchOutlet, toggleCafeOpen, getCafeMenu, getCafeTables } from '../services/api';
 import { useState, useEffect, useRef, Suspense } from 'react';
 import useOrderAlerts from '../hooks/useOrderAlerts';
+import AlertPermission from './AlertPermission';
 import toast from 'react-hot-toast';
 import NotificationCenter from './NotificationCenter';
 import NavIcon from './NavIcon';
@@ -111,7 +112,8 @@ function OwnerLayoutInner() {
 
   const isStaff    = role === 'STAFF';
   const effectiveRole = isStaff ? (staffRole || 'cashier') : 'owner';
-  useOrderAlerts(cafe?.id, ['owner', 'manager', 'cashier'].includes(effectiveRole)); // whoever has the Orders screen
+  const handlesOrders = ['owner', 'manager', 'cashier'].includes(effectiveRole); // whoever has the Orders screen
+  useOrderAlerts(cafe?.id, handlesOrders);
 
   // Only load outlets for owners
   useEffect(() => {
@@ -297,6 +299,7 @@ function OwnerLayoutInner() {
     // toolbar area, which let the page scroll and the top bar slide away).
     // h-screen stays as the fallback where dvh isn't supported.
     <div className="flex h-screen bg-gray-50 overflow-hidden" style={{ height: '100dvh' }}>
+      {cafe?.id && handlesOrders && <AlertPermission />}
 
       {/* ── Sidebar ── */}
       <aside
