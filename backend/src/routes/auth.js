@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { authenticate } = require('../middleware/auth');
 const requireOwner = require('../middleware/requireOwner');
-const { authLimiter, otpLimiter } = require('../middleware/rateLimiter');
+const { authLimiter, otpLimiter, accountLimiter } = require('../middleware/rateLimiter');
 const {
   sendOtp, preVerifyEmail,
   validateCreateAccount, createAccount,
@@ -13,6 +13,7 @@ const {
   validateResetPassword, resetPassword,
   createOutlet, getOutlets, switchOutlet,
   refreshToken,
+  changeEmailSend, changeEmailConfirm, changePassword,
 } = require('../controllers/authController');
 
 router.post('/send-otp', otpLimiter, sendOtp);
@@ -28,6 +29,11 @@ router.post('/refresh', authLimiter, refreshToken);
 router.get('/me', authenticate, getMe);
 router.patch('/me', authenticate, requireOwner, updateProfile); // staff cannot change café settings
 router.delete('/me', authenticate, requireOwner, deleteCafe);   // deactivate or hard-delete café
+
+// Login & security
+router.post('/change-email/send',    authenticate, requireOwner, accountLimiter, changeEmailSend);
+router.post('/change-email/confirm', authenticate, requireOwner, accountLimiter, changeEmailConfirm);
+router.post('/change-password',      authenticate, requireOwner, accountLimiter, changePassword);
 
 // Outlet management
 router.get('/outlets',             authenticate, requireOwner, getOutlets);

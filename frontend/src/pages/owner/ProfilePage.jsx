@@ -9,6 +9,7 @@ import { updateProfile, getOutlets, createOutlet, switchOutlet, deleteCafe, getR
 import { getApiError } from '../../utils/apiError';
 import ImageUpload from '../../components/ImageUpload';
 import MapPicker from '../../components/MapPicker';
+import LoginSecurity from '../../components/owner/LoginSecurity';
 import toast from 'react-hot-toast';
 import { updateReviewLink, getDeliveryMode, setDeliveryMode } from '../../services/api';
 import { AlertTriangle, Bell, Motorbike, Check, KeyRound, Lock, Mail, Package, Phone, Shuffle, Smartphone, Volume2, X, Store, BadgeCheck } from 'lucide-react';
@@ -1013,6 +1014,7 @@ export default function ProfilePage() {
       {/* ── ACCOUNT TAB ── */}
       {activeTab === 'account' && (
         <div className="space-y-6">
+          {!isStaff && <LoginSecurity />}
 
           {/* Payout Account — only once DineVerse opens online payments
               (until then customers pay at the counter) */}

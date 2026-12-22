@@ -124,7 +124,7 @@ exports.sendPasswordResetEmail = async (toEmail, otp) => {
   const html = `
     <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
       <h2 style="color:#f97316;margin-bottom:8px">Reset your password</h2>
-      <p style="color:#374151;margin-bottom:24px">Use the code below to reset your DineVerse password. Valid for <strong>10 minutes</strong>.</p>
+      <p style="color:#374151;margin-bottom:24px">Use the code below to reset your DineVerse password. Valid for <strong>5 minutes</strong>.</p>
       <div style="background:#fff7ed;border:2px solid #fdba74;border-radius:12px;padding:24px;text-align:center;margin-bottom:24px">
         <span style="font-size:36px;font-weight:700;letter-spacing:8px;color:#c2410c">${otp}</span>
       </div>
@@ -139,6 +139,21 @@ exports.sendPasswordResetEmail = async (toEmail, otp) => {
     logger.error('Password reset email failed: %s', err.message);
     throw new Error('Failed to send password reset email. Please try again.');
   }
+};
+
+// "Your email / password was changed" — so the real owner notices if it wasn't
+// them. Never holds up or fails the change itself.
+exports.sendAccountNotice = async (toEmail, cafeName, what) => {
+  if (!process.env.RESEND_API_KEY) return;
+  const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `
+    <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
+      <h2 style="color:#f97316;margin-bottom:8px">${esc(cafeName)}</h2>
+      <p style="color:#374151">${esc(what)}</p>
+      <p style="color:#6b7280;font-size:13px">If this wasn't you, write to support@dine-verse.com straight away.</p>
+    </div>`;
+  try { await send(toEmail, 'Your DineVerse login was changed', html, { optional: true }); }
+  catch (err) { logger.warn('Account notice not sent: %s', err.message); }
 };
 
 exports.sendBroadcastEmail = async (toEmail, subject, htmlBody) => {

@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const db = require('../config/database');
 const { createOtp, verifyOtp, checkSendCooldown } = require('../utils/otpStore');
-const { sendOtpEmail, sendPasswordResetEmail, EmailLimitError } = require('../services/emailService');
+const { sendOtpEmail, sendPasswordResetEmail, sendAccountNotice, EmailLimitError } = require('../services/emailService');
 const { geocodeCafeAddress } = require('../services/geocodingService');
 const logger = require('../utils/logger');
 const { ok, fail, validationFail } = require('../utils/respond');
@@ -89,7 +89,11 @@ const revokeRefreshToken = async (refreshToken) => {
 };
 
 const revokeOwnerRefreshTokens = async (cafeId) => {
-  await db.query('UPDATE refresh_tokens SET revoked = TRUE WHERE cafe_id = $1 AND staff_id IS NULL', [cafeId]);
+  // The brand and all its outlets: a login kept on an outlet is the same owner
+  await db.query(
+    `UPDATE refresh_tokens SET revoked = TRUE WHERE staff_id IS NULL AND cafe_id IN (
+       SELECT c.id FROM cafes c JOIN cafes me ON me.id = $1
+        WHERE COALESCE(c.parent_cafe_id, c.id) = COALESCE(me.parent_cafe_id, me.id))`, [cafeId]);
 };
 
 const revokeStaffRefreshTokens = async (staffId) => {
@@ -885,6 +889,100 @@ exports.resetPassword = asyncHandler(async (req, res) => {
 
   logger.info('Password reset for: %s', email);
   ok(res, {}, 'Password updated successfully — you can now log in');
+});
+
+// ─── Login & security (owner) ─────────────────────────────────
+// Used when a café is set up by someone else and handed over: the owner makes
+// the login their own. Both need the current password. Always on the brand
+// (root) café, whose email and password are the login for its outlets too.
+// A wrong password is a 400, not a 401: a 401 would log the page out.
+async function checkOwnerPassword(req, res, password) {
+  const { rows: [root] } = await db.query('SELECT id, name, email, password_hash FROM cafes WHERE id = $1', [req.rootCafeId]);
+  if (typeof password === 'string' && password && root?.password_hash && await bcrypt.compare(password, root.password_hash)) return root;
+  fail(res, 'Your current password is not correct', 400, 'WRONG_PASSWORD');
+  return null;
+}
+
+// Free to use as a login: no other café has it (even a closed one keeps its
+// email) and no staff member logs in with it
+async function loginEmailTaken(email, rootId) {
+  const { rows } = await db.query(
+    `SELECT 1 FROM cafes WHERE LOWER(email) = $1 AND id <> $2
+     UNION ALL SELECT 1 FROM cafe_staff WHERE LOWER(email) = $1 AND is_active = true LIMIT 1`, [email, rootId]);
+  return rows.length > 0;
+}
+const EMAIL_IN_USE = 'This email is already used by another DineVerse login. Use a different one.';
+const cleanEmail = (v) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
+
+// POST /api/auth/change-email/send  { email, current_password } → code to the NEW email
+exports.changeEmailSend = asyncHandler(async (req, res) => {
+  const email = cleanEmail(req.body.email);
+  if (!isValidEmail(email) || email.length > 250) return fail(res, 'Enter a valid email');
+  const root = await checkOwnerPassword(req, res, req.body.current_password);
+  if (!root) return undefined;
+  if (email === root.email.toLowerCase()) return fail(res, 'This is already your login email');
+  if (await loginEmailTaken(email, root.id)) return fail(res, EMAIL_IN_USE, 409, 'EMAIL_TAKEN');
+
+  // The code belongs to this café and this email together
+  const purpose = `change_email:${root.id}`;
+  const cooldown = await checkSendCooldown(email, purpose);
+  if (cooldown) return fail(res, `Please wait ${cooldown.retryAfter} seconds before asking for another code`, 429, 'OTP_COOLDOWN');
+  const otp = await createOtp(email, purpose);
+  if (!process.env.RESEND_API_KEY) {
+    logger.warn('RESEND_API_KEY not set — change-email code for %s: %s (dev only)', email, otp);
+    return ok(res, {}, 'Code created (emails are off on this server)');
+  }
+  try {
+    await sendOtpEmail(email, otp, 'Use the code below to make this the login email of your DineVerse café.');
+  } catch (error) {
+    if (error instanceof EmailLimitError) return fail(res, error.message, 503, 'EMAIL_LIMIT');
+    return fail(res, 'We could not send the code. Check the email and try again.', 502);
+  }
+  return ok(res, {}, 'Code sent');
+});
+
+// POST /api/auth/change-email/confirm  { email, otp }
+exports.changeEmailConfirm = asyncHandler(async (req, res) => {
+  const email = cleanEmail(req.body.email);
+  if (!isValidEmail(email)) return fail(res, 'Enter a valid email');
+  const check = await verifyOtp(email, String(req.body.otp || '').trim(), `change_email:${req.rootCafeId}`);
+  if (!check.valid) return fail(res, check.reason, 400, 'OTP_INVALID');
+  if (await loginEmailTaken(email, req.rootCafeId)) return fail(res, EMAIL_IN_USE, 409, 'EMAIL_TAKEN');
+
+  const { rows: [old] } = await db.query('SELECT name, email FROM cafes WHERE id = $1', [req.rootCafeId]);
+  try {
+    await db.query('UPDATE cafes SET email = $1 WHERE id = $2', [email, req.rootCafeId]);
+  } catch (err) {
+    if (err.code === '23505') return fail(res, EMAIL_IN_USE, 409, 'EMAIL_TAKEN');
+    throw err;
+  }
+  // A reset code still waiting in the old inbox must not work any more
+  await db.query('DELETE FROM otp_codes WHERE key = $1', [`reset:${old.email.toLowerCase()}`]);
+  logger.info('Login email changed for café %s', req.rootCafeId);
+  sendAccountNotice(old.email, old.name, 'The login email of your café was changed. This email no longer opens the account.');
+  return ok(res, { email }, 'Login email changed');
+});
+
+// POST /api/auth/change-password  { current_password, new_password }
+// Signs out every other device; this one gets a new session.
+exports.changePassword = asyncHandler(async (req, res) => {
+  const next = req.body.new_password;
+  if (typeof next !== 'string' || next.length < 8) return fail(res, 'New password must be at least 8 characters');
+  if (Buffer.byteLength(next) > 72) return fail(res, 'New password is too long');
+  const root = await checkOwnerPassword(req, res, req.body.current_password);
+  if (!root) return undefined;
+  if (next === req.body.current_password) return fail(res, 'Choose a password different from the current one');
+
+  await db.query(
+    `UPDATE cafes SET password_hash = $1, token_version = COALESCE(token_version, 1) + 1
+     WHERE id = $2 OR parent_cafe_id = $2`,
+    [await bcrypt.hash(next, 12), root.id]
+  );
+  await revokeOwnerRefreshTokens(root.id);
+  await db.query('DELETE FROM otp_codes WHERE key = $1', [`reset:${root.email.toLowerCase()}`]);
+  logger.info('Password changed for café %s', root.id);
+  sendAccountNotice(root.email, root.name, 'The password of your café was changed and other devices were signed out.');
+  return ok(res, await issueOwnerSession(req.cafeId), 'Password changed. Other devices were signed out.');
 });
 
 // ─── DELETE /api/auth/me ──────────────────────────────────────

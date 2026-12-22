@@ -94,6 +94,20 @@ exports.otpLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Changing the login email or password: per café, so guessing the current
+// password from a borrowed, signed-in phone doesn't get far
+exports.accountLimiter = rateLimit({
+  passOnStoreError: true, // Redis hiccup → allow the request, don't 500 the API
+  skip: skipInTest,
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  store: makeStore('rl:acct:'),
+  keyGenerator: (req) => `acct:${req.rootCafeId}`,
+  message: { success: false, message: 'Too many attempts. Please try again in 15 minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // General API limiter
 exports.apiLimiter = rateLimit({
   passOnStoreError: true, // Redis hiccup → allow the request, don't 500 the API

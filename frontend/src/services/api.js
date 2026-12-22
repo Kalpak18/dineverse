@@ -115,6 +115,9 @@ export const getMe = () => api.get('/auth/me');
 export const updateProfile = (data) => api.patch('/auth/me', data);
 export const updateSchedule = (data) => api.patch('/cafes/schedule', data);
 export const deleteCafe = (data) => api.delete('/auth/me', { data });
+export const changeEmailSend    = (email, current_password) => api.post('/auth/change-email/send', { email, current_password });
+export const changeEmailConfirm = (email, otp) => api.post('/auth/change-email/confirm', { email, otp });
+export const changePassword     = (current_password, new_password) => api.post('/auth/change-password', { current_password, new_password });
 export const forgotPassword = (email) => api.post('/auth/forgot-password', { email });
 export const resetPassword = (email, otp, password) => api.post('/auth/reset-password', { email, otp, password });
 
