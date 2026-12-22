@@ -28,12 +28,12 @@ const row = async (id) => (await srv.db.query(
           payment_verified, commission_amount::float AS fee, commission_status, status
      FROM orders WHERE id = $1`, [id])).rows[0];
 
-test('half advance by Razorpay: hidden until paid, café gets its share minus the ₹8 fee, rest at pickup', async () => {
+test('half advance by Razorpay: hidden until paid, café gets its share minus the ₹4 fee, rest at pickup', async () => {
   const r = await takeaway(50);
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const o = r.body.order;
   assert.equal(o.advance_mode, 'online');
-  assert.equal(Number(o.advance_amount), 104);
+  assert.equal(Number(o.advance_amount), 102);
   assert.ok(!(await openIds()).includes(o.id));
   // No UPI claim for an online advance
   const claim = await api(srv.base, 'POST', `/orders/cafe/${cafe.slug}/orders/${o.id}/paid-claim`, {
@@ -47,21 +47,21 @@ test('half advance by Razorpay: hidden until paid, café gets its share minus th
   assert.equal(created.transfers, 1);
 
   let x = await row(o.id);
-  assert.deepEqual(x, { advance_status: 'paid', advance_mode: 'online', paid: 104, fee_online: 8,
+  assert.deepEqual(x, { advance_status: 'paid', advance_mode: 'online', paid: 102, fee_online: 4,
     payment_verified: false, fee: 0, commission_status: 'pending', status: 'pending' });
   assert.ok((await openIds()).includes(o.id));
   // A second online payment before pickup is refused (rest is paid at the counter)
   const again = await api(srv.base, 'POST', `/orders/cafe/${cafe.slug}/orders/${o.id}/pay`, { headers: { 'x-order-token': o.customer_token } });
   assert.equal(again.status, 409);
 
-  // Rest (₹104) in cash at pickup: DineVerse's fee was already taken online
+  // Rest (₹102) in cash at pickup: DineVerse's fee was already taken online
   for (const status of ['confirmed', 'preparing', 'ready']) {
     assert.equal((await api(srv.base, 'PATCH', `/orders/${o.id}/status`, { token: owner, body: { status } })).status, 200);
   }
   const pay = await api(srv.base, 'POST', `/orders/${o.id}/payment`, { token: owner, body: { payment_mode: 'cash' } });
   assert.equal(pay.status, 200, JSON.stringify(pay.body));
   x = await row(o.id);
-  assert.equal(x.paid, 208);
+  assert.equal(x.paid, 204);
   assert.equal(x.fee, 0);
   assert.equal(x.commission_status, 'auto_deducted');
 
@@ -71,9 +71,9 @@ test('full advance by Razorpay = paid; cancelling refunds what was paid online',
   const o = (await takeaway(100)).body.order;
   assert.equal((await payOrder(srv.base, cafe.slug, o)).status, 200);
   let x = await row(o.id);
-  assert.equal(x.paid, 208);
+  assert.equal(x.paid, 204);
   assert.equal(x.payment_verified, true);
-  assert.equal(x.fee, 0);                       // the ₹8 went to DineVerse in the split
+  assert.equal(x.fee, 0);                       // the ₹4 went to DineVerse in the split
   assert.equal(x.commission_status, 'auto_deducted');
 
   const before = srv.rzpCalls().filter((c) => c.call === 'payments.refund').length;
@@ -81,7 +81,7 @@ test('full advance by Razorpay = paid; cancelling refunds what was paid online',
   await sleep(400);
   const refunds = srv.rzpCalls().filter((c) => c.call === 'payments.refund').slice(before);
   assert.equal(refunds.length, 1);
-  assert.equal(refunds[0].amount, 20800);
+  assert.equal(refunds[0].amount, 20400);
 });
 
 test('reviews: only the customer of a paid order; public list with summary; café can reply', async () => {

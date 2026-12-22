@@ -32,16 +32,16 @@ test('takeaway needs an advance: 50% goes to the café UPI first, then the kitch
   const r = await takeaway({ advance_pct: 50 });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const o = r.body.order;
-  assert.equal(o.final_amount, '208.00');      // ₹200 + ₹8 app fee
+  assert.equal(o.final_amount, '204.00');      // ₹200 + ₹4 app fee
   assert.equal(o.advance_status, 'due');
-  assert.equal(Number(o.advance_amount), 104);
+  assert.equal(Number(o.advance_amount), 102);
   // Not an order for the café yet
   assert.ok(!(await openIds()).includes(o.id));
   assert.ok(!(await kitchenIds()).includes(o.id));
 
   const c = await claim(o, '412345678901');
   assert.equal(c.status, 201, JSON.stringify(c.body));
-  assert.equal(c.body.request.amount, 104);
+  assert.equal(c.body.request.amount, 102);
   assert.equal(c.body.request.is_advance, true);
   const list = await api(srv.base, 'GET', '/orders/service-requests', { token: owner });
   assert.ok(list.body.requests.some((q) => q.id === c.body.request.id && q.is_advance));
@@ -52,7 +52,7 @@ test('takeaway needs an advance: 50% goes to the café UPI first, then the kitch
     'SELECT advance_status, advance_utr, amount_paid::float AS paid, payment_mode, status FROM orders WHERE id = $1', [o.id]);
   assert.equal(row.advance_status, 'paid');
   assert.equal(row.advance_utr, '412345678901');
-  assert.equal(row.paid, 104);                 // ₹104 still due at pickup
+  assert.equal(row.paid, 102);                 // ₹102 still due at pickup
   assert.equal(row.status, 'pending');
   assert.ok((await openIds()).includes(o.id));
   assert.ok((await kitchenIds()).includes(o.id));
@@ -60,14 +60,14 @@ test('takeaway needs an advance: 50% goes to the café UPI first, then the kitch
 
 test('full advance marks the order paid by UPI; the app fee is due from the café as usual', async () => {
   const o = (await takeaway({ advance_pct: 100 })).body.order;
-  assert.equal(Number(o.advance_amount), 208);
+  assert.equal(Number(o.advance_amount), 204);
   const c = await claim(o, '412345678902');
-  assert.equal(c.body.request.amount, 208);
+  assert.equal(c.body.request.amount, 204);
   assert.equal((await confirm(c.body.request.id, true)).status, 200);
   const { rows: [row] } = await srv.db.query(
     `SELECT amount_paid::float AS paid, payment_mode, commission_amount::float AS fee, commission_status
        FROM orders WHERE id = $1`, [o.id]);
-  assert.deepEqual(row, { paid: 208, payment_mode: 'upi', fee: 8, commission_status: 'cash_due' });
+  assert.deepEqual(row, { paid: 204, payment_mode: 'upi', fee: 4, commission_status: 'cash_due' });
 });
 
 test('"not received" keeps the order waiting; with no payment it is cancelled and stock returns', async () => {

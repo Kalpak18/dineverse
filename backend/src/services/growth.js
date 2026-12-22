@@ -8,9 +8,10 @@
 //                    visit 3   ₹30 voucher (bill ₹299+)
 //                    then      stamp card: every 5th visit ₹30 off
 //                  A visit = a paid order of ₹99+ at one café on one day.
-//   App fee        takeaway ₹8 under ₹299, ₹12 from ₹299; delivery ₹12;
+//   App fee        takeaway ₹4 under ₹299, ₹6 from ₹299; delivery ₹12;
 //                  dine-in ₹0. Shown openly on the bill.
-//   Offer pool     every fee DineVerse receives above keep_per_fee (₹5),
+//   Offer pool     the part of each fee above keep_per_fee (₹5; a smaller
+//                  fee adds nothing and never takes away),
 //                  plus profit_share_pct % of profit (money received −
 //                  pool − monthly_costs). Rewards stop while less than
 //                  `reserve` would be left (circuit breaker).
@@ -24,7 +25,7 @@ const logger = require('../utils/logger');
 const { getSetting } = require('../utils/platformSettings');
 
 const DEFAULTS = {
-  fees: { takeaway_low: 8, takeaway_high: 12, takeaway_cutoff: 299, delivery: 12, dine_in: 0 },
+  fees: { takeaway_low: 4, takeaway_high: 6, takeaway_cutoff: 299, delivery: 12, dine_in: 0 },
   keep_per_fee: 5,
   reserve: 500,
   ladder: {
@@ -51,8 +52,8 @@ async function settings() {
   const cb = { ...DEFAULTS.cashback, ...(s.cashback || {}) };
   return {
     fees: {
-      takeaway_low: pos(f.takeaway_low, 8),
-      takeaway_high: pos(f.takeaway_high, 12),
+      takeaway_low: pos(f.takeaway_low, 4),
+      takeaway_high: pos(f.takeaway_high, 6),
       takeaway_cutoff: pos(f.takeaway_cutoff, 299),
       delivery: pos(f.delivery, 12),
       dine_in: pos(f.dine_in, 0),
@@ -122,7 +123,7 @@ async function spentThisMonth(q) {
 // Money DineVerse actually received this month: café subscriptions paid, plus
 // fees cafés have remitted (or that were taken from online payments). Fees
 // still owed at the counter don't count until they arrive.
-async function incomeThisMonth(q) {
+async function incomeThisMonth(q, keepPerFee = 5) {
   const { rows: [r] } = await q.query(
     `WITH fee_orders AS (
        -- fees the café remitted, or taken from a fully online payment
@@ -140,19 +141,23 @@ async function incomeThisMonth(q) {
            WHERE status = 'settled' AND settled_at >= DATE_TRUNC('month', NOW())) AS subscriptions,
        (SELECT COALESCE(SUM(commission_amount), 0) FROM fee_orders) AS fees,
        (SELECT COALESCE(SUM(platform_fee), 0) FROM fee_orders WHERE platform_fee > 0) AS app_fees,
-       (SELECT COUNT(*) FROM fee_orders WHERE platform_fee > 0) AS fee_orders`
+       (SELECT COUNT(*) FROM fee_orders WHERE platform_fee > 0) AS fee_orders,
+       (SELECT COALESCE(SUM(GREATEST(platform_fee - $1, 0)), 0) FROM fee_orders WHERE platform_fee > 0) AS pool_fees`,
+    [keepPerFee]
   );
   return {
     subscriptions: r2(parseFloat(r.subscriptions)), fees: r2(parseFloat(r.fees)),
     app_fees: r2(parseFloat(r.app_fees)), fee_orders: Number(r.fee_orders),
+    pool_fees: r2(parseFloat(r.pool_fees)),
   };
 }
 
 // This month's offer budget: the pool from fees + a share of profit
 async function budget(q, s) {
-  const income = await incomeThisMonth(q);
+  const income = await incomeThisMonth(q, s.keep_per_fee);
   const received = r2(income.subscriptions + income.fees);
-  const pool = r2(Math.max(0, income.app_fees - s.keep_per_fee * income.fee_orders));
+  // Each fee adds only what is above the ₹5 DineVerse keeps (₹4 adds 0, ₹12 adds 7)
+  const pool = r2(income.pool_fees);
   const profit = r2(received - pool - s.monthly_costs);
   const fromProfit = profit > 0 ? Math.floor(profit * s.profit_share_pct / 100) : 0;
   const total = r2(pool + fromProfit);

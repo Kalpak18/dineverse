@@ -20,31 +20,31 @@ test('takeaway: half paid to the café UPI first, then the order reaches the kit
   await page.getByRole('button', { name: 'ADD Cold Coffee' }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();
 
-  // ₹120 + ₹8 app fee = ₹128: half now (₹64) or all of it
+  // ₹120 + ₹4 app fee = ₹124: half now (₹62) or all of it
   const choice = page.getByTestId('advance-choice');
-  await expect(choice).toContainText('Half · ₹64');
-  await expect(choice).toContainText('₹64 at pickup');
-  await expect(choice).toContainText('Full · ₹128');
+  await expect(choice).toContainText('Half · ₹62');
+  await expect(choice).toContainText('₹62 at pickup');
+  await expect(choice).toContainText('Full · ₹124');
   const go = page.getByRole('button', { name: /^Continue to pay/ });
-  await expect(go).toContainText('₹64');
+  await expect(go).toContainText('₹62');
   await go.click();
   await page.getByRole('button', { name: 'Yes, Place Order' }).click();
   await page.waitForURL(/\/confirmation/);
 
   const due = page.getByTestId('advance-due');
-  await expect(due).toContainText("Pay ₹64 to place your order");
+  await expect(due).toContainText("Pay ₹62 to place your order");
   await expect(page.getByText('Waiting for your payment')).toBeVisible();
   const [o] = await q('SELECT id, advance_status, advance_amount::float AS a FROM orders WHERE cafe_id = $1', [c.cafe.id]);
-  expect(o).toMatchObject({ advance_status: 'due', a: 64 });
+  expect(o).toMatchObject({ advance_status: 'due', a: 62 });
   // The café doesn't see it yet
   const open = await api('GET', '/orders?scope=open', { token });
   expect(open.body.orders.map((x) => x.id)).not.toContain(o.id);
 
   // The UPI link pays the café's own UPI ID the exact advance
-  const href = await due.getByRole('link', { name: /Pay ₹64 by UPI/ }).getAttribute('href');
+  const href = await due.getByRole('link', { name: /Pay ₹62 by UPI/ }).getAttribute('href');
   const link = new URL(href.replace('upi://pay', 'https://x/pay'));
   expect(link.searchParams.get('pa')).toBe(VPA);
-  expect(link.searchParams.get('am')).toBe('64.00');
+  expect(link.searchParams.get('am')).toBe('62.00');
 
   const ownerCtx = await browser.newContext();
   const owner = await ownerCtx.newPage();
@@ -59,20 +59,20 @@ test('takeaway: half paid to the café UPI first, then the order reaches the kit
   // Cashier: the advance with its reference; Received sends it to the kitchen
   const requests = owner.getByRole('region', { name: 'Table requests' });
   await expect(requests).toContainText('Advance by UPI');
-  await expect(requests).toContainText('₹64');
+  await expect(requests).toContainText('₹62');
   await expect(requests).toContainText('UTR 412356789012');
   await requests.getByRole('button', { name: 'Received', exact: true }).click();
 
   const flags = owner.getByTestId('money-flags').first();
-  await expect(flags).toContainText('Advance ₹64 · UPI');
-  await expect(flags).toContainText('Collect ₹64');
-  await expect(flags).toContainText('App fee ₹8');
+  await expect(flags).toContainText('Advance ₹62 · UPI');
+  await expect(flags).toContainText('Collect ₹62');
+  await expect(flags).toContainText('App fee ₹4');
 
   const [after] = await q('SELECT advance_status, amount_paid::float AS paid FROM orders WHERE id = $1', [o.id]);
-  expect(after).toMatchObject({ advance_status: 'paid', paid: 64 });
+  expect(after).toMatchObject({ advance_status: 'paid', paid: 62 });
 
   // The customer's phone: paid part, what's left at pickup
-  await expect(page.getByTestId('advance-paid')).toContainText('Paid ₹64');
-  await expect(page.getByTestId('advance-paid')).toContainText('Due ₹64 at pickup');
+  await expect(page.getByTestId('advance-paid')).toContainText('Paid ₹62');
+  await expect(page.getByTestId('advance-paid')).toContainText('Due ₹62 at pickup');
   await ownerCtx.close();
 });

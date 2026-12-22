@@ -184,6 +184,24 @@ test('the ₹30 voucher runs out after 14 days', async () => {
   assert.equal(p.ladder.voucher_until, null);
 });
 
+test('offer pool: a fee under ₹5 adds nothing and never shrinks the pool', async () => {
+  // 50 takeaway fees of ₹4 (add 0) + 10 of ₹12 (add 7 each) → pool ₹70
+  await srv.db.query(
+    `INSERT INTO orders (cafe_id, customer_name, table_number, order_type, total_amount, final_amount, status,
+                         platform_fee, commission_amount, commission_status, commission_collected_at)
+     SELECT $1::uuid, 'Y', 'Takeaway', 'takeaway', 104, 104, 'paid', 4, 4, 'collected', NOW() FROM generate_series(1, 50)
+     UNION ALL
+     SELECT $1::uuid, 'Y', 'Takeaway', 'delivery', 312, 312, 'paid', 12, 12, 'collected', NOW() FROM generate_series(1, 10)`,
+    [cafe.id]);
+  await setGrowth(SETTINGS);
+  try {
+    const stats = (await api(srv.base, 'GET', '/admin/growth/stats', { token: adminToken() })).body.month;
+    assert.equal(stats.pool, 70);
+  } finally {
+    await srv.db.query(`DELETE FROM orders WHERE cafe_id = $1 AND customer_name = 'Y'`, [cafe.id]);
+  }
+});
+
 test('offer pool: fees above ₹5 + 30% of profit; ₹500 always kept; empty pool → no rewards', async () => {
   // 100 collected takeaway fees of ₹12 → pool = ₹1,200 − 100 × ₹5 = ₹700
   await srv.db.query(

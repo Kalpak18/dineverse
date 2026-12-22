@@ -177,7 +177,7 @@ export default function BillingPage() {
   );
 
   const rate              = parseFloat(data.commission_rate ?? 2);
-  const fees              = data.fees || { takeaway_low: 8, takeaway_high: 12, takeaway_cutoff: 299, delivery: 12 };
+  const fees              = data.fees || { takeaway_low: 4, takeaway_high: 6, takeaway_cutoff: 299, delivery: 12 };
   const growthPct         = parseFloat(data.growth_fee_pct ?? 0);
   const cashOwed          = parseFloat(data.cash_commission_owed || 0);     // net after discount credit (clamped at 0)
   const cashGross         = parseFloat(data.cash_commission_gross || 0);    // before credit
@@ -437,7 +437,7 @@ export default function BillingPage() {
                 <Lightbulb className="w-4 h-4 mt-px flex-shrink-0 text-amber-500" />
                 <p>
                   <strong className="text-gray-700">Your prices stay exactly as you set them.</strong>{' '}
-                  Dine-in has no DineVerse fee. On app takeaway/delivery the customer pays a <strong className="text-gray-700">₹{fees.takeaway_low}–{fees.takeaway_high} app fee</strong> — not you.
+                  Dine-in has no DineVerse fee. On app takeaway/delivery the customer pays a <strong className="text-gray-700">₹{fees.takeaway_low}–{fees.takeaway_high} takeaway / ₹{fees.delivery} delivery app fee</strong> — not you.
                 </p>
               </div>
               <div className="flex gap-2.5 items-start">

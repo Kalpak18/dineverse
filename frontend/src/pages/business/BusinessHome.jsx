@@ -558,7 +558,7 @@ export default function BusinessHome() {
               {[
                 ['Food sales means', 'paid bills before tax. We do not count tax, tips, delivery fees, the customer app fee, or discounts you gave in your own offers.'],
                 ['Your prices stay yours.', 'We never change your menu prices or add anything to them.'],
-                ['App fee is paid by the customer,', 'not by you: ₹8 to ₹12 on app takeaway and delivery orders, ₹0 on dine-in. It is shown on their bill.'],
+                ['App fee is paid by the customer,', 'not by you: ₹4 to ₹6 on app takeaway, ₹12 on delivery, ₹0 on dine-in. It is shown on their bill.'],
                 ['Your offers, your choice.', 'Offers you create come off the bill as you set them. One offer per order, so offers never stack on each other.'],
                 ['DineVerse rewards are credited to you in full.', 'When a customer uses a DineVerse reward, you still get your full price.'],
                 ['One monthly statement.', 'Everything is added up once a month: if we hold money for you, the charge is taken from it; otherwise you pay us by UPI. Every order is listed.'],

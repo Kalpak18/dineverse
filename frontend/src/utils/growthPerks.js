@@ -11,7 +11,7 @@ export function computePerks(perks, base, useCredits) {
   return { reward, credits };
 }
 
-// App fee (shown openly): takeaway ₹8 under ₹299 / ₹12 from ₹299, delivery
+// App fee (shown openly): takeaway ₹4 under ₹299 / ₹6 from ₹299, delivery
 // ₹12, dine-in ₹0 — the admin can change these. itemTotal = food before discounts.
 export function appFeeFor(growth, orderType, itemTotal = 0) {
   const f = growth?.fees;
