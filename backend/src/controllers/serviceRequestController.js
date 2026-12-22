@@ -181,7 +181,7 @@ exports.createPaidClaim = asyncHandler(async (req, res) => {
     notify(req.io, order.cafe_id, order.email, {
       type: 'service_bill',
       title: isAdvance
-        ? `Takeaway #${order.daily_order_number} paid ${order.advance_pct}% advance ₹${balance.toFixed(2)} by UPI — confirm to send it to the kitchen`
+        ? `${order.order_type === 'delivery' ? 'Delivery' : 'Takeaway'} #${order.daily_order_number} paid ${Number(order.advance_pct) >= 100 ? 'in full' : `${order.advance_pct}% advance`} ₹${balance.toFixed(2)} by UPI — confirm to send it to the kitchen`
         : `${who} paid ₹${balance.toFixed(2)} by UPI — please confirm`,
       refId: id,
     }).catch(() => {});

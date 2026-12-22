@@ -464,6 +464,9 @@ export default function RiderJobsPage() {
                       {owesCash(job) && (
                         <p className="text-sm text-red-700 bg-red-50 rounded-lg px-2 py-1 font-bold mt-2 flex items-center gap-1.5"><Banknote className="w-4 h-4 flex-shrink-0" />Collect payment (cash or UPI): {fmt(job.final_amount)}</p>
                       )}
+                      {!owesCash(job) && (
+                        <p className="text-sm text-green-700 bg-green-50 rounded-lg px-2 py-1 font-bold mt-2 flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 flex-shrink-0" />Already paid. Don't collect money.</p>
+                      )}
                     </div>
 
                     {/* Actions */}
@@ -569,9 +572,9 @@ export default function RiderJobsPage() {
                           <Motorbike className="w-3.5 h-3.5" /><span>You earn {fmt(Number(order.you_earn) || order.delivery_fee)}</span>
                         </div>
                       )}
-                      {!order.payment_verified && order.payment_mode !== 'online' && (
-                        <span className="text-xs text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-full">Pay on delivery</span>
-                      )}
+                      {owesCash(order)
+                        ? <span className="text-xs text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-full">Pay on delivery</span>
+                        : <span className="text-xs text-green-700 font-bold bg-green-50 px-2 py-0.5 rounded-full">Already paid</span>}
                     </div>
                   </div>
 

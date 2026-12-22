@@ -457,7 +457,7 @@ export default function CafeEntry() {
       tax_inclusive:    cafe?.tax_inclusive,
       is_open:          cafe?.is_open,
       delivery_enabled:   cafe?.delivery_enabled,
-      delivery_fee_base:  cafe?.delivery_fee_base,
+      delivery_fee_base:  cafe?.dv_delivery ? cafe.dv_delivery.base_fee : cafe?.delivery_fee_base,
       delivery_fee_per_km: cafe?.delivery_fee_per_km,
       delivery_min_order: cafe?.delivery_min_order,
       delivery_est_mins:  cafe?.delivery_est_mins,
@@ -706,7 +706,9 @@ export default function CafeEntry() {
             {form.order_type === 'delivery' && (
               <div className="text-xs bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 space-y-0.5">
                 <p className="font-semibold text-blue-800 inline-flex items-center gap-1.5"><Motorbike className="w-3.5 h-3.5" />Delivery to your address</p>
-                {cafe?.delivery_fee_base > 0
+                {cafe?.dv_delivery
+                  ? <p className="text-blue-600">Delivery fee: {fmtCurrency(cafe.dv_delivery.base_fee, cafe?.currency)} up to {Number(cafe.dv_delivery.base_km)} km, then {fmtCurrency(cafe.dv_delivery.per_km, cafe?.currency)}/km</p>
+                  : cafe?.delivery_fee_base > 0
                   ? <p className="text-blue-600">Delivery fee: {fmtCurrency(cafe.delivery_fee_base, cafe?.currency)}</p>
                   : <p className="text-blue-600">Free delivery!</p>
                 }

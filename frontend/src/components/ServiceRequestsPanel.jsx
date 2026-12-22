@@ -114,7 +114,7 @@ export default function ServiceRequestsPanel({ dark = false }) {
                     UTR <span className="font-mono font-bold tracking-wide whitespace-nowrap">{r.utr}</span> · match it in your UPI app
                   </p>
                   {r.is_advance && (
-                    <p className={`text-xs font-bold ${dark ? 'text-amber-300' : 'text-amber-700'}`}>Takeaway advance · Received sends it to the kitchen</p>
+                    <p className={`text-xs font-bold ${dark ? 'text-amber-300' : 'text-amber-700'}`}>{r.order_type === 'delivery' ? 'Delivery payment' : 'Takeaway advance'} · Received sends it to the kitchen</p>
                   )}
                 </>
               )}

@@ -332,7 +332,7 @@ exports.getNearbyOrders = asyncHandler(async (req, res) => {
        -- job: the area and the trip length are enough to decide
        o.delivery_city, o.delivery_zipcode, o.delivery_fee, o.status AS order_status,
        o.rider_pay, o.tip_amount, (o.rider_pay + COALESCE(o.tip_amount, 0)) AS you_earn,
-       o.final_amount, o.payment_mode, o.payment_verified, o.created_at,
+       o.final_amount, o.amount_paid, o.payment_mode, o.payment_verified, o.created_at,
        CASE WHEN o.delivery_lat IS NOT NULL THEN ROUND(
          6371 * 2 * ASIN(SQRT(
            POWER(SIN((RADIANS(o.delivery_lat::FLOAT) - RADIANS(c.latitude::FLOAT)) / 2), 2) +

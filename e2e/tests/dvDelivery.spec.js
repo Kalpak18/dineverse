@@ -81,13 +81,17 @@ test('customer: delivery + handling + platform on the bill, paid in full before 
   await page.context().setGeolocation({ latitude: 18.5350, longitude: 73.8500 });
   const { c } = await dvCafe();
   await dvOn(c);
+  // The café's old own-rider price must not show while DineVerse delivers
+  await q('UPDATE cafes SET delivery_fee_base = 20 WHERE id = $1', [c.cafe.id]);
 
   await page.goto(`/cafe/${c.slug}`);
   await page.getByRole('button', { name: /Delivery/ }).first().click();
+  await expect(page.getByText('Delivery fee: ₹15 up to 2 km, then ₹5/km')).toBeVisible();
   await openMenu(page, { name: 'Priya', phone: '9822222222' });
   await page.getByRole('textbox', { name: /Search dishes/ }).fill('Biryani');
   await page.getByRole('button', { name: 'ADD Chicken Biryani' }).click();
   await page.getByRole('button', { name: /View Cart/ }).click();
+  await expect(page.getByRole('button', { name: /Continue to pay/ })).toContainText('₹304'); // before any address
   await page.getByLabel('Street address').fill('12 Shivaji Nagar');
   await page.getByLabel('City').fill('Pune');
   await page.getByRole('button', { name: /current location/i }).click();
@@ -102,6 +106,24 @@ test('customer: delivery + handling + platform on the bill, paid in full before 
   await expect(choice).not.toContainText('Half');
   await expect(page.getByRole('button', { name: /Continue to pay/ })).toContainText('₹304');
   await page.screenshot({ path: test.info().outputPath('cart.png'), fullPage: true });
+
+  // Not paid yet: no rider is being looked for
+  await page.getByRole('button', { name: /Continue to pay/ }).click();
+  await page.getByRole('button', { name: 'Yes, Place Order' }).click();
+  await page.waitForURL(/\/confirmation/);
+  await expect(page.getByText('We find a rider once your payment is confirmed')).toBeVisible();
+  await expect(page.getByText('Finding a rider…')).toHaveCount(0);
+
+  // The café's card says delivery, not takeaway
+  await page.getByRole('button', { name: /I've paid/ }).click();
+  await page.getByRole('textbox', { name: /UPI reference/ }).fill('700000000002');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText(/The café is checking your/)).toBeVisible();
+  await signIn(page, c.cafe.email);
+  await page.goto('/owner/orders');
+  const requests = page.getByRole('region', { name: 'Table requests' });
+  await expect(requests).toContainText('Delivery payment');
+  await expect(requests).not.toContainText('Takeaway');
 });
 
 test('DineVerse rider sees what they earn and takes the job; the café sees it being found', async ({ page }, info) => {
@@ -125,13 +147,18 @@ test('DineVerse rider sees what they earn and takes the job; the café sees it b
   await page.getByRole('button', { name: /code|OTP|Continue|Send/i }).first().click();
   await expect.poll(async () => (await q('SELECT otp FROM otp_codes WHERE key = $1', [`rider_login:${rider.email}`])).length).toBe(1);
   const [{ otp }] = await q('SELECT otp FROM otp_codes WHERE key = $1', [`rider_login:${rider.email}`]);
+  await expect(page.getByRole('button', { name: 'Verify & log in' })).toBeVisible(); // the code box is up
   await page.locator('input').last().fill(otp);
   await page.getByRole('button', { name: 'Verify & log in' }).click();
   await page.waitForURL(/\/rider\/jobs/);
   await page.getByRole('button', { name: 'Browse Nearby Orders' }).click();
   await expect(page.getByTestId('job-earn').first()).toHaveText('You earn ₹18');
+  // Paid by UPI already: the rider must never ask for the money again
+  await expect(page.getByText('Already paid').first()).toBeVisible();
+  await expect(page.getByText('Pay on delivery')).toHaveCount(0);
   await page.getByRole('button', { name: 'Accept Order' }).first().click();
   await expect.poll(async () => (await q('SELECT rider_id FROM orders WHERE id = $1', [o.id]))[0].rider_id).toBe(rider.id);
+  await expect(page.getByText("Already paid. Don't collect money.")).toBeVisible();
 });
 
 test('café: no DineVerse rider after 8 minutes, it may deliver itself', async ({ page }) => {

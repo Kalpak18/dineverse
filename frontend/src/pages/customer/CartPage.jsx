@@ -131,7 +131,9 @@ export default function CartPage() {
   const [quoteErr, setQuoteErr] = useState('');
 
   const isDelivery = session?.order_type === 'delivery';
-  const deliveryFeeBase  = Math.max(0, parseFloat(session?.delivery_fee_base  ?? 0) || 0);
+  const [cafePay, setCafePay] = useState(null); // { upi_id, currency, name, online_payments }
+  // DineVerse riders: DineVerse's own price, not the café's old rider fee
+  const deliveryFeeBase  = Math.max(0, parseFloat(cafePay?.dv_delivery?.base_fee ?? session?.delivery_fee_base ?? 0) || 0);
   const deliveryEstMins  = parseInt(session?.delivery_est_mins || 30);
   const deliveryMinOrder = Math.max(0, parseFloat(session?.delivery_min_order ?? 0) || 0);
   // Until quoted, show the base fee; the per-km part depends on distance
@@ -187,7 +189,6 @@ export default function CartPage() {
   // credits). Fresh from the
   // café payload (admin can change them); perks only for logged-in customers.
   const [growthCfg, setGrowthCfg] = useState(() => session?.growth || null);
-  const [cafePay, setCafePay] = useState(null); // { upi_id, currency, name, online_payments }
   const [perks, setPerks] = useState(null);
   const [useCredits, setUseCredits] = useState(true);
   // Takeaway advance: 50% or full, paid to the café's UPI before cooking

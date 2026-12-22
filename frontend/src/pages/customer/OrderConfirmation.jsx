@@ -925,6 +925,7 @@ export default function OrderConfirmation() {
                     </div>
                   )}
                   <DeliveryStatusBar
+                    unpaid={order.advance_status === 'due'}
                     deliveryStatus={order.delivery_status}
                     driverName={order.driver_name}
                     driverPhone={order.driver_phone}
@@ -1592,7 +1593,7 @@ const DELIVERY_STEPS = [
   { key: 'delivered',        icon: CircleCheck, label: 'Delivered'         },
 ];
 
-function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredAt, deliveryFailedReason, deliveryAddress }) {
+function DeliveryStatusBar({ unpaid, deliveryStatus, driverName, driverPhone, deliveredAt, deliveryFailedReason, deliveryAddress }) {
   if (!deliveryStatus) {
     return (
       <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs text-blue-700 flex items-center gap-1.5">
@@ -1633,7 +1634,7 @@ function DeliveryStatusBar({ deliveryStatus, driverName, driverPhone, deliveredA
       {/* Current status message */}
       <p className="text-xs text-blue-800 font-medium text-center">
         {deliveryStatus === 'assigned' ? 'Rider assigned — will pick up your order soon'
-          : deliveryStatus === 'pending' ? 'Finding a rider…'
+          : deliveryStatus === 'pending' ? (unpaid ? 'We find a rider once your payment is confirmed' : 'Finding a rider…')
           : deliveryStatus === 'delivered'
           ? `Delivered${deliveredAt ? ` at ${fmtClock(deliveredAt)}` : ''}!`
           : DELIVERY_STEPS[currentIdx]?.label || deliveryStatus}

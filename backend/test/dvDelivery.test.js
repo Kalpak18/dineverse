@@ -112,6 +112,23 @@ test('price: ₹15 up to 2 km + ₹5 per extra km, ₹3 handling, ₹6 platform;
   assert.equal(drift.status, 409);
 });
 
+test('a delivery paid first is called a delivery, and the rider is told it is paid', async () => {
+  const r = await deliver(NEAR);
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const o = r.body.order;
+  const { rows: [{ customer_token }] } = await srv.db.query('SELECT customer_token FROM orders WHERE id = $1', [o.id]);
+  const claim = await api(srv.base, 'POST', `/orders/cafe/${cafe.slug}/orders/${o.id}/paid-claim`, {
+    headers: { 'x-order-token': customer_token }, body: { utr: '700000000001' } });
+  assert.equal(claim.status, 201, JSON.stringify(claim.body));
+  let note;
+  for (let i = 0; i < 20 && !note; i += 1) {
+    ({ rows: [note] } = await srv.db.query(`SELECT title FROM notifications WHERE cafe_id = $1 AND ref_id::text = $2 AND type = 'service_bill'`, [cafe.id, o.id]));
+    if (!note) await new Promise((res) => setTimeout(res, 100));
+  }
+  assert.match(note.title, /^Delivery #\d+ paid in full ₹224\.00 by UPI/);
+  await srv.db.query(`UPDATE orders SET status = 'cancelled' WHERE id = $1`, [o.id]);
+});
+
 test('first DineVerse delivery free for a signed-in customer, from the offers pool; the second is not', async () => {
   const token = await account();
   const q = await quote(NEAR, token);
