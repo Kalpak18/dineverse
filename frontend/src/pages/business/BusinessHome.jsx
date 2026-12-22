@@ -191,8 +191,8 @@ function TestimonialsSection() {
 
 
 const SEO_TITLE = 'DineVerse Business | QR Ordering, Kitchen Display & GST Billing for Cafés';
-const SEO_DESC  = 'Run your café or restaurant from one app: QR table ordering, live kitchen display, '
-  + 'GST billing, tables, staff and reports. Free for 1 month, then a small share of sales by size. No hidden charges.';
+const SEO_DESC  = 'QR table ordering, kitchen display, waiter app and GST billing for cafés and restaurants. '
+  + 'First month free, then 2% of sales, never more than ₹1,499 a month. No hidden charges.';
 const SEO_URL   = 'https://business.dine-verse.com/';
 
 export default function BusinessHome() {
