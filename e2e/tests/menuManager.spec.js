@@ -69,9 +69,9 @@ test('owner runs the menu day-to-day without leaving the list', async ({ page })
   expect((await item('Masala Chai')).description).toBe('Ginger, cardamom');
 
   // Delete lives inside the editor
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Edit Masala Chai' }).click();
   await page.getByRole('dialog', { name: 'Masala Chai' }).getByRole('button', { name: 'Delete item' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(row('Masala Chai')).toHaveCount(0);
   expect(await item('Masala Chai')).toBeUndefined();
 

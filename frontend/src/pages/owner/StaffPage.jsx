@@ -6,6 +6,7 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import PageHint from '../../components/PageHint';
 import PasswordInput from '../../components/PasswordInput';
 import { Briefcase, ChefHat, KeyRound, Lock, Power, Trash2, Users, Utensils, Wallet } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 const ROLES = [
   { value: 'cashier',  label: 'Cashier',  desc: 'Takes orders and processes payments' },
@@ -67,6 +68,7 @@ export default function StaffPage() {
   };
 
   const handleToggleActive = async (member) => {
+    if (member.is_active && !(await askConfirm({ title: `Turn off ${member.name}'s access?`, body: 'They will not be able to log in until you turn it on again.', action: 'Turn off' }))) return;
     setTogglingId(member.id);
     try {
       const { data } = await updateStaff(member.id, { is_active: !member.is_active });
@@ -79,6 +81,8 @@ export default function StaffPage() {
   };
 
   const handleRoleChange = async (member, role) => {
+    const label = ROLES.find((r) => r.value === role)?.label || role;
+    if (!(await askConfirm({ title: `Make ${member.name} a ${label}?`, body: 'This changes which screens they can open.', action: 'Change role', danger: false }))) return;
     try {
       const { data } = await updateStaff(member.id, { role });
       setStaff((prev) => prev.map((s) => s.id === member.id ? data.staff : s));
@@ -107,7 +111,7 @@ export default function StaffPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this staff account? They will lose access immediately.')) return;
+    if (!(await askConfirm({ title: 'Delete this staff account?', body: 'They will lose access immediately.', action: 'Delete' }))) return;
     setDeletingId(id);
     try {
       await deleteStaff(id);

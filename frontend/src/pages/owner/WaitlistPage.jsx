@@ -8,6 +8,7 @@ import { ownerSocketAuth } from '../../utils/socketAuth';
 import { useAuth } from '../../context/AuthContext';
 import { tableName } from '../../utils/tableName';
 import { Bell, Check, CircleCheck, Clock, Phone, StickyNote, Trash2, Users, X, RefreshCw } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 
 const STATUS_LABELS = {
@@ -84,7 +85,7 @@ export default function WaitlistPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Remove this waitlist entry?')) return;
+    if (!(await askConfirm({ title: 'Remove from the waitlist?', action: 'Remove' }))) return;
     try {
       await deleteWaitlistEntry(id);
       setEntries((prev) => prev.filter((e) => e.id !== id));

@@ -6,6 +6,7 @@ import { useRiderAuth } from '../../context/RiderAuthContext';
 import { useGoogleMaps } from '../../hooks/useGoogleMaps';
 import { getApiError } from '../../utils/apiError';
 import { Motorbike, Scooter, Bike, Car, Check, MapPin } from 'lucide-react';
+import { askLogout } from '../../utils/confirm';
 
 const VEHICLE_OPTIONS = [
   { value: 'bike',    label: 'Bike',    icon: Motorbike },
@@ -317,7 +318,7 @@ export default function RiderProfilePage() {
         </div>}
 
         {/* Logout */}
-        <button onClick={() => { logout(); navigate('/rider/login', { replace: true }); }}
+        <button onClick={async () => { if (!(await askLogout('You will stop getting delivery jobs until you log in again.'))) return; logout(); navigate('/rider/login', { replace: true }); }}
           className="w-full py-3 rounded-2xl border-2 border-red-200 text-red-600 font-bold text-sm hover:bg-red-50 transition-colors">
           Log out
         </button>

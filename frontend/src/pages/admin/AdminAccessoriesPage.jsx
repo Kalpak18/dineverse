@@ -5,6 +5,7 @@ import {
   CATEGORY_LABELS, CATEGORY_ICONS, CONNECTION_LABELS, imageAllowed,
 } from '../../services/accessoriesApi';
 import { Puzzle, Star } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS);
 const CONNECTIONS = Object.keys(CONNECTION_LABELS);
@@ -76,7 +77,7 @@ export default function AdminAccessoriesPage() {
   };
 
   const remove = async (it) => {
-    if (!window.confirm(`Delete "${it.name}"?`)) return;
+    if (!(await askConfirm({ title: `Delete "${it.name}"?`, action: 'Delete' }))) return;
     try {
       await adminDeleteAccessory(it.id);
       setItems((list) => list.filter((x) => x.id !== it.id));

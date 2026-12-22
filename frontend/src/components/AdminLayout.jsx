@@ -4,6 +4,7 @@ import { useState, Suspense } from 'react';
 import LoadingSpinner from './LoadingSpinner';
 import DineLogo from './DineLogo';
 import { LayoutDashboard, Store, Wallet, Ticket, TrendingUp, Printer, Settings, LogOut, Motorbike, Ban } from 'lucide-react';
+import { askLogout } from '../utils/confirm';
 
 const navItems = [
   { to: '/admin/dashboard',  label: 'Dashboard',  icon: LayoutDashboard },
@@ -22,7 +23,7 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const handleLogout = () => { logout(); navigate('/admin/login'); };
+  const handleLogout = async () => { if (!(await askLogout())) return; logout(); navigate('/admin/login'); };
 
   return (
     <div className="flex h-screen bg-gray-950 overflow-hidden">

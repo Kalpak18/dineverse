@@ -22,5 +22,6 @@ test('old login moves to a cookie; no readable token is left; log out removes it
 
   await page.goto('/owner/profile');
   await page.getByRole('button', { name: /Log ?out|Sign out/i }).first().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Log out' }).click();
   await expect.poll(async () => (await context.cookies()).some((k) => k.name === 'dv_s')).toBe(false);
 });

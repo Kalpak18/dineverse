@@ -6,6 +6,7 @@ import {
   createModifierOption, updateModifierOption, deleteModifierOption,
 } from '../../services/api';
 import { CircleCheck, Link, Plus, SlidersHorizontal, Smartphone, Wallet } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 const BLANK_GROUP = { name: '', selection_type: 'single', is_required: false, min_selections: 0, max_selections: 1 };
 const BLANK_OPT   = { name: '', price: '0', is_available: true };
@@ -81,7 +82,7 @@ export default function ModifiersPage() {
   };
 
   const handleDeleteGroup = async (g) => {
-    if (!window.confirm(`Delete "${g.name}"? This will remove it from all menu items.`)) return;
+    if (!(await askConfirm({ title: `Delete "${g.name}"?`, body: 'It will be removed from all menu items.', action: 'Delete' }))) return;
     try {
       await deleteModifierGroup(g.id);
       toast.success('Group deleted');
@@ -121,7 +122,7 @@ export default function ModifiersPage() {
   };
 
   const handleDeleteOpt = async (o) => {
-    if (!activeGroup) return;
+    if (!activeGroup || !(await askConfirm({ title: `Remove "${o.name}"?`, action: 'Remove' }))) return;
     try {
       await deleteModifierOption(activeGroup.id, o.id);
       toast.success('Option removed');

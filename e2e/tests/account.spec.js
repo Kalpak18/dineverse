@@ -48,6 +48,7 @@ test('customer signs up, orders, resets a forgotten password', async ({ page }, 
 
   // Log out, wrong password, forgot password
   await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByRole('alertdialog', { name: 'Log out?' }).getByRole('button', { name: 'Log out' }).click();
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();   // log-in form, not sign-up
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('wrongpass1');

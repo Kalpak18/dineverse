@@ -14,6 +14,7 @@ import toast from 'react-hot-toast';
 import { updateReviewLink, getDeliveryMode, setDeliveryMode } from '../../services/api';
 import { AlertTriangle, Bell, Motorbike, Check, KeyRound, Lock, Mail, Package, Phone, Shuffle, Smartphone, Volume2, X, Store, BadgeCheck } from 'lucide-react';
 import { appUrl } from '../../utils/appOrigins';
+import { askConfirm } from '../../utils/confirm';
 
 const toSlug = (str) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
 
@@ -266,6 +267,10 @@ export default function ProfilePage() {
   const saveTab = async (requirePhone = false) => {
     if (requirePhone && !form.phone.trim()) { toast.error('Phone number is required'); return; }
     if (!form.phone.trim()) { toast.error('Phone number is required — fill in Contact tab first'); return; }
+    const oldUpi = (cafe?.upi_id || '').trim(); const newUpi = (form.upi_id || '').trim();
+    if (oldUpi && oldUpi !== newUpi && !(await askConfirm(newUpi
+      ? { title: 'Change your UPI ID?', body: `Customers will pay to:\n${newUpi}\ninstead of:\n${oldUpi}`, action: 'Change' }
+      : { title: 'Remove your UPI ID?', body: 'Customers will not be able to scan and pay you.', action: 'Remove' }))) return;
     setSaving(true);
     try {
       await updateProfile(form);
@@ -839,6 +844,7 @@ export default function ProfilePage() {
                       </div>
                       <button
                         onClick={async () => {
+                          if (r.is_active && !(await askConfirm({ title: `Deactivate ${r.name}?`, body: 'They will not get your delivery orders until you activate them again.', action: 'Deactivate' }))) return;
                           await updateRider(r.id, { is_active: !r.is_active });
                           setRiders((prev) => prev.map((x) => x.id === r.id ? { ...x, is_active: !x.is_active } : x));
                         }}
@@ -910,6 +916,7 @@ export default function ProfilePage() {
                       </div>
                       <button
                         onClick={async () => {
+                          if (!(await askConfirm({ title: `Remove ${p.platform}?`, body: 'Its saved API key will be deleted.', action: 'Remove' }))) return;
                           await deleteDeliveryPlatform(p.id);
                           setPlatforms((prev) => prev.filter((x) => x.id !== p.id));
                           toast('Platform removed');
@@ -1294,6 +1301,9 @@ function DeliveryWho({ form, setForm, updateCafe }) {
   const on = (mode) => !!form.delivery_enabled && (form.delivery_mode || 'self') === mode;
   const flip = async (mode) => {
     const enable = !on(mode);
+    const other = mode === 'self' ? 'dineverse' : 'self';
+    if (!enable && !(await askConfirm({ title: 'Turn off delivery?', body: 'Customers will not be able to order for delivery.', action: 'Turn off' }))) return;
+    if (enable && on(other) && !(await askConfirm({ title: mode === 'dineverse' ? 'Switch to DineVerse riders?' : 'Switch to your own riders?', body: 'New delivery orders will go to them from now on.', action: 'Switch', danger: false }))) return;
     setBusy(mode);
     try {
       const { data } = await setDeliveryMode(enable ? { delivery_enabled: true, delivery_mode: mode } : { delivery_enabled: false });

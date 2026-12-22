@@ -20,6 +20,7 @@ import {
 import { pushNotification } from '../../utils/customerNotifications';
 import { isInclusiveTax, feeLabel } from '../../utils/billDisplay';
 import DiscountLines from '../../components/DiscountLines';
+import { askConfirm } from '../../utils/confirm';
 
 const ORDER_STATUS = {
   pending:   { label: 'Waiting',   color: 'bg-yellow-100 text-yellow-800 border-yellow-200', dot: 'bg-yellow-400', icon: Hourglass },
@@ -179,6 +180,7 @@ export default function MyOrdersPage() {
   }, [orders]);
 
   const handleCancel = async (order) => {
+    if (!(await askConfirm({ title: 'Cancel this order?', body: 'The café will not make it.', action: 'Yes, cancel', cancel: 'Keep order' }))) return;
     const session = (() => { try { return JSON.parse(localStorage.getItem(`session_${slug}`) || '{}'); } catch { return {}; } })();
     try {
       const { data } = await cancelOrder(slug, order.id, session.customer_name || order.customer_name, session.customer_phone || order.customer_phone);

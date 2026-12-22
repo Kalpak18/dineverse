@@ -50,7 +50,9 @@ test('café: own riders or DineVerse riders, one switch on at a time', async ({ 
   await expect(page.getByTestId('dv-riders-nearby')).toHaveText('No DineVerse riders near you yet');
 
   // No riders nearby: refused, own riders stay on
+  const yes = (name) => page.getByRole('alertdialog').getByRole('button', { name }).click();
   await dv.click();
+  await yes('Switch');
   await expect(page.getByText('No DineVerse riders near you yet').last()).toBeVisible();
   await expect(dv).toHaveAttribute('aria-checked', 'false');
 
@@ -62,6 +64,7 @@ test('café: own riders or DineVerse riders, one switch on at a time', async ({ 
   await expect(page.getByTestId('dv-riders-nearby')).toHaveText('1 DineVerse rider near you');
   await expect(page.getByText('Customer pays: delivery ₹15 up to 2 km, then ₹5/km · handling ₹3 · platform ₹6. Up to 5 km from you.')).toBeVisible();
   await dv.click();
+  await yes('Switch');
   await expect(dv).toHaveAttribute('aria-checked', 'true');
   await expect(own).toHaveAttribute('aria-checked', 'false');      // never both
   await expect(page.getByText('Base Fee (₹)')).toHaveCount(0);     // DineVerse sets the price
@@ -70,6 +73,7 @@ test('café: own riders or DineVerse riders, one switch on at a time', async ({ 
 
   // Both off = no delivery
   await dv.click();
+  await yes('Turn off');
   await expect(dv).toHaveAttribute('aria-checked', 'false');
   await expect(own).toHaveAttribute('aria-checked', 'false');
   expect((await q('SELECT delivery_enabled FROM cafes WHERE id = $1', [c.cafe.id]))[0].delivery_enabled).toBe(false);

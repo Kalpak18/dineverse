@@ -4,6 +4,7 @@ import { updateSchedule } from '../../services/api';
 import { getWeekSchedule, defaultSchedule, formatTime } from '../../utils/scheduleUtils';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
+import { askConfirm } from '../../utils/confirm';
 
 const TIMEZONES = [
   'Asia/Kolkata',
@@ -78,7 +79,7 @@ export default function SchedulePage() {
   };
 
   const clearSchedule = async () => {
-    if (!window.confirm('Remove schedule? Café open/closed will be controlled by the manual toggle only.')) return;
+    if (!(await askConfirm({ title: 'Remove schedule?', body: 'You will open and close the café yourself with the Open switch.', action: 'Remove' }))) return;
     setSaving(true);
     try {
       const { data } = await updateProfile({

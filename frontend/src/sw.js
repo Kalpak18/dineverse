@@ -70,7 +70,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body:    data.body || '',
     icon:    APP_ICON,
-    badge:   '/icons/android-icon-96x96.png',
+    badge:   '/icons/alert-badge-96.png', // white on clear: Android shows only the shape,
     data:    { url: data.url || APP_HOME },
     vibrate: isOrder ? [600, 250, 600, 250, 600, 250, 1000] : [200, 100, 200],
     tag:     data.tag || 'dineverse-notification',
@@ -92,6 +92,8 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of windowClients) {
         if (client.url.includes(url) && 'focus' in client) return client.focus();
       }
+      const win = windowClients.find((c) => 'navigate' in c);
+      if (win) return win.focus().then((c) => c.navigate(url)).catch(() => clients.openWindow(url));
       return clients.openWindow(url);
     })
   );

@@ -13,8 +13,9 @@
  *  5. Each dismiss is independent — acting on one notification never removes another.
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { io } from 'socket.io-client';
-import { Bell, CalendarDays, CircleCheck, TriangleExclamationPoint, Clock, Hand, ReceiptIndianRupee as Receipt, Volume2, VolumeX, ChevronRight } from 'lucide-react';
+import { Bell, CalendarDays, CircleCheck, TriangleExclamationPoint, Clock, Hand, ReceiptIndianRupee as Receipt, Volume2, VolumeX, X } from 'lucide-react';
 import SOCKET_URL from '../utils/socketUrl';
 import { ownerSocketAuth } from '../utils/socketAuth';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -22,17 +23,18 @@ import { playNotificationSound } from '../hooks/useSocketIO';
 import { getNotifications, markAllRead, markOneRead } from '../services/api';
 import { tableName } from '../utils/tableName';
 import { fmtToken } from '../utils/formatters';
+import NoticeCard from './NoticeCard';
 
 let globalSocket = null;
 
 const TYPE_CONFIG = {
-  new_order:       { icon: Bell,          bg: 'bg-orange-500', border: 'border-orange-600', label: 'New Order',       path: '/owner/orders'       },
+  new_order:       { icon: Bell,          bg: 'bg-orange-500', label: 'New Order',       path: '/owner/orders'       },
   new_reservation: { icon: CalendarDays,  bg: 'bg-blue-600',   border: 'border-blue-700',   label: 'New Reservation', path: '/owner/reservations' },
   order_ready:     { icon: CircleCheck,   bg: 'bg-teal-600',   border: 'border-teal-700',   label: 'Order Ready',     path: '/owner/kitchen'      },
   item_sold_out:   { icon: TriangleExclamationPoint, bg: 'bg-red-600',    border: 'border-red-700',    label: 'Sold Out',        path: '/owner/inventory'    },
-  new_waitlist:    { icon: Clock,         bg: 'bg-purple-600', border: 'border-purple-700', label: 'Waitlist Join',   path: '/owner/waitlist'     },
+  new_waitlist:    { icon: Clock,         bg: 'bg-purple-600', label: 'Waitlist Join',   path: '/owner/waitlist'     },
   service_waiter:  { icon: Hand,          bg: 'bg-amber-500',  border: 'border-amber-600',  label: 'Waiter Called',   path: '/owner/waiter'       },
-  service_bill:    { icon: Receipt,       bg: 'bg-emerald-600', border: 'border-emerald-700', label: 'Bill Requested', path: '/owner/orders'       },
+  service_bill:    { icon: Receipt,       bg: 'bg-emerald-600', label: 'Bill Requested', path: '/owner/orders'       },
 };
 
 // Pop-ups stay on screen this long, then live on in the bell panel only
@@ -59,6 +61,13 @@ export default function NotificationCenter({ cafeId }) {
   const [alerts, setAlerts]           = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [panelOpen, setPanelOpen]     = useState(false);
+  const bellRef = useRef(null); // the phone and desktop bells are both mounted; only the one on screen pops up
+  useEffect(() => {
+    if (!panelOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setPanelOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [panelOpen]);
   const [muted, setMuted]             = useState(() => localStorage.getItem('dv_sound') === 'false');
   const navigate  = useNavigate();
   const location  = useLocation();
@@ -243,6 +252,7 @@ export default function NotificationCenter({ cafeId }) {
     <>
       {/* ── Bell button ── */}
       <button
+        ref={bellRef}
         onClick={() => setPanelOpen((o) => !o)}
         className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors"
         aria-label="Notifications"
@@ -258,114 +268,61 @@ export default function NotificationCenter({ cafeId }) {
         )}
       </button>
 
-      {/* ── Panel dropdown ── */}
-      {panelOpen && (
-        <>
-          <div className="fixed inset-0 z-[9990]" onClick={() => setPanelOpen(false)} />
-          <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-gray-200 z-[9991] overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-              <span className="font-semibold text-gray-800 text-sm">Notifications</span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={toggleMute}
-                  title={muted ? 'Sound off — click to enable' : 'Sound on — click to mute'}
-                  className={`inline-flex items-center justify-center px-2 py-1 rounded-lg border transition-colors ${muted ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-green-50 text-green-700 border-green-200'}`}
-                >
-                  {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                </button>
-                {alerts.length > 0 && (
-                  <button onClick={handleMarkAllRead} className="text-xs text-brand-600 hover:underline font-medium">
-                    Clear all
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="max-h-96 overflow-y-auto divide-y divide-gray-100">
-              {alerts.length === 0 ? (
-                <p className="text-center text-gray-400 text-sm py-8">No pending notifications</p>
-              ) : (
-                alerts.map((alert) => {
-                  const cfg = TYPE_CONFIG[alert.type] || TYPE_CONFIG.new_order;
-                  return (
-                    <div key={alert.uid} className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50">
-                      <span className={`w-8 h-8 rounded-full ${cfg.bg} text-white flex items-center justify-center flex-shrink-0`}><cfg.icon className="w-4 h-4" /></span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-gray-800 leading-snug">{alert.title}</p>
-                        {alert.body && <p className="text-xs text-gray-500 mt-0.5 leading-snug">{alert.body}</p>}
-                        <p className="text-[10px] text-gray-400 mt-1">{alert.age}</p>
-                      </div>
-                      <div className="flex flex-col gap-1 flex-shrink-0">
-                        <button
-                          onClick={() => goTo(alert)}
-                          className="min-h-[32px] px-2.5 rounded-lg bg-brand-50 text-[11px] text-brand-700 hover:bg-brand-100 font-semibold whitespace-nowrap inline-flex items-center justify-center gap-0.5"
-                        >
-                          View <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          onClick={() => dismiss(alert)}
-                          className="min-h-[32px] px-2.5 rounded-lg border border-gray-200 text-[11px] text-gray-700 hover:bg-gray-50 font-medium"
-                        >
-                          Dismiss
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
+      {/* ── Panel: slides in from the right, full height ── */}
+      {panelOpen && createPortal(
+        <div className="fixed inset-0 z-[9990] bg-black/40" onClick={() => setPanelOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Notifications" onClick={(e) => e.stopPropagation()}
+            className="notice-in absolute inset-y-0 right-0 w-[24rem] max-w-[calc(100vw-2.5rem)] bg-white shadow-2xl flex flex-col"
+            style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+            <div className="flex items-center gap-1 pl-4 pr-2 py-2 border-b border-gray-100">
+              <h2 className="flex-1 font-bold text-gray-900">Notifications</h2>
+              {alerts.length > 0 && (
+                <button type="button" onClick={handleMarkAllRead} className="min-h-[44px] px-2 text-sm text-brand-600 font-semibold">Clear all</button>
               )}
+              <button type="button" onClick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={!muted}
+                className={`w-11 h-11 rounded-lg flex items-center justify-center ${muted ? 'text-gray-400' : 'text-green-700'}`}>
+                {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+              </button>
+              <button type="button" onClick={() => setPanelOpen(false)} aria-label="Close notifications" className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100"><X className="w-5 h-5" /></button>
             </div>
-          </div>
-        </>
-      )}
-
-      {/* ── Toast banners (fresh live events only) ── */}
-      <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] pointer-events-none">
-        {alerts.filter((a) => a.fresh).slice(0, MAX_TOASTS).map((alert) => {
-          const cfg = TYPE_CONFIG[alert.type] || TYPE_CONFIG.new_order;
-          const isUrgent = alert.type === 'new_order' || alert.type === 'item_sold_out';
-          return (
-            <div
-              key={alert.uid}
-              className={`${cfg.bg} ${cfg.border} border rounded-xl shadow-2xl text-white overflow-hidden pointer-events-auto cursor-pointer`}
-              style={{ animation: 'slideInRight 0.25s ease-out' }}
-              onClick={() => goTo(alert)}
-            >
-              {/* Progress bar — drains over 12s for urgent, 6s otherwise */}
-              <div className="h-1.5 bg-white/20 overflow-hidden">
-                <div
-                  className="h-full bg-white/50"
-                  style={{ animation: `drainBar ${(isUrgent ? TOAST_MS.urgent : TOAST_MS.normal) / 1000}s linear forwards` }}
-                />
-              </div>
-              <div className="px-4 py-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2 flex-1 min-w-0">
-                    <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0"><cfg.icon className="w-4 h-4" /></span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-wide opacity-80 mb-0.5">{cfg.label}</p>
-                      <p className="text-sm font-semibold leading-snug">{alert.title}</p>
-                      {alert.body && <p className="text-xs opacity-80 mt-0.5">{alert.body}</p>}
-                      <p className="text-xs opacity-60 mt-1">Tap to view <ChevronRight className="inline-block w-4 h-4 align-[-3px]" aria-hidden="true" /></p>
+            <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
+              {alerts.length === 0 ? (
+                <div className="text-center text-gray-500 text-sm py-16 px-6"><Bell className="w-8 h-8 mx-auto mb-3 text-gray-300" aria-hidden="true" />You are all caught up</div>
+              ) : alerts.map((alert) => {
+                const cfg = TYPE_CONFIG[alert.type] || TYPE_CONFIG.new_order;
+                return (
+                  <div key={alert.uid} className="flex items-start gap-3 px-4 py-3">
+                    <span className={`w-10 h-10 rounded-xl ${cfg.bg} text-white flex items-center justify-center flex-shrink-0`}><cfg.icon className="w-5 h-5" /></span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-gray-900 leading-snug break-words">{alert.title}</p>
+                      {alert.body && <p className="text-xs text-gray-600 mt-0.5 break-words">{alert.body}</p>}
+                      <p className="text-xs text-gray-500 mt-1">{ageOf(alert.at)}</p>
+                      <div className="flex gap-2 mt-2">
+                        <button type="button" onClick={() => goTo(alert)} className="min-h-[40px] px-4 rounded-lg bg-brand-50 text-sm text-brand-700 font-semibold">View</button>
+                        <button type="button" onClick={() => dismiss(alert)} className="min-h-[40px] px-4 rounded-lg border border-gray-200 text-sm text-gray-700 font-medium">Dismiss</button>
+                      </div>
                     </div>
                   </div>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); dismiss(alert); }}
-                    className="text-white/60 hover:text-white text-lg leading-none flex-shrink-0 mt-0.5"
-                    aria-label="Dismiss"
-                  >
-                    ×
-                  </button>
-                </div>
-              </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
+          </div>
+        </div>, document.body)}
+
+      {/* ── Pop-ups (fresh live events only), top right, below the top bar ── */}
+      {!panelOpen && bellRef.current?.offsetParent && alerts.some((a) => a.fresh) && createPortal(
+        <div className="fixed right-3 z-[9999] flex flex-col gap-2 items-end pointer-events-none" style={{ top: 'calc(64px + env(safe-area-inset-top))' }}>
+          {alerts.filter((a) => a.fresh).slice(0, MAX_TOASTS).map((alert) => {
+            const cfg = TYPE_CONFIG[alert.type] || TYPE_CONFIG.new_order;
+            const urgent = alert.type === 'new_order' || alert.type === 'item_sold_out';
+            return (
+              <NoticeCard key={alert.uid} icon={cfg.icon} color={cfg.bg} label={cfg.label} title={alert.title} body={alert.body} hint="Tap to view"
+                seconds={(urgent ? TOAST_MS.urgent : TOAST_MS.normal) / 1000} onOpen={() => goTo(alert)} onClose={() => dismiss(alert)} />
+            );
+          })}
+        </div>, document.body)}
 
       <style>{`
-        @keyframes slideInRight {
-          from { transform: translateX(110%); opacity: 0; }
-          to   { transform: translateX(0);   opacity: 1; }
-        }
         @keyframes urgentPing {
           0%, 100% { opacity: 0; transform: scale(1); }
           50%       { opacity: 0.25; transform: scale(1.15); }
@@ -377,10 +334,6 @@ export default function NotificationCenter({ cafeId }) {
           60%       { transform: rotate(-12deg); }
           80%       { transform: rotate(12deg); }
         }
-        @keyframes drainBar {
-          from { width: 100%; }
-          to   { width: 0%; }
-        }
       `}</style>
     </>
   );
@@ -389,11 +342,15 @@ export default function NotificationCenter({ cafeId }) {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 let uidCounter = 0;
 
+function ageOf(at) {
+  const mins = Math.floor((Date.now() - new Date(at)) / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  return hours < 24 ? `${hours} hr ago` : `${Math.floor(hours / 24)} day${hours < 48 ? '' : 's'} ago`;
+}
+
 function dbToAlert(n, fresh) {
-  const secs = Math.floor((Date.now() - new Date(n.created_at)) / 1000);
-  const age  = secs < 60 ? `${secs}s ago`
-             : secs < 3600 ? `${Math.floor(secs / 60)}m ago`
-             : `${Math.floor(secs / 3600)}h ago`;
   return {
     uid:   ++uidCounter,
     dbId:  n.id || null,
@@ -401,7 +358,7 @@ function dbToAlert(n, fresh) {
     title: n.title,
     body:  n.body || null,
     refId: n.ref_id || null,
-    age,
+    at:    n.created_at || new Date().toISOString(),
     fresh,
   };
 }

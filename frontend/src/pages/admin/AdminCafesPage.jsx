@@ -4,6 +4,7 @@ import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { Star } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 function StatBox({ label, value, sub }) {
   return (
@@ -306,7 +307,9 @@ export default function AdminCafesPage() {
   };
 
   const handleToggleActive = async (cafe) => {
-    if (!confirm(`${cafe.is_active ? 'Deactivate' : 'Activate'} "${cafe.name}"?`)) return;
+    if (!(await askConfirm(cafe.is_active
+      ? { title: `Deactivate "${cafe.name}"?`, body: 'Its menu closes to customers and its team cannot work.', action: 'Deactivate' }
+      : { title: `Activate "${cafe.name}"?`, action: 'Activate', danger: false }))) return;
     try {
       const { data } = await adminUpdateCafe(cafe.id, { is_active: !cafe.is_active });
       setCafes(cafes.map((c) => c.id === cafe.id ? { ...c, ...data.cafe } : c));

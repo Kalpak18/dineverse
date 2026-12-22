@@ -6,6 +6,7 @@ import { useLatestRequest, isStale } from '../../hooks/useLatestRequest';
 import { getApiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import { Armchair, CalendarDays, MapPin, Phone, Trash2, Users, RefreshCw } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 const STATUS_CONFIG = {
   pending:   { label: 'Pending',   color: 'bg-yellow-100 text-yellow-700' },
@@ -76,7 +77,7 @@ export default function ReservationsPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Delete this reservation?')) return;
+    if (!(await askConfirm({ title: 'Delete this reservation?', body: 'This cannot be undone.', action: 'Delete' }))) return;
     try {
       await deleteReservation(id);
       setReservations((prev) => prev.filter((r) => r.id !== id));

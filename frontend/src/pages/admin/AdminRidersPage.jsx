@@ -5,6 +5,7 @@ import { getApiError } from '../../utils/apiError';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { Motorbike, Check, Pause, Phone, Mail, IdCard, Wallet, Clock, Save } from 'lucide-react';
 import { fmtCurrency } from '../../utils/formatters';
+import { askConfirm } from '../../utils/confirm';
 
 const inr = (n) => fmtCurrency(n || 0, 'INR');
 
@@ -39,7 +40,9 @@ export default function AdminRidersPage() {
   useEffect(() => { load(filter); }, [filter, load]);
 
   const review = async (r, status) => {
-    if (status === 'suspended' && !window.confirm(`Pause ${r.name}? They go offline and can't take orders.`)) return;
+    if (!(await askConfirm(status === 'suspended'
+      ? { title: `Pause ${r.name}?`, body: "They go offline and can't take orders.", action: 'Pause' }
+      : { title: `Approve ${r.name}?`, body: 'They can go online and take deliveries.', action: 'Approve', danger: false }))) return;
     setSaving(r.id);
     try {
       await adminReviewRider(r.id, { status });

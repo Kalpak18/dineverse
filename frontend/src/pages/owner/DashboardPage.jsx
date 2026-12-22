@@ -9,6 +9,7 @@ import { fmtToken, fmtCurrency, fmtClock } from '../../utils/formatters';
 import toast from 'react-hot-toast';
 import { AlertTriangle, Armchair, BookOpen, Check, ChefHat, ChevronDown, ChevronRight, QrCode, ReceiptIndianRupee as Receipt, CircleCheck, ClipboardList, Hourglass, Info, MapPin, Palette, Power, Rocket, Star, Utensils, Wallet, X } from 'lucide-react';
 import { appUrl } from '../../utils/appOrigins';
+import { askConfirm } from '../../utils/confirm';
 
 
 // Onboarding steps — shown inline on dashboard until dismissed
@@ -84,6 +85,7 @@ export default function DashboardPage() {
   }, [refreshStats]);
 
   const handleToggleOpen = async () => {
+    if (isOpen && !(await askConfirm({ title: 'Close the café?', body: 'Customers will not be able to order until you open it again.', action: 'Close café' }))) return;
     setTogglingOpen(true);
     try {
       const res = await toggleCafeOpen();

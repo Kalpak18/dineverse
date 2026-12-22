@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import PageHint from '../../components/PageHint';
 import toast from 'react-hot-toast';
 import { ChartColumn, ChevronDown, RefreshCw, ClipboardList, Download, Medal, Motorbike, ReceiptIndianRupee as Receipt, ShoppingBag, TrendingDown, TrendingUp, Utensils, Wallet } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 const PERIODS = [
   { key: 'daily',   label: 'Today' },
@@ -203,6 +204,7 @@ export default function AnalyticsPage() {
   };
 
   const handleDeleteExpense = async (id) => {
+    if (!(await askConfirm({ title: 'Delete this expense?', body: 'Your profit figures will change.', action: 'Delete' }))) return;
     try {
       await deleteExpense(id);
       toast.success('Expense removed');

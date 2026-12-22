@@ -7,6 +7,7 @@ import {
 } from '../../services/api';
 import toast from 'react-hot-toast';
 import { Zap, Tag, BarChart3, X } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 const TYPE_LABELS = { percentage: '% Off', fixed: '₹ Off', first_order: 'First Order' };
 const TARGET_LABELS = { all: 'All Cafes', specific: 'Specific Cafes' };
@@ -147,7 +148,7 @@ export default function AdminOffersPage() {
   };
 
   const remove = async (id) => {
-    if (!confirm('Delete this platform offer?')) return;
+    if (!(await askConfirm({ title: 'Delete this platform offer?', body: 'Customers at every café will stop getting it.', action: 'Delete' }))) return;
     try {
       await adminDeletePlatformOffer(id);
       toast.success('Offer deleted');

@@ -18,6 +18,7 @@ import { ownerSocketAuth } from '../../utils/socketAuth';
 import { fmtCurrency, fmtHHMM, fmtClock } from '../../utils/formatters';
 import { printTableCards } from '../../utils/printTableCards';
 import { appUrl } from '../../utils/appOrigins';
+import { askConfirm } from '../../utils/confirm';
 
 
 // The QR carries the table's secret token (t=). Orders placed through it are
@@ -31,7 +32,7 @@ function QRModal({ table, slug, onClose, onRotated }) {
   const url = tableQrUrl(slug, table);
 
   const handleRotate = async () => {
-    if (!window.confirm(`Make a new QR code for ${table.label}? The old printed code and any NFC tag will stop confirming the table. Write the tag again after.`)) return;
+    if (!(await askConfirm({ title: `Make a new QR code for ${table.label}?`, body: 'The old printed code and any NFC tag will stop confirming the table. Write the tag again after.', action: 'New code' }))) return;
     setRotating(true);
     try {
       const { data } = await rotateTableQr(table.id);
@@ -170,7 +171,7 @@ export default function TablesPage() {
   };
 
   const handleDeleteArea = async (id) => {
-    if (!window.confirm('Delete this area? Its tables will become unassigned.')) return;
+    if (!(await askConfirm({ title: 'Delete this area?', body: 'Its tables will become unassigned.', action: 'Delete' }))) return;
     try {
       await deleteArea(id);
       await load();
@@ -211,7 +212,7 @@ export default function TablesPage() {
   };
 
   const handleDeleteTable = async (tableId, areaId) => {
-    if (!window.confirm('Delete this table?')) return;
+    if (!(await askConfirm({ title: 'Delete this table?', body: 'Its printed QR code will stop working.', action: 'Delete' }))) return;
     try {
       await deleteTable(tableId);
       if (areaId) {

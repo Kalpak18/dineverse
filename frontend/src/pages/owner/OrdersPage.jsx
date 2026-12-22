@@ -35,6 +35,9 @@ import UpiPayQR from '../../components/UpiPayQR';
 import { tableName } from '../../utils/tableName';
 import { feeLabel } from '../../utils/billDisplay';
 import { appUrl } from '../../utils/appOrigins';
+import { askConfirm } from '../../utils/confirm';
+import NoticeCard from '../../components/NoticeCard';
+import { BellRing } from 'lucide-react';
 
 const QUICK_REASONS = [
   'Item(s) out of stock',
@@ -275,8 +278,14 @@ export default function OrdersPage() {
         b.n += 1;
         clearTimeout(b.t);
         b.t = setTimeout(() => { b.n = 0; }, 5000);
-        toast.success(b.n > 1 ? `${b.n} new orders` : `New order ${token} from ${order.customer_name}!`,
-          { id: 'orders-new', position: 'bottom-center', duration: 4000 });
+        const kind = order.order_type === 'takeaway' ? 'Takeaway' : order.order_type === 'delivery' ? 'Delivery' : tableName(order.table_number);
+        const count = (order.items || []).reduce((n, i) => n + (Number(i.quantity) || 0), 0);
+        toast.custom((t) => (
+          <NoticeCard icon={BellRing} label={b.n > 1 ? 'New orders' : 'New order'}
+            title={b.n > 1 ? `${b.n} new orders` : `New order ${token} from ${order.customer_name}!`}
+            body={b.n > 1 ? '' : [kind, count && `${count} item${count > 1 ? 's' : ''}`, order.final_amount && `₹${Number(order.final_amount)}`].filter(Boolean).join(' · ')}
+            onOpen={() => toast.dismiss(t.id)} onClose={() => toast.dismiss(t.id)} />
+        ), { id: 'orders-new', duration: 6000, position: document.querySelector('[role="dialog"]') ? 'bottom-center' : 'top-right' }); // never over a payment window
       }
       announceNewOrder(order);
       // Native OS notification when running as Electron desktop app
@@ -1868,11 +1877,11 @@ function BillingModal({ bill, onConfirm, onClose, initialStep = 'collect' }) {
 
   const isDirty = cashInput !== '' || paymentMode !== 'cash';
 
-  const handleBackdropClick = (e) => {
+  const handleBackdropClick = async (e) => {
     if (e.target !== e.currentTarget) return;
     if (step === 'receipt') { onClose(); return; }
     if (isDirty) {
-      if (window.confirm('Discard payment details and close?')) onClose();
+      if (await askConfirm({ title: 'Close without taking payment?', body: 'What you typed here will be lost.', action: 'Close', cancel: 'Keep going' })) onClose();
     } else {
       onClose();
     }

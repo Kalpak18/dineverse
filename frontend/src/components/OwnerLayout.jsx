@@ -12,6 +12,7 @@ import NavIcon from './NavIcon';
 import DineLogo from './DineLogo';
 import { startOfflineSync, saveCopy } from '../utils/offlineBilling';
 import { Check, ChevronDown, ChevronUp, Settings } from 'lucide-react';
+import { askConfirm, askLogout } from '../utils/confirm';
 
 // All nav items — filtered by role below
 // Sidebar sections (order = display order)
@@ -141,6 +142,7 @@ function OwnerLayoutInner() {
   };
 
   const handleToggleOpen = async () => {
+    if (isOpen && !(await askConfirm({ title: 'Close the café?', body: 'Customers will not be able to order until you open it again.', action: 'Close café' }))) return;
     setTogglingOpen(true);
     try {
       const res = await toggleCafeOpen();
@@ -154,7 +156,8 @@ function OwnerLayoutInner() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (!(await askLogout('This device will stop ringing for new orders until someone logs in again.'))) return;
     logout();
     navigate('/owner/login');
   };

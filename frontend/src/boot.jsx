@@ -14,6 +14,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { initSentry } from './utils/sentry';
 import './index.css';
 import { LanguageProvider } from './i18n';
+import { ConfirmHost } from './utils/confirm';
 
 // Initialise Sentry BEFORE React mounts so any render-time error is captured.
 initSentry();
@@ -75,6 +76,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <CartProvider>
               <LanguageProvider>
               <App />
+              <ConfirmHost />
               {/* Vercel-only scripts — off on Cloudflare Pages (they'd 404 there). */}
               {import.meta.env.VITE_VERCEL_ANALYTICS !== 'false' && <><Analytics /><SpeedInsights /></>}
               <Toaster

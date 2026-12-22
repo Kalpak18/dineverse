@@ -195,3 +195,9 @@
 body.dv-preview-open .fixed.inset-0:not([data-print-preview]):not([data-print-preview] *) {
   visibility: hidden;
 }
+
+/* On-screen notifications and the notification panel come in from the right */
+@keyframes noticeIn { from { transform: translateX(110%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes noticeDrain { from { width: 100%; } to { width: 0; } }
+.notice-in { animation: noticeIn 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .notice-in { animation: none; } }

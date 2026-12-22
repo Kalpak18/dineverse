@@ -3,6 +3,7 @@ import { adminGetSettings, adminUpdateSetting, adminBroadcast, adminGrowthStats 
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { X, Info, AlertTriangle, CheckCircle2, Users, CreditCard, Clock, Send, Gift, UtensilsCrossed, Megaphone, Mail } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 // ─── Emoji Map Editor ─────────────────────────────────────────
 function EmojiMapEditor({ initial, onSave, saving }) {
@@ -199,7 +200,7 @@ function BroadcastPanel() {
 
   const handleSend = async () => {
     if (!subject.trim() || !message.trim()) { toast.error('Subject and message are required'); return; }
-    if (!confirm(`Send this email to all ${planFilter === 'all' ? '' : planFilter + ' '}cafés? This cannot be undone.`)) return;
+    if (!(await askConfirm({ title: `Email all ${planFilter === 'all' ? '' : planFilter + ' '}cafés?`, body: 'A sent email cannot be taken back.', action: 'Send' }))) return;
     setSending(true);
     try {
       const { data } = await adminBroadcast({ subject, message, plan_filter: planFilter });
@@ -278,9 +279,11 @@ function PaymentsSettings({ online, remittance, onSave, saving }) {
   const [enabled, setEnabled] = useState(online?.enabled === true);
   const [remit, setRemit]     = useState(() => Object.fromEntries(REMIT_FIELDS.map(([k]) => [k, remittance?.[k] || ''])));
 
-  const toggle = () => {
+  const toggle = async () => {
     const next = !enabled;
-    if (next && !window.confirm('Turn ON online payments for customers?\n\nOnly cafés with an active Razorpay payout account will show "Pay via UPI". Razorpay live keys and the webhook must be set up first.')) return;
+    if (!(await askConfirm(next
+      ? { title: 'Turn on online payments?', body: 'Only cafés with an active Razorpay payout account will show "Pay via UPI". Razorpay live keys and the webhook must be set up first.', action: 'Turn on', danger: false }
+      : { title: 'Turn off online payments?', body: 'Customers will only be able to pay at the counter.', action: 'Turn off' }))) return;
     setEnabled(next);
     onSave('online_order_payments', { enabled: next });
   };

@@ -8,6 +8,7 @@ import { useBadges } from '../../context/BadgeContext';
 import { fmtToken, fmtTime } from '../../utils/formatters';
 import toast from 'react-hot-toast';
 import { Check, CheckCheck, MessageCircle, Search, ShoppingBag, Trash2, Utensils, RefreshCw, ChevronLeft } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 const LAST_READ_KEY    = 'dv_msg_last_read';
 const DISMISSED_KEY    = 'dv_msg_dismissed';
@@ -221,6 +222,7 @@ export default function MessagesPage() {
   // ── Delete message ────────────────────────────────────────────
   const handleDelete = async (msgId) => {
     setMenuMsgId(null);
+    if (!(await askConfirm({ title: 'Delete this message?', body: 'The customer will no longer see it.', action: 'Delete' }))) return;
     try {
       await deleteOwnerMessage(selectedId, msgId);
       // Optimistic update (socket also fires)

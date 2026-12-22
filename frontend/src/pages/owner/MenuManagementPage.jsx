@@ -20,6 +20,7 @@ import toast from 'react-hot-toast';
 import TranslationFields from '../../components/TranslationFields';
 import { parseCsv, parseCsvRows, MENU_CSV_TEMPLATE, MENU_CSV_COLUMNS } from '../../utils/csv';
 import PhotoUploadModal from '../../components/menu/PhotoUploadModal';
+import { askConfirm } from '../../utils/confirm';
 
 // ─── helpers ──────────────────────────────────────────────────
 
@@ -162,7 +163,7 @@ export default function MenuManagementPage() {
   };
 
   const handleDeleteItem = async (item) => {
-    if (!confirm(`Delete "${item.name}" from your menu? This can't be undone.\n\nTip: to hide it for today, use the sold-out switch instead.`)) return false;
+    if (!(await askConfirm({ title: `Delete "${item.name}"?`, body: "This can't be undone.\nTo hide it only for today, use the sold-out switch instead.", action: 'Delete' }))) return false;
     try {
       await deleteMenuItem(item.id);
       setItems((prev) => prev.filter((i) => i.id !== item.id));
@@ -176,10 +177,8 @@ export default function MenuManagementPage() {
 
   const handleDeleteCategory = async (cat) => {
     const n = items.filter((i) => i.category_id === cat.id).length;
-    const msg = n
-      ? `Delete "${cat.name}"? Its ${n} item${n > 1 ? 's' : ''} will move to Uncategorized.`
-      : `Delete "${cat.name}"?`;
-    if (!confirm(msg)) return;
+    const body = n ? `Its ${n} item${n > 1 ? 's' : ''} will move to Uncategorized.` : '';
+    if (!(await askConfirm({ title: `Delete "${cat.name}"?`, body, action: 'Delete' }))) return;
     try {
       await deleteCategory(cat.id);
       await loadAll();

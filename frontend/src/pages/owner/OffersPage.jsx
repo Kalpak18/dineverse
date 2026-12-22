@@ -4,6 +4,7 @@ import { fmtCurrency, currencySymbol } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { Gift, Pencil, Sparkles, Tag, Target, Trash2, Wallet } from 'lucide-react';
+import { askConfirm } from '../../utils/confirm';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -443,7 +444,7 @@ export default function OffersPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Delete this offer?')) return;
+    if (!(await askConfirm({ title: 'Delete this offer?', body: 'Customers will no longer get it.', action: 'Delete' }))) return;
     try {
       await deleteOffer(id);
       setOffers((prev) => prev.filter((o) => o.id !== id));

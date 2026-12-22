@@ -13,6 +13,7 @@ import { getCustomer, saveCustomer, clearCustomer, deviceOrders } from '../../ut
 import { upsertOrder } from '../../utils/cafeOrderStorage';
 import { fmtToken } from '../../utils/formatters';
 import { fmtCurrency } from '../../utils/formatters';
+import { askLogout } from '../../utils/confirm';
 
 const errMsg = (e, fallback) => e?.response?.data?.message || (e?.response ? fallback : 'No internet — please try again');
 const rupees = (n) => fmtCurrency(parseFloat(n) || 0);
@@ -383,7 +384,7 @@ function Profile({ customer, setCustomer, onSignedOut, back, navigate }) {
           )}
         </section>
 
-        <button type="button" onClick={() => { clearCustomer(); onSignedOut(); toast('Logged out'); }}
+        <button type="button" onClick={async () => { if (!(await askLogout())) return; clearCustomer(); onSignedOut(); toast('Logged out'); }}
           className="w-full min-h-[48px] rounded-xl border border-gray-200 bg-white text-gray-700 font-semibold">
           Log out
         </button>
