@@ -73,6 +73,8 @@ module.exports = async () => {
     stdio: ['ignore', fs.openSync(apiLog, 'w'), fs.openSync(apiLog, 'a')],
     env: {
       ...process.env,
+      // Photo uploads: links are signed offline with made-up keys; tests answer for S3
+      AWS_ACCESS_KEY_ID: 'e2e', AWS_SECRET_ACCESS_KEY: 'e2e', AWS_REGION: 'ap-south-1', S3_BUCKET_NAME: 'cafestation2026', S3_PUBLIC_URL: '',
       NODE_ENV: 'test',
       PORT: String(apiPort),
       DATABASE_URL: dbUrl,

@@ -15,9 +15,9 @@ export default function RefundPage() {
       </section>
 
       <section>
-        <h2 className="text-lg font-bold text-gray-900 mb-2">2. Free First 3 Months</h2>
+        <h2 className="text-lg font-bold text-gray-900 mb-2">2. Free First Month</h2>
         <p>
-          The first 3 months after registration are free with full feature access. No payment is required
+          The first month after registration is free with full feature access. No payment is required
           and nothing is charged for that period.
         </p>
       </section>

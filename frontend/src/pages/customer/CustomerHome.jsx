@@ -196,7 +196,7 @@ export default function CustomerHome() {
             <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0"><Store className="w-6 h-6" /></div>
             <div className="flex-1">
               <h3 className="font-bold text-lg">Own a café or restaurant?</h3>
-              <p className="text-sm text-gray-300">QR ordering, kitchen screen and GST billing with DineVerse Business. Free for 3 months.</p>
+              <p className="text-sm text-gray-300">QR ordering, kitchen screen and GST billing with DineVerse Business. Free for 1 month.</p>
             </div>
             <ChevronRight className="w-5 h-5 text-gray-400 group-hover:translate-x-1 transition-transform" />
           </a>

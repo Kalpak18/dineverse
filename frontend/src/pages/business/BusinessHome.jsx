@@ -192,7 +192,7 @@ function TestimonialsSection() {
 
 const SEO_TITLE = 'DineVerse Business | QR Ordering, Kitchen Display & GST Billing for Cafés';
 const SEO_DESC  = 'Run your café or restaurant from one app: QR table ordering, live kitchen display, '
-  + 'GST billing, tables, staff and reports. Free for 3 months, then a small share of sales by size. No hidden charges.';
+  + 'GST billing, tables, staff and reports. Free for 1 month, then a small share of sales by size. No hidden charges.';
 const SEO_URL   = 'https://business.dine-verse.com/';
 
 export default function BusinessHome() {
@@ -219,7 +219,7 @@ export default function BusinessHome() {
           operatingSystem: 'Web, Android',
           description: SEO_DESC,
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR',
-            description: 'Free for the first 3 months. Then Starter (up to 8 tables) 2% of food sales, never more than ₹1,499 a month; Growth (9–20 tables) 3%, never more than ₹2,999; Pro (21+ tables) 4%, never more than ₹4,999.' },
+            description: 'Free for the first month. Then Starter (up to 8 tables) 2% of food sales, never more than ₹1,499 a month; Growth (9–20 tables) 3%, never more than ₹2,999; Pro (21+ tables) 4%, never more than ₹4,999.' },
           publisher: { '@type': 'Organization', name: 'DineVerse', url: 'https://www.dine-verse.com/' },
         })}</script>
       </Helmet>
@@ -287,7 +287,7 @@ export default function BusinessHome() {
                 </span>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-3">Free for 3 months · No setup fee · No credit card</p>
+            <p className="text-xs text-gray-400 mt-3">Free for 1 month · No setup fee · No credit card</p>
           </div>
 
           {/* Phone mockup */}
@@ -355,7 +355,7 @@ export default function BusinessHome() {
           {[
             { value: 'QR-first', label: 'No app download for customers' },
             { value: 'GST-ready', label: 'Legal tax invoices, one tap' },
-            { value: '3 months', label: 'Free to start, full access' },
+            { value: '1 month', label: 'Free to start, full access' },
             { value: '< 1 hour', label: 'Setup to first live order' },
           ].map((stat) => (
             <div key={stat.label}>
@@ -517,7 +517,7 @@ export default function BusinessHome() {
           <div className="text-center mb-10">
             <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Pricing</p>
             <h2 className="text-3xl font-extrabold text-gray-900 mt-2">You only pay when you sell</h2>
-            <p className="text-gray-500 mt-2 max-w-2xl mx-auto">Free for your first 3 months. Then a small share of your food sales, with a firm monthly limit. A slow month costs less, and a busy month never costs more than the limit.</p>
+            <p className="text-gray-500 mt-2 max-w-2xl mx-auto">Free for your first month. Then a small share of your food sales, with a firm monthly limit. A slow month costs less, and a busy month never costs more than the limit.</p>
           </div>
           <div className="grid md:grid-cols-3 gap-4" data-testid="pricing-tiers">
             {[
@@ -532,7 +532,7 @@ export default function BusinessHome() {
                 <p className="text-sm font-semibold text-brand-700 mt-2">Never more than {t.cap} a month</p>
                 <p className="text-xs text-gray-500 mt-0.5">That's under {t.day} a day</p>
                 <ul className="mt-4 space-y-2 text-sm text-gray-700">
-                  {['First 3 months free', 'Every feature included', 'No setup or card fee'].map((x) => (
+                  {['First month free', 'Every feature included', 'No setup or card fee'].map((x) => (
                     <li key={x} className="flex items-center gap-2"><CheckIcon />{x}</li>
                   ))}
                 </ul>
@@ -585,7 +585,7 @@ export default function BusinessHome() {
               ['Do customers need to download an app?', 'No. They scan the QR code on the table and order from their phone browser. Your staff can also take orders on their phones.'],
               ['How do customers pay?', 'At your counter, in cash or by UPI to your own UPI ID, the way they already do. The money goes straight to you.'],
               ['Do I need a GST number?', 'No. DineVerse works with or without one. When you have a GSTIN, add it in your profile and it is printed on your bills.'],
-              ['What do I pay, and when?', 'Nothing for the first 3 months. After that, your plan goes by your active tables: Starter (up to 8 tables) 2% of food sales, never more than ₹1,499 a month; Growth (9 to 20 tables) 3%, never more than ₹2,999; Pro (21 or more tables) 4%, never more than ₹4,999. It is worked out once a month, and your plan and charge are always on the Billing screen.'],
+              ['What do I pay, and when?', 'Nothing for the first month. After that, your plan goes by your active tables: Starter (up to 8 tables) 2% of food sales, never more than ₹1,499 a month; Growth (9 to 20 tables) 3%, never more than ₹2,999; Pro (21 or more tables) 4%, never more than ₹4,999. It is worked out once a month, and your plan and charge are always on the Billing screen.'],
               ['Can I stop any time?', 'Yes. There is no lock-in and no contract. Any change to pricing is announced 30 days in advance and never applies to past months.'],
             ].map(([q, a]) => (
               <details key={q} className="group rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 open:bg-white">
@@ -692,7 +692,7 @@ export default function BusinessHome() {
               Book a Demo
             </a>
           </div>
-          <p className="text-white/60 text-xs mt-4">Free for 3 months · Full access · No hidden charges · No credit card</p>
+          <p className="text-white/60 text-xs mt-4">Free for 1 month · Full access · No hidden charges · No credit card</p>
         </div>
       </section>
 

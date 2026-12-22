@@ -481,7 +481,7 @@ export default function RegisterPage() {
         <div className="text-center mb-8">
           <a href={appUrl('customer', '/')} className="flex justify-center mb-4" aria-label="DineVerse home"><DineLogo size="xl" /></a>
           <h1 className="text-2xl font-bold text-gray-900">Start Your Free Trial</h1>
-          <p className="text-gray-500 text-sm mt-1">First 3 months free · No card required · Be live in under an hour</p>
+          <p className="text-gray-500 text-sm mt-1">First month free · No card required · Be live in under an hour</p>
         </div>
 
         {/* Step indicator */}
@@ -774,10 +774,11 @@ export default function RegisterPage() {
                       lat={form.latitude}
                       lng={form.longitude}
                       address={[form.address, form.address_line2, form.city, form.state, form.pincode, form.country].filter(Boolean).join(', ')}
+                      addressReady={form.city.trim().length > 1}
                       onChange={handleMapChange}
                     />
                     <p className="text-xs text-gray-400 mt-1">
-                      We auto-locate your cafe from the typed address. You can still adjust the pin if needed.
+                      We find your café from the address above. Check the pin is on your door: deliveries and distances use it.
                     </p>
                   </div>
                 </div>

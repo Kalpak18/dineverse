@@ -28,5 +28,6 @@ router.patch('/items/:id/availability', requireRole('manager', 'cashier', 'kitch
 router.patch('/items/:id/stock',  requireRole('manager'), updateStock);
 router.get('/inventory',          requireRole('manager'), getInventory);
 router.post('/import',            requireRole('manager'), require('../controllers/menuImportController').importMenu);
+router.post('/photos',            requireRole('manager'), require('../controllers/menuImportController').savePhotos);
 
 module.exports = router;

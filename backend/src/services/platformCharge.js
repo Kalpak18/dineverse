@@ -1,5 +1,5 @@
 // Platform charge for cafés (published on business.dine-verse.com):
-//   • free for the first 3 months after joining
+//   • free for the first month after joining (cafés from before 23 Dec 2026: 3 months)
 //   • then a plan by size (number of active tables), each a share of food
 //     sales with a monthly maximum:
 //       Starter (up to 8 tables) 2%, max ₹1,499 · Growth (9–20) 3%, max ₹2,999 ·
@@ -12,7 +12,7 @@
 const { getSetting } = require('../utils/platformSettings');
 
 const DEFAULTS = {
-  free_months: 3,
+  free_months: 1,
   tiers: [
     { label: 'Starter', max_tables: 8, pct: 2, cap: 1499 },
     { label: 'Growth', max_tables: 20, pct: 3, cap: 2999 },

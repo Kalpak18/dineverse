@@ -5,7 +5,7 @@ const { body, validationResult } = require('express-validator');
 const db = require('../config/database');
 const { createOtp, verifyOtp, checkSendCooldown } = require('../utils/otpStore');
 const { sendOtpEmail, sendPasswordResetEmail, EmailLimitError } = require('../services/emailService');
-const { geocodeAddress } = require('../services/geocodingService');
+const { geocodeCafeAddress } = require('../services/geocodingService');
 const logger = require('../utils/logger');
 const { ok, fail, validationFail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
@@ -289,7 +289,7 @@ exports.completeSetup = asyncHandler(async (req, res) => {
   }
 
   const geocoded = (!manualLatitude && !manualLongitude)
-    ? await geocodeAddress([address, address_line2, city, state, pincode, country])
+    ? await geocodeCafeAddress({ address, address_line2, city, pincode, country })
     : null;
   const latitude = manualLatitude || geocoded?.latitude || null;
   const longitude = manualLongitude || geocoded?.longitude || null;
@@ -619,7 +619,7 @@ exports.updateProfile = asyncHandler(async (req, res) => {
   if (!phone || !phone.trim()) return fail(res, 'Phone number is required');
 
   const geocoded = (!latitude && !longitude)
-    ? await geocodeAddress([address, address_line2, city, state, pincode, country])
+    ? await geocodeCafeAddress({ address, address_line2, city, pincode, country })
     : null;
   const nextLatitude = latitude || geocoded?.latitude || null;
   const nextLongitude = longitude || geocoded?.longitude || null;
@@ -761,7 +761,7 @@ exports.createOutlet = asyncHandler(async (req, res) => {
   const existing = await db.query('SELECT id FROM cafes WHERE slug = $1', [slug]);
   if (existing.rows.length > 0) return fail(res, 'This slug is already taken', 409);
 
-  const geocoded = await geocodeAddress([address, address_line2, city, state, pincode]);
+  const geocoded = await geocodeCafeAddress({ address, address_line2, city, pincode });
 
   const result = await db.query(
     `INSERT INTO cafes

@@ -1,4 +1,4 @@
-// Platform charge: free 3 months, then a share of food sales by size (tables),
+// Platform charge: free 1 month, then a share of food sales by size (tables),
 // capped monthly; settled with the café's DineVerse balance.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,10 +34,14 @@ const summary = async (cafe) => {
   return r.body;
 };
 
-test('new café: free for 3 months, nothing due', async () => {
-  const cafe = await cafeWith({ monthsAgo: 1, tables: 4 });
-  await paidLastMonth(cafe.id, 10000);
+test('new café: free for 1 month, nothing due', async () => {
+  const cafe = await cafeWith({ monthsAgo: 0, tables: 4 });
   const s = await summary(cafe);
+  assert.equal(s.platform_charge.free_months, 1);
+  const days = (new Date(s.platform_charge.free_until) - Date.now()) / 864e5;
+  assert.ok(days > 26 && days < 32, `free for ${days} days`);
+  const older = await summary(await cafeWith({ monthsAgo: 2, tables: 4 }));
+  assert.equal(older.platform_charge.in_free_period, false);
   assert.equal(s.platform_charge.in_free_period, true);
   assert.equal(s.platform_charge.due, 0);
   assert.equal(s.platform_charge.tier.pct, 2);

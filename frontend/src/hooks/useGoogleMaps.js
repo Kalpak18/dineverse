@@ -46,6 +46,11 @@ export function useGoogleMaps() {
   const [state, setState] = useState(loadState);
 
   useEffect(() => {
+    if (typeof window.google?.maps?.Map === 'function') { // already on the page
+      loadState = 'ready';
+      setState('ready');
+      return;
+    }
     if (!GMAPS_KEY) {
       loadState = 'unavailable';
       setState('unavailable');

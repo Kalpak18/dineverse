@@ -87,3 +87,25 @@ test('answers are cached, and searches are spaced at least a second apart', { ti
   assert.equal(asked.length, 2);
   assert.ok(times[1] - times[0] >= 1000, `gap was ${times[1] - times[0]} ms`);
 });
+
+test('a café address with a shop and floor is found by its street; "Ground floor" is never searched alone', { timeout: 15000 }, async () => {
+  const asked = fakeMap({ 'Station Road, Vasind, 421601, India': [19.41, 73.26] });
+  const r = await geo.geocodeCafeAddress({ address: 'Shop 4, Ground Floor, Station Road', address_line2: 'near Kotak Bank', city: 'Vasind', pincode: '421601' });
+  assert.equal(r.latitude, 19.41);
+  assert.ok(!asked.some((q) => q.startsWith('Ground Floor')), asked.join(' | '));
+  assert.equal(await geo.geocodeCafeAddress({}), null);
+});
+
+test('a café address nobody can find: the town with its PIN, never the middle of the PIN area', { timeout: 15000 }, async () => {
+  const asked = fakeMap({ 'Vasind, 421601, India': [19.4, 73.26], 'PIN 421601': [19.47, 73.31] });
+  const r = await geo.geocodeCafeAddress({ address: 'Xqzv Plaza', city: 'Vasind', pincode: '421601' });
+  assert.deepEqual([r.latitude, r.precision], [19.4, 'town']);
+  assert.ok(!asked.some((q) => q.startsWith('PIN')));
+});
+
+test('a rider\'s typed line falls back to simpler searches, never to the town alone', { timeout: 15000 }, async () => {
+  const asked = fakeMap({ 'Station Road, Vasind, 421601, India': [19.41, 73.26], 'Pune, India': [18.5, 73.8] });
+  assert.equal((await geo.geocodeTypedPlace('Room 4, Station Road, Vasind 421601')).latitude, 19.41);
+  assert.equal(await geo.geocodeTypedPlace('Nowhere Lane, Pune'), null);
+  assert.ok(!asked.includes('Pune, India'));
+});

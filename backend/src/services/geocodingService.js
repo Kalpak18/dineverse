@@ -118,7 +118,7 @@ async function geocodeAddress(parts = []) {
 // searched on their own or as the start of a search: there are hundreds of
 // them in every city, so they'd match the wrong place.
 const MAX_TRIES = 7;
-const hasNumber = (p) => /\d/.test(p);
+const hasNumber = (p) => /\d|\b(floor|basement)\b/i.test(p); // "Ground floor" is in every city too
 
 function deliveryQueries({ address, address2, city, zipcode, country = 'India' }) {
   const street = String(address || '').trim();
@@ -165,6 +165,35 @@ async function geocodeDeliveryAddress(fields = {}, near = null) {
   return null;
 }
 
+// Where a café or rider is based, when no pin was sent. Same steps as a delivery
+// address, then the town with its PIN code. Not the PIN code alone: outside the
+// cities one PIN covers many villages and its middle can be 8 km away.
+// Few steps, because someone is waiting for the save (one search a second).
+async function geocodeBase(fields) {
+  for (const q of deliveryQueries(fields).slice(0, 4)) {
+    const hit = await lookup(q);
+    if (hit) return { ...hit, precision: 'address' };
+  }
+  const pin = String(fields.zipcode || '').replace(/\s/g, '');
+  if (!fields.city || !/^\d{6}$/.test(pin)) return null;
+  const hit = await lookup(buildAddressQuery([fields.city, pin, fields.country || 'India']));
+  return hit ? { ...hit, precision: 'town' } : null;
+}
+
+async function geocodeCafeAddress({ address, address_line2, city, pincode, country } = {}) {
+  if (!buildAddressQuery([address, address_line2, city, pincode])) return null;
+  return geocodeBase({ address, address2: address_line2, city, zipcode: pincode, country: country || 'India' });
+}
+
+// One typed line, "Shop 4, Station Road, Vasind, 421601": the last named piece
+// is the town, so a line that isn't found never turns into a whole city
+async function geocodeTypedPlace(text) {
+  const pin = (String(text || '').match(/\b\d{6}\b/) || [''])[0];
+  const pieces = String(text || '').replace(pin, '').split(',').map((p) => p.trim()).filter(Boolean);
+  const city = pieces.length > 1 ? pieces.pop() : '';
+  return geocodeBase({ address: pieces.join(', '), city, zipcode: pin });
+}
+
 const _resetForTests = () => { cache.clear(); lastCall = 0; queue = Promise.resolve(); };
 
-module.exports = { geocodeAddress, geocodeDeliveryAddress, deliveryQueries, buildAddressQuery, _resetForTests };
+module.exports = { geocodeAddress, geocodeDeliveryAddress, geocodeCafeAddress, geocodeTypedPlace, deliveryQueries, buildAddressQuery, _resetForTests };

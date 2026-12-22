@@ -19,7 +19,7 @@ export default function TermsPage() {
         <p>
           DineVerse provides a cloud-based restaurant and café management platform including digital menus,
           QR-based ordering, kitchen display, billing, analytics, staff management, and related features
-          (collectively, "Services"). The Platform is free for the first 3 months, then charged as a share of food sales (see section 4).
+          (collectively, "Services"). The Platform is free for the first month, then charged as a share of food sales (see section 4).
         </p>
       </section>
 
@@ -37,7 +37,7 @@ export default function TermsPage() {
       <section>
         <h2 className="text-lg font-bold text-gray-900 mb-2">4. Platform Charge & Payments</h2>
         <ul className="list-disc pl-5 space-y-1.5">
-          <li>The first 3 months from registration are free, with full feature access. No credit card is required.</li>
+          <li>The first month from registration is free, with full feature access. No credit card is required.</li>
           <li>After that, a monthly platform charge applies by plan, based on active tables: Starter (up to 8 tables) 2% of food sales, Growth (9 to 20 tables) 3%, and Pro (21 or more tables) 4%, with a monthly maximum of ₹1,499, ₹2,999 and ₹4,999 respectively.</li>
           <li>Food sales means paid bills before tax, excluding tips, delivery fees, the customer app fee, and discounts from the outlet's own offers. DineVerse rewards used by customers count as sales because the outlet is paid for them in full.</li>
           <li>Customers pay a small app fee on app takeaway and delivery orders (shown on their bill). Outlets do not pay it.</li>

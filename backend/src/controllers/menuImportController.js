@@ -4,6 +4,7 @@ const { ok, fail } = require('../utils/respond');
 const asyncHandler = require('../utils/asyncHandler');
 const { cleanTranslations } = require('../utils/translations');
 const cache = require('../utils/cache');
+const { isOwnMenuPhoto } = require('./uploadController');
 
 const MAX_ROWS = 500;
 const VEG = new Set(['veg', 'v', 'yes', 'y', 'true', '1', 'vegetarian']);
@@ -106,4 +107,25 @@ exports.importMenu = asyncHandler(async (req, res) => {
   logger.info('Menu import for café %s: %d created, %d updated, %d categories', req.cafeId, created, updated, categoriesCreated);
   ok(res, { created, updated, categories_created: categoriesCreated },
     `Imported ${created + updated} item${created + updated === 1 ? '' : 's'}`);
+});
+
+// ─── POST /api/menu/photos ─────────────────────────────────────
+// body: { photos: [{ item_id, image_url }] } — bulk photo upload. One photo
+// may be used by several items (both sizes of a pizza). All-or-nothing.
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+exports.savePhotos = asyncHandler(async (req, res) => {
+  const { photos } = req.body;
+  if (!Array.isArray(photos) || !photos.length || photos.length > 100) return fail(res, 'Send 1 to 100 photos at a time', 400);
+  if (!photos.every((p) => UUID.test(p?.item_id) && isOwnMenuPhoto(p.image_url, req.cafeId))) {
+    return fail(res, 'Upload the photos first', 400);
+  }
+  const { rows } = await db.query(
+    `UPDATE menu_items mi SET image_url = p.url
+       FROM (SELECT DISTINCT ON (id) id, url FROM unnest($2::uuid[], $3::text[]) AS t(id, url)) p
+      WHERE mi.id = p.id AND mi.cafe_id = $1
+      RETURNING mi.id, mi.image_url`,
+    [req.cafeId, photos.map((p) => p.item_id), photos.map((p) => p.image_url)]
+  );
+  await cache.del(`menu:${req.cafeId}`);
+  ok(res, { items: rows }, `${rows.length} photo${rows.length === 1 ? '' : 's'} saved`);
 });

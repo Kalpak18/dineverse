@@ -559,6 +559,7 @@ export default function ProfilePage() {
             <MapPicker
               lat={form.latitude} lng={form.longitude}
               address={[form.address, form.address_line2, form.city, form.state, form.pincode].filter(Boolean).join(', ')}
+              addressReady={form.city.trim().length > 1}
               onChange={({ lat, lng }) => setForm((f) => ({ ...f, latitude: lat, longitude: lng }))}
             />
           </div>

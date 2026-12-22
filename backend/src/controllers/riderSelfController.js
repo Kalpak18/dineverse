@@ -25,7 +25,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const logger       = require('../utils/logger');
 const { createOtp, verifyOtp, checkSendCooldown } = require('../utils/otpStore');
 const { sendOtpEmail, sendRiderWelcomeEmail } = require('../services/emailService');
-const { geocodeAddress } = require('../services/geocodingService');
+const { geocodeTypedPlace } = require('../services/geocodingService');
 
 const isValidEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
 const isValidPhone = (p) => /^[6-9]\d{9}$/.test((p || '').replace(/\D/g, ''));
@@ -110,7 +110,7 @@ exports.registerVerify = asyncHandler(async (req, res) => {
   // No GPS or map: a typed area / address is looked up here instead
   let baseLat = base_lat, baseLng = base_lng;
   if ((!baseLat || !baseLng) && String(base_address || '').trim().length >= 4) {
-    const g = await geocodeAddress([String(base_address).trim(), 'India']).catch(() => null);
+    const g = await geocodeTypedPlace(base_address).catch(() => null);
     if (g?.latitude && g?.longitude) { baseLat = g.latitude; baseLng = g.longitude; }
   }
   if (!baseLat || !baseLng) {

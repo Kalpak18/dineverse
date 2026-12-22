@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { Image as ImageIcon } from 'lucide-react';
 import {
   getCategories, createCategory, updateCategory, deleteCategory,
   getMenuItems, importMenuCsv, createMenuItem, updateMenuItem, deleteMenuItem,
@@ -17,7 +18,8 @@ import { getApiError } from '../../utils/apiError';
 import { currencySymbol } from '../../utils/formatters';
 import toast from 'react-hot-toast';
 import TranslationFields from '../../components/TranslationFields';
-import { parseCsv, MENU_CSV_TEMPLATE } from '../../utils/csv';
+import { parseCsv, parseCsvRows, MENU_CSV_TEMPLATE, MENU_CSV_COLUMNS } from '../../utils/csv';
+import PhotoUploadModal from '../../components/menu/PhotoUploadModal';
 
 // ─── helpers ──────────────────────────────────────────────────
 
@@ -100,6 +102,7 @@ export default function MenuManagementPage() {
   const [restockItem, setRestockItem] = useState(null);
   const [priceBumpOpen, setPriceBumpOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [tipsOpen, setTipsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -300,6 +303,7 @@ export default function MenuManagementPage() {
           </button>
           <MoreMenu
             onImport={() => setImportOpen(true)}
+            onPhotos={() => setPhotosOpen(true)}
             onBulkPrice={() => setPriceBumpOpen(true)}
             onCategories={() => setView('categories')}
           />
@@ -501,6 +505,13 @@ export default function MenuManagementPage() {
         <CsvImportModal onClose={() => setImportOpen(false)}
           onImported={() => { setImportOpen(false); loadAll(); }} />
       )}
+      {photosOpen && (
+        <PhotoUploadModal Sheet={Sheet} items={items} onClose={() => setPhotosOpen(false)}
+          onSaved={(saved) => {
+            const urls = new Map(saved.map((i) => [i.id, i.image_url]));
+            setItems((prev) => prev.map((i) => (urls.has(i.id) ? { ...i, image_url: urls.get(i.id) } : i)));
+          }} />
+      )}
       {priceBumpOpen && (
         <PriceBumpModal categories={categories} currency={currency}
           onClose={() => setPriceBumpOpen(false)} onApply={handleBulkPriceBump} />
@@ -536,7 +547,7 @@ function EmptyMenu({ onAdd, onImport, onCategory }) {
   );
 }
 
-function MoreMenu({ onImport, onBulkPrice, onCategories }) {
+function MoreMenu({ onImport, onPhotos, onBulkPrice, onCategories }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -560,6 +571,7 @@ function MoreMenu({ onImport, onBulkPrice, onCategories }) {
       {open && (
         <div role="menu" className="absolute right-0 mt-2 w-60 z-40 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xl shadow-black/10">
           <button role="menuitem" type="button" className={item} onClick={run(onImport)}><Icon name="upload" className="w-4 h-4 text-gray-400" /> Import from CSV</button>
+          <button role="menuitem" type="button" className={item} onClick={run(onPhotos)}><ImageIcon className="w-4 h-4 text-gray-400" /> Upload photos</button>
           <button role="menuitem" type="button" className={item} onClick={run(onBulkPrice)}><Icon name="trend" className="w-4 h-4 text-gray-400" /> Change prices in bulk</button>
           <button role="menuitem" type="button" className={item} onClick={run(onCategories)}><Icon name="folder" className="w-4 h-4 text-gray-400" /> Manage categories</button>
           <div className="my-1 border-t border-gray-100" />
@@ -1632,6 +1644,50 @@ function PriceBumpModal({ categories, currency, onClose, onApply }) {
 // ─── CSV import ───────────────────────────────────────────────
 // Parse in the browser, preview, then import all-or-nothing on the server
 // (which lists every row to fix). Same name + category updates the item.
+const [SHEET_HEAD, ...SHEET_ROWS] = parseCsvRows(MENU_CSV_TEMPLATE);
+
+// What the sheet must look like: the template drawn as a spreadsheet, then one rule per column
+function SheetFormat() {
+  const edge = 'bg-gray-100 text-gray-400 font-normal text-center px-2 py-1 border border-gray-200';
+  return (
+    <section data-testid="sheet-format" className="space-y-3">
+      <p className="text-sm font-semibold text-gray-800">Your sheet should look like this</p>
+      <div className="overflow-x-auto rounded-xl border border-gray-200" tabIndex={0} role="group" aria-label="Example sheet, scrolls sideways">
+        <table className="min-w-full text-xs whitespace-nowrap border-collapse">
+          <thead>
+            <tr aria-hidden="true"><th className={edge} />{SHEET_HEAD.map((h, i) => <th key={h} className={edge}>{String.fromCharCode(65 + i)}</th>)}</tr>
+          </thead>
+          <tbody>
+            <tr className="bg-brand-50">
+              <td className={edge} aria-hidden="true">1</td>
+              {SHEET_HEAD.map((h) => <th key={h} scope="col" className="px-2 py-1.5 border border-gray-200 text-left font-bold text-gray-900">{h}</th>)}
+            </tr>
+            {SHEET_ROWS.map((r, n) => (
+              <tr key={r[0]}>
+                <td className={edge} aria-hidden="true">{n + 2}</td>
+                {SHEET_HEAD.map((h, i) => <td key={h} className="px-2 py-1.5 border border-gray-200 text-gray-700">{r[i]}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <dl className="text-xs text-gray-600 space-y-1.5">
+        {MENU_CSV_COLUMNS.map((c) => (
+          <div key={c.key} className="sm:flex sm:gap-3">
+            <dt className="sm:w-44 flex-shrink-0 font-semibold text-gray-900">
+              {c.key} <span className={`font-normal ${c.required ? 'text-red-600' : 'text-gray-500'}`}>{c.required ? 'must fill' : 'optional'}</span>
+            </dt>
+            <dd>{c.help}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-gray-600">
+        Keep row 1 as it is and put one dish in each row, up to 500 dishes. A dish with the same name in the same category is updated, not added twice.
+      </p>
+    </section>
+  );
+}
+
 function CsvImportModal({ onClose, onImported }) {
   const [file, setFile] = useState(null);
   const [records, setRecords] = useState([]);
@@ -1681,11 +1737,12 @@ function CsvImportModal({ onClose, onImported }) {
         </div>
       )}>
       <div className="space-y-4">
+        {(!records.length || missing.length > 0) && <SheetFormat />}
         <ol className="space-y-3 text-sm text-gray-700">
           <li className="flex gap-3">
             <span className="w-6 h-6 rounded-full bg-gray-900 text-white text-xs font-bold inline-flex items-center justify-center flex-shrink-0">1</span>
             <div>
-              Download the template and fill it in (Excel or Google Sheets works).
+              Download the template. Replace the example dishes with yours in Excel or Google Sheets.
               <button type="button" onClick={downloadTemplate} className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-brand-600 min-h-[36px]">
                 <Icon name="download" /> Download template
               </button>
@@ -1694,7 +1751,7 @@ function CsvImportModal({ onClose, onImported }) {
           <li className="flex gap-3">
             <span className="w-6 h-6 rounded-full bg-gray-900 text-white text-xs font-bold inline-flex items-center justify-center flex-shrink-0">2</span>
             <div className="flex-1 min-w-0">
-              Save it as CSV and choose the file.
+              Save it as CSV and choose the file. In Excel, pick <b>CSV UTF-8</b>. In Google Sheets, use File, Download, CSV.
               <label htmlFor="csv-file" className="mt-2 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 hover:border-brand-400 px-4 py-5 cursor-pointer text-gray-500">
                 <Icon name="upload" className="w-5 h-5" />
                 <span className="truncate">{file ? file.name : 'Choose CSV file'}</span>
@@ -1704,10 +1761,6 @@ function CsvImportModal({ onClose, onImported }) {
             </div>
           </li>
         </ol>
-        <p className="text-xs text-gray-500">
-          Columns: <b>name</b>, <b>price</b>, category, description, veg (veg / non-veg), tags (separated by ;), hindi_name, marathi_name.
-          An item with the same name in the same category is updated, not duplicated.
-        </p>
         {file && missing.length > 0 && (
           <p className="text-sm text-red-600" role="alert">Missing required column{missing.length > 1 ? 's' : ''}: {missing.join(', ')}</p>
         )}

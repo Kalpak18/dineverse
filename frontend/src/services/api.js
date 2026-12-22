@@ -292,12 +292,14 @@ export const deleteCategory = (id) => api.delete(`/menu/categories/${id}`);
 // ─── Menu Items (Owner) ───────────────────────────────────────
 export const getMenuItems = () => api.get('/menu/items');
 export const importMenuCsv = (rows) => api.post('/menu/import', { rows });
+export const saveMenuPhotos = (photos) => api.post('/menu/photos', { photos });
 export const createMenuItem = (data) => api.post('/menu/items', data);
 export const updateMenuItem = (id, data) => api.patch(`/menu/items/${id}`, data);
 export const deleteMenuItem = (id) => api.delete(`/menu/items/${id}`);
 export const toggleItemAvailability = (id) => api.patch(`/menu/items/${id}/toggle`);
 
 // ─── Uploads (Owner) ──────────────────────────────────────────
+export const getPresignedBatch = (files) => api.post('/uploads/presign-batch', { files });
 export const getPresignedUrl = (contentType, size, uploadType) =>
   api.post('/uploads/presign', { contentType, size, uploadType });
 

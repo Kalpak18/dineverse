@@ -8,7 +8,13 @@
  * Props:
  *   lat, lng   — current coordinates (number | null)
  *   address    — current address string
+ *   addressReady — false while the address is too short to search (no city yet)
  *   onChange({ lat, lng, address }) — called when location changes
+ *
+ * Who placed the pin decides whether typing may move it:
+ *   'auto'          — found from the typed address: follows further edits
+ *   'hand'/'saved'  — placed by a person, or already saved: never moves by
+ *                     itself; a button offers to move it to the new address
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useGoogleMaps } from '../hooks/useGoogleMaps';
@@ -27,28 +33,82 @@ async function reverseGeocode(lat, lng) {
 async function forwardGeocode(query) {
   return new Promise((resolve) => {
     const gc = new window.google.maps.Geocoder();
-    gc.geocode({ address: query }, (results, status) => {
+    gc.geocode({ address: query, region: 'in' }, (results, status) => {
       resolve(status === 'OK' ? results : []);
     });
   });
 }
 
-export default function MapPicker({ lat, lng, address, onChange }) {
+// Google always answers with its best guess. Only an exact building counts as
+// found; a street, an area or a partly matching name needs a person to check.
+const isExact = (r) => !r.partial_match && r.geometry.location_type === 'ROOFTOP';
+const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+
+export default function MapPicker({ lat, lng, address, addressReady = true, onChange }) {
   const { ready, unavailable } = useGoogleMaps();
   const [expanded, setExpanded]             = useState(false);
   const [search, setSearch]                 = useState('');
   const [suggestions, setSuggestions]       = useState([]);
   const [searching, setSearching]           = useState(false);
   const [locating, setLocating]             = useState(false);
-  const [statusMsg, setStatusMsg]           = useState('');
+  const [status, setStatus]                 = useState(null); // { text, warn }
+  const [stale, setStale]                   = useState(false); // address changed after the pin was placed
   const [autoLocating, setAutoLocating]     = useState(false);
 
   const mapRef       = useRef(null); // google.maps.Map
   const markerRef    = useRef(null); // google.maps.Marker
   const containerRef = useRef(null);
   const autocompleteRef = useRef(null);
-  const lastAddressRef  = useRef('');
+  const pinnedForRef    = useRef('');    // the typed address this pin belongs to
+  const sourceRef       = useRef(null);  // null | 'saved' | 'auto' | 'hand'
+  const emittedRef      = useRef(null);  // last point we reported ourselves
+  const seqRef          = useRef(0);     // newest action wins; slow answers to older ones are dropped
+  const onChangeRef     = useRef(onChange);
+  const addressRef      = useRef('');
+  onChangeRef.current   = onChange;
+  addressRef.current    = (address || '').trim();
   const inputRef        = useRef(null);
+
+  // Put the pin somewhere and report it straight away (never wait for a lookup)
+  const place = useCallback((newLat, newLng, source, { move = true, zoom, addr, forAddress } = {}) => {
+    const pos = { lat: newLat, lng: newLng };
+    emittedRef.current = pos;
+    sourceRef.current = source;
+    pinnedForRef.current = forAddress ?? addressRef.current;
+    setStale(false);
+    markerRef.current?.setPosition(pos);
+    if (move && mapRef.current) {
+      mapRef.current.panTo(pos);
+      if (zoom) mapRef.current.setZoom(zoom);
+    }
+    onChangeRef.current({ ...pos, address: addr || addressRef.current });
+  }, []);
+
+  // Pin set by hand: the map stays still, the address under it follows
+  const pickByHand = useCallback(async (newLat, newLng, opts) => {
+    const seq = ++seqRef.current;
+    setAutoLocating(false);
+    place(newLat, newLng, 'hand', opts);
+    setStatus({ text: 'Pin placed' });
+    const addr = await reverseGeocode(newLat, newLng);
+    if (seq === seqRef.current && addr) setStatus({ text: `Pin placed at ${addr}` });
+  }, [place]);
+
+  // A pin that came from outside (saved café, restored draft) is kept as it is
+  useEffect(() => {
+    const p = { lat: num(lat), lng: num(lng) };
+    if (p.lat === null || p.lng === null) return;
+    const e = emittedRef.current;
+    if (e && e.lat === p.lat && e.lng === p.lng) return;
+    seqRef.current += 1;
+    setAutoLocating(false);
+    emittedRef.current = p;
+    sourceRef.current = 'saved';
+    pinnedForRef.current = addressRef.current;
+    setStale(false);
+    markerRef.current?.setPosition(p);
+    mapRef.current?.panTo(p);
+  }, [lat, lng]);
 
   // ── Init Google Map when expanded + SDK ready ────────────────────────────────
   useEffect(() => {
@@ -79,17 +139,9 @@ export default function MapPicker({ lat, lng, address, onChange }) {
       animation: window.google.maps.Animation.DROP,
     });
 
-    const handlePick = async (latLng) => {
-      const newLat = typeof latLng.lat === 'function' ? latLng.lat() : latLng.lat;
-      const newLng = typeof latLng.lng === 'function' ? latLng.lng() : latLng.lng;
-      marker.setPosition({ lat: newLat, lng: newLng });
-      const addr = await reverseGeocode(newLat, newLng);
-      lastAddressRef.current = addr;
-      onChange({ lat: newLat, lng: newLng, address: addr });
-    };
-
-    map.addListener('click', (e) => handlePick(e.latLng));
-    marker.addListener('dragend', () => handlePick(marker.getPosition()));
+    const pick = (p) => pickByHand(p.lat(), p.lng(), { move: false });
+    map.addListener('click', (e) => { marker.setPosition(e.latLng); pick(e.latLng); });
+    marker.addListener('dragend', () => pick(marker.getPosition()));
 
     mapRef.current    = map;
     markerRef.current = marker;
@@ -100,17 +152,11 @@ export default function MapPicker({ lat, lng, address, onChange }) {
         types: ['geocode', 'establishment'],
       });
       ac.addListener('place_changed', () => {
-        const place = ac.getPlace();
-        if (!place.geometry?.location) return;
-        const newLat = place.geometry.location.lat();
-        const newLng = place.geometry.location.lng();
-        marker.setPosition({ lat: newLat, lng: newLng });
-        map.setCenter({ lat: newLat, lng: newLng });
-        map.setZoom(17);
-        const addr = place.formatted_address || place.name || '';
-        lastAddressRef.current = addr;
+        const found = ac.getPlace();
+        if (!found.geometry?.location) return;
+        const loc = found.geometry.location;
         setSearch('');
-        onChange({ lat: newLat, lng: newLng, address: addr });
+        pickByHand(loc.lat(), loc.lng(), { zoom: 17, addr: found.formatted_address || found.name });
       });
       autocompleteRef.current = ac;
     }
@@ -124,66 +170,50 @@ export default function MapPicker({ lat, lng, address, onChange }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded, ready]);
 
-  // ── Sync marker when lat/lng prop changes externally ────────────────────────
-  useEffect(() => {
-    const fLat = parseFloat(lat);
-    const fLng = parseFloat(lng);
-    if (mapRef.current && markerRef.current && fLat && fLng) {
-      markerRef.current.setPosition({ lat: fLat, lng: fLng });
-      mapRef.current.panTo({ lat: fLat, lng: fLng });
+  // ── Find the typed address ──────────────────────────────────────────────────
+  const locate = useCallback(async (query) => {
+    const seq = ++seqRef.current;
+    setAutoLocating(true);
+    const results = await forwardGeocode(query);
+    if (seq !== seqRef.current) return; // the address changed or the pin was moved meanwhile
+    setAutoLocating(false);
+    const r = results[0];
+    if (!r) {
+      pinnedForRef.current = query;
+      setStatus({ warn: true, text: 'This address isn’t on the map. Open the map and put the pin on your door.' });
+      return;
     }
-  }, [lat, lng]);
+    const exact = isExact(r);
+    setStatus(exact
+      ? { text: `Found: ${r.formatted_address}` }
+      : { warn: true, text: `Closest match: ${r.formatted_address}. Drag the pin to your door.` });
+    if (!exact) setExpanded(true);
+    place(r.geometry.location.lat(), r.geometry.location.lng(), 'auto', { zoom: 17, forAddress: query });
+  }, [place]);
 
-  // ── Auto-geocode typed address (when no coords yet OR address changed) ──────
   useEffect(() => {
-    if (!ready) return;
     const query = (address || '').trim();
-    if (!query || query.length < 8) return;
-    if (query === lastAddressRef.current) return;
-
-    const timer = setTimeout(async () => {
-      setAutoLocating(true);
-      const results = await forwardGeocode(query);
-      setAutoLocating(false);
-      if (!results.length) { setStatusMsg('Could not auto-locate this address'); return; }
-      const loc = results[0].geometry.location;
-      const newLat = loc.lat();
-      const newLng = loc.lng();
-      lastAddressRef.current = query;
-      setStatusMsg('Auto-located from typed address');
-      if (mapRef.current && markerRef.current) {
-        markerRef.current.setPosition({ lat: newLat, lng: newLng });
-        mapRef.current.panTo({ lat: newLat, lng: newLng });
-        mapRef.current.setZoom(17);
-      }
-      onChange({ lat: newLat, lng: newLng, address: query });
-    }, 800);
-
+    if (!ready || query.length < 8 || query === pinnedForRef.current) { setStale(false); return undefined; }
+    if (sourceRef.current === 'hand' || sourceRef.current === 'saved') { setStale(true); return undefined; }
+    if (!addressReady) return undefined;
+    const timer = setTimeout(() => locate(query), 900);
     return () => clearTimeout(timer);
-  }, [address, ready, onChange]);
+  }, [address, addressReady, ready, lat, lng, locate]);
 
   const handleUseMyLocation = useCallback(() => {
-    if (!navigator.geolocation) { setStatusMsg('Location not available on this device'); return; }
+    if (!navigator.geolocation) { setStatus({ warn: true, text: 'Location not available on this device' }); return; }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       async ({ coords }) => {
-        const newLat = coords.latitude;
-        const newLng = coords.longitude;
         setLocating(false);
-        if (mapRef.current && markerRef.current) {
-          markerRef.current.setPosition({ lat: newLat, lng: newLng });
-          mapRef.current.panTo({ lat: newLat, lng: newLng });
-          mapRef.current.setZoom(19);
-        }
-        const addr = ready ? await reverseGeocode(newLat, newLng) : '';
-        lastAddressRef.current = addr;
-        onChange({ lat: newLat, lng: newLng, address: addr || address });
-        setStatusMsg('Pinned to your current location');
+        const rough = coords.accuracy > 100;
+        await pickByHand(coords.latitude, coords.longitude, { zoom: rough ? 16 : 19 });
+        if (rough) setStatus({ warn: true, text: `Your phone only knows this to about ${Math.round(coords.accuracy)} m. Drag the pin to your door.` });
       },
-      () => { setLocating(false); setStatusMsg('Could not access your location'); },
+      () => { setLocating(false); setStatus({ warn: true, text: 'Could not access your location' }); },
       { enableHighAccuracy: true, timeout: 8000 }
     );
-  }, [ready, address, onChange]);
+  }, [pickByHand]);
 
   // Manual search fallback (if Places Autocomplete isn't available)
   const handleManualSearch = useCallback(async () => {
@@ -192,24 +222,15 @@ export default function MapPicker({ lat, lng, address, onChange }) {
     setSearching(true);
     const results = await forwardGeocode(q);
     setSearching(false);
-    if (!results.length) { setStatusMsg('No results found'); setSuggestions([]); return; }
+    if (!results.length) { setStatus({ warn: true, text: 'No results found' }); setSuggestions([]); return; }
     setSuggestions(results.slice(0, 5));
   }, [search, ready]);
 
   const pickSuggestion = (r) => {
     const loc = r.geometry.location;
-    const newLat = loc.lat();
-    const newLng = loc.lng();
     setSuggestions([]);
     setSearch('');
-    if (mapRef.current && markerRef.current) {
-      markerRef.current.setPosition({ lat: newLat, lng: newLng });
-      mapRef.current.panTo({ lat: newLat, lng: newLng });
-      mapRef.current.setZoom(17);
-    }
-    const addr = r.formatted_address || '';
-    lastAddressRef.current = addr;
-    onChange({ lat: newLat, lng: newLng, address: addr });
+    pickByHand(loc.lat(), loc.lng(), { zoom: 17, addr: r.formatted_address });
   };
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -234,10 +255,18 @@ export default function MapPicker({ lat, lng, address, onChange }) {
       )}
 
       {/* Status messages */}
-      {(autoLocating || statusMsg) && (
-        <p className={`text-xs ${statusMsg.startsWith('Could not') ? 'text-amber-600' : 'text-green-600'}`}>
-          {autoLocating ? 'Finding this address on the map…' : statusMsg}
+      {(autoLocating || status) && !unavailable && (
+        <p data-testid="map-status" role="status" className={`text-xs ${!autoLocating && status?.warn ? 'text-amber-700' : 'text-green-700'}`}>
+          {autoLocating ? 'Finding this address on the map…' : status.text}
         </p>
+      )}
+      {stale && !unavailable && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
+          <span>The address changed. The pin is still where you put it.</span>
+          <button type="button" onClick={() => locate((address || '').trim())} className="font-semibold underline min-h-[32px]">
+            Move pin to this address
+          </button>
+        </div>
       )}
 
       {/* Map panel */}
@@ -301,7 +330,7 @@ export default function MapPicker({ lat, lng, address, onChange }) {
           />
 
           <p className="px-3 py-2 text-xs text-gray-400 bg-gray-50">
-            Tap the map to place the pin · Drag to adjust · Search or use My Location for exact coordinates
+            Tap the map or drag the pin to your exact door. Riders and customers are sent to this spot.
           </p>
         </div>
       )}

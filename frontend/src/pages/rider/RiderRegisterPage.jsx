@@ -103,10 +103,11 @@ export default function RiderRegisterPage() {
       const lat = typeof latLng.lat === 'function' ? latLng.lat() : latLng.lat;
       const lng = typeof latLng.lng === 'function' ? latLng.lng() : latLng.lng;
       marker.setPosition({ lat, lng });
+      setLocation({ lat, lng, address: '' });
       const gc = new gm.Geocoder();
       gc.geocode({ location: { lat, lng } }, (results, status) => {
         const addr = status === 'OK' && results[0] ? results[0].formatted_address : '';
-        setLocation({ lat, lng, address: addr });
+        setLocation((l) => (l.lat === lat && l.lng === lng ? { lat, lng, address: addr } : l));
       });
     };
 
